@@ -1,0 +1,75 @@
+name: Test update banner
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to advertise in updates.json
+        required: true
+        default: '9.9.9'
+      release_url:
+        description: Release page the banner's Download button should open
+        required: false
+        default: 'https://github.com/naowx09/controlfreaky-cep/releases/tag/v1.1.0'
+      restore:
+        description: Restore the real 1.1.0 manifest instead of a test version
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: test-update-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the real 1.1.0 update manifest
+        run: |
+          curl -L --fail --retry 3 \
+            https://github.com/naowx09/controlfreaky-cep/releases/download/v1.1.0/updates.json \
+            -o baseline-updates.json
+
+      - name: Build the test manifest
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_RELEASE_URL: ${{ inputs.release_url }}
+          INPUT_RESTORE: ${{ inputs.restore }}
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const base = JSON.parse(fs.readFileSync('baseline-updates.json', 'utf8'));
+          const restore = String(process.env.INPUT_RESTORE || '').toLowerCase() === 'true';
+          const data = restore ? base : Object.assign({}, base, {
+            version: process.env.INPUT_VERSION || '9.9.9',
+            releaseUrl: process.env.INPUT_RELEASE_URL || base.releaseUrl,
+            published: new Date().toISOString(),
+            notes: 'Temporary update-banner test. Run this workflow again with restore=true to publish the real 1.1.0 manifest.'
+          });
+          fs.writeFileSync('pages/updates.json', JSON.stringify(data, null, 2) + '\n');
+          console.log('Published version:', data.version);
+          NODE
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
