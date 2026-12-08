@@ -24,7 +24,7 @@ jobs:
           - os: windows-latest
             platform: windows
             artifact: ControlFreaky_CEP-Windows
-          - os: macos-13
+          - os: macos-latest
             platform: macos
             artifact: ControlFreaky_CEP-macOS
     runs-on: ${{ matrix.os }}
@@ -65,6 +65,14 @@ jobs:
         env:
           ZXP_CERT_PASSWORD: ${{ secrets.ZXP_CERT_PASSWORD }}
         run: ./tools/sign-zxp.ps1 -Platform windows -CertPath cert.p12
+
+      - name: Ensure Rosetta on Apple Silicon
+        if: matrix.platform == 'macos'
+        shell: bash
+        run: |
+          if [ "$(uname -m)" = "arm64" ]; then
+            softwareupdate --install-rosetta --agree-to-license || true
+          fi
 
       - name: Sign macOS ZXP
         if: matrix.platform == 'macos'
