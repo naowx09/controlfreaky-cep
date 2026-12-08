@@ -841,6 +841,77 @@ button { -webkit-tap-highlight-color: transparent; }
 .theme-card .theme-swatches { display: flex; gap: 3px; }
 .theme-card .theme-swatches i { width: 100%; height: 12px; border-radius: 2px; display: block; }
 
+/* ---------------- Software / updates ---------------- */
+.settings-divider {
+  height: 1px;
+  background: var(--border);
+  margin: 14px 0 12px;
+}
+.software-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  color: var(--soft);
+  font-size: 12px;
+}
+.software-row b {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+}
+.software-check { width: 100%; }
+.update-status {
+  margin-top: 8px;
+  padding: 9px 10px;
+  border: 1px solid #4f8f68;
+  border-radius: 6px;
+  background: rgba(31, 138, 76, .12);
+}
+.update-status[hidden] { display: none; }
+.update-status.ok,
+.update-status.available {
+  border-color: #4f8f68;
+  background: rgba(31, 138, 76, .14);
+}
+.update-status.error {
+  border-color: var(--danger);
+  background: rgba(255, 59, 48, .08);
+}
+.update-status.checking {
+  border-color: var(--border);
+  background: var(--input);
+}
+.update-status-title {
+  color: #2ea043;
+  font-size: 12px;
+  font-weight: 700;
+}
+.update-status.error .update-status-title { color: var(--danger); }
+.update-status.checking .update-status-title { color: var(--soft); }
+.update-status-body {
+  margin-top: 3px;
+  color: var(--soft);
+  font-size: 11px;
+}
+.update-status-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.update-status-actions .btn { min-height: 28px; font-size: 11px; }
+.dev-testing {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.software-note {
+  margin: 0 0 8px;
+  color: var(--soft);
+  font-size: 11px;
+}
+
 /* ---------------- Custom tooltip ---------------- */
 .tooltip {
   position: fixed;

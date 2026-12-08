@@ -145,6 +145,14 @@ CEP PANEL SMOKE TEST
 - [PASS] No persistent cfDismissedUpdate value is written.
 - [TODO] Confirm the behaviour in After Effects CEP.
 
+1.1.3 SETTINGS SOFTWARE SECTION
+- [PASS] Settings shows the installed version and Check for Updates.
+- [PASS] Checking state and disabled button while fetching.
+- [PASS] Up-to-date, update-available, and error status cards.
+- [PASS] Update-available status provides Download; top strip also appears.
+- [PASS] Dev-only simulate section hidden when CF_CONFIG.dev is false.
+- [TODO] Confirm live manual check and dev simulate inside After Effects.
+
 MANUAL WORKFLOW TESTS
 - [TODO] CREATE one controller, parented.
 - [TODO] Shift+CREATE one controller per selected layer.

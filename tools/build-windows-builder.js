@@ -4,7 +4,7 @@ const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const BUILD_NAME = 'ControlFreaky_CEP_DEV';
-const BUILD_VERSION = '1.1.2';
+const BUILD_VERSION = '1.1.3';
 
 const FIXED = [
   'CSXS/manifest.xml',
@@ -49,6 +49,10 @@ files.forEach(function (rel) {
   contents[rel] = fs.readFileSync(path.join(ROOT, rel));
 });
 contents['CSXS/manifest.xml'] = Buffer.from(devManifest(), 'utf8');
+if (contents['js/config.js']) {
+  var devConfig = contents['js/config.js'].toString('utf8').replace(/"dev"\s*:\s*false/, '"dev": true');
+  contents['js/config.js'] = Buffer.from(devConfig, 'utf8');
+}
 
 const inventory = files.map(function (rel) {
   return crypto.createHash('sha256').update(contents[rel]).digest('hex') + '  ' + rel;

@@ -252,6 +252,9 @@
      Updates
      -------------------------------------------------------------------------- */
   var updateInfo = null;
+  var manualUpdateInfo = null;
+  var appVersion = "";
+  var updateCheckBusy = false;
 
   function versionParts(value) {
     return String(value || "0").replace(/^v/i, "").split(/[.+-]/).map(function (part) {
@@ -267,6 +270,18 @@
       if ((a[i] || 0) < (b[i] || 0)) return false;
     }
     return false;
+  }
+
+  function currentVersion() {
+    var cfg = window.CF_CONFIG || {};
+    return appVersion || cfg.version || "0.0.0";
+  }
+
+  function nextVersion() {
+    var parts = versionParts(currentVersion());
+    while (parts.length < 3) parts.push(0);
+    parts[2] = (parts[2] || 0) + 1;
+    return parts.slice(0, 3).join(".");
   }
 
   function hideUpdateBanner() {
@@ -290,25 +305,113 @@
     try { window.open(url, "_blank"); } catch (e2) {}
   }
 
-  function checkForUpdates(localVersion) {
+  function fetchUpdateManifest() {
     var cfg = window.CF_CONFIG || {};
-    if (!HAS_CEP || !cfg.updateUrl) return;
+    if (!cfg.updateUrl) return Promise.reject(new Error("Update check is not configured."));
     var controller = null, timer = null;
     try { controller = new AbortController(); } catch (e) {}
     if (controller) timer = setTimeout(function () { controller.abort(); }, 5000);
-    fetch(cfg.updateUrl, { cache: "no-store", signal: controller ? controller.signal : undefined })
+    return fetch(cfg.updateUrl, { cache: "no-store", signal: controller ? controller.signal : undefined })
       .then(function (response) {
         if (!response.ok) throw new Error("HTTP " + response.status);
         return response.json();
       })
       .then(function (info) {
         if (timer) clearTimeout(timer);
+        return info;
+      })
+      .catch(function (err) {
+        if (timer) clearTimeout(timer);
+        throw err;
+      });
+  }
+
+  function checkForUpdates(localVersion) {
+    if (!HAS_CEP) return;
+    fetchUpdateManifest()
+      .then(function (info) {
+        var cfg = window.CF_CONFIG || {};
         if (!info || !info.version) return;
         if (!versionIsNewer(info.version, localVersion)) return;
         if (!info.releaseUrl && !cfg.releasesUrl) return;
         showUpdateBanner(info);
       })
-      .catch(function () { if (timer) clearTimeout(timer); });
+      .catch(function () {});
+  }
+
+  function showUpdateStatus(state, info) {
+    var box = $("updateStatus");
+    var title = $("updateStatusTitle");
+    var body = $("updateStatusBody");
+    var download = $("manualUpdateDownloadBtn");
+    var retry = $("manualRetryBtn");
+    box.hidden = false;
+    box.className = "update-status " + state;
+    download.hidden = true;
+    retry.hidden = true;
+    if (state === "checking") {
+      title.textContent = "Checking for updates…";
+      body.textContent = "";
+    } else if (state === "ok") {
+      title.textContent = "You're up to date";
+      body.textContent = currentVersion() + " is the latest version.";
+    } else if (state === "available") {
+      title.textContent = "Update available";
+      body.textContent = info.version + " is available. You're on " + currentVersion() + ".";
+      download.hidden = false;
+    } else {
+      title.textContent = "Couldn't check for updates";
+      body.textContent = "Check your connection and try again.";
+      retry.hidden = false;
+    }
+  }
+
+  function manualCheckForUpdates() {
+    if (updateCheckBusy) return;
+    updateCheckBusy = true;
+    var button = $("checkUpdatesBtn");
+    button.disabled = true;
+    button.textContent = "CHECKING...";
+    showUpdateStatus("checking");
+    fetchUpdateManifest()
+      .then(function (info) {
+        if (!info || !info.version) throw new Error("Invalid update manifest.");
+        if (versionIsNewer(info.version, currentVersion())) {
+          manualUpdateInfo = info;
+          showUpdateStatus("available", info);
+          showUpdateBanner(info);
+        } else {
+          manualUpdateInfo = null;
+          showUpdateStatus("ok");
+        }
+      })
+      .catch(function () {
+        manualUpdateInfo = null;
+        showUpdateStatus("error");
+      })
+      .then(function () {
+        updateCheckBusy = false;
+        button.disabled = false;
+        button.textContent = "CHECK FOR UPDATES";
+      });
+  }
+
+  function renderSoftwareInfo() {
+    var cfg = window.CF_CONFIG || {};
+    $("softwareVersion").textContent = currentVersion();
+    $("devTesting").hidden = cfg.dev !== true;
+    $("updateStatus").hidden = true;
+    if (cfg.dev === true) $("simulateUpdateBtn").textContent = "SIMULATE " + nextVersion() + " UPDATE";
+  }
+
+  function simulateUpdate() {
+    var cfg = window.CF_CONFIG || {};
+    var info = { version: nextVersion(), releaseUrl: cfg.releasesUrl || "" };
+    manualUpdateInfo = info;
+    showUpdateStatus("available", info);
+    $("updateStatusTitle").textContent = "Update available (simulated)";
+    $("updateStatusBody").textContent = info.version + " is a simulated update. You're on " + currentVersion() + ".";
+    showUpdateBanner(info);
   }
 
   function currentMods() {
@@ -1457,9 +1560,18 @@
 
     $("themeBtn").addEventListener("click", function () {
       renderThemeGrid();
+      renderSoftwareInfo();
       openOverlay("themeOverlay");
     });
     $("themeCloseBtn").addEventListener("click", function () { closeOverlay("themeOverlay"); });
+    $("checkUpdatesBtn").addEventListener("click", manualCheckForUpdates);
+    $("manualRetryBtn").addEventListener("click", manualCheckForUpdates);
+    $("manualUpdateDownloadBtn").addEventListener("click", function () {
+      var cfg = window.CF_CONFIG || {};
+      var url = manualUpdateInfo && manualUpdateInfo.releaseUrl ? manualUpdateInfo.releaseUrl : cfg.releasesUrl;
+      openExternal(url);
+    });
+    $("simulateUpdateBtn").addEventListener("click", simulateUpdate);
 
     $$("#modeRow button").forEach(function (btn) {
       btn.addEventListener("click", function () { setMode(btn.getAttribute("data-mode")); });
@@ -1632,7 +1744,8 @@
         updateHex();
         setStatus(res.selection || "");
         if (res.ikBlend !== undefined) setIkBlend(res.ikBlend);
-        checkForUpdates(res.version);
+        appVersion = res.version || (window.CF_CONFIG && window.CF_CONFIG.version) || "";
+        checkForUpdates(appVersion);
       } else if (res && res.error) {
         showMessage("CONTROL FREAKY", res.error);
       }

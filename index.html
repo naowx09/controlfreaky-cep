@@ -231,6 +231,28 @@
       <div class="modal-body">
         <div class="panel-title inner-title">APPEARANCE</div>
         <div id="themeGrid" class="theme-grid"></div>
+
+        <div class="settings-divider"></div>
+        <div class="panel-title inner-title">SOFTWARE</div>
+        <div class="software-row">
+          <span>Version</span>
+          <b id="softwareVersion">1.1.3</b>
+        </div>
+        <button id="checkUpdatesBtn" class="btn software-check" type="button" data-tip="Check the update manifest">CHECK FOR UPDATES</button>
+        <div id="updateStatus" class="update-status" hidden>
+          <div id="updateStatusTitle" class="update-status-title"></div>
+          <div id="updateStatusBody" class="update-status-body"></div>
+          <div class="update-status-actions">
+            <button id="manualUpdateDownloadBtn" class="btn small primary" type="button" data-tip="Open the release page" hidden>DOWNLOAD</button>
+            <button id="manualRetryBtn" class="btn small" type="button" data-tip="Try the update check again" hidden>RETRY</button>
+          </div>
+        </div>
+
+        <div id="devTesting" class="dev-testing" hidden>
+          <div class="panel-title inner-title">DEV TESTING</div>
+          <p class="software-note">Simulate an available release without changing GitHub.</p>
+          <button id="simulateUpdateBtn" class="btn" type="button">SIMULATE 1.1.4 UPDATE</button>
+        </div>
       </div>
       <div class="modal-actions">
         <button id="themeCloseBtn" class="btn primary" type="button">DONE</button>
