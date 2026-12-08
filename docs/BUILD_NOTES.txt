@@ -1,8 +1,16 @@
 CONTROL FREAKY - CEP WINDOWS BUILDER
 Build: ControlFreaky_CEP_DEV
-Version: 1.1.0
+Version: 1.1.1
 Original baseline: B258_ReleaseHardening
 Original release fix: Joint Pad red fallback and floating UI repaint recovery
+
+CHANGES IN 1.1.1
+----------------
+- Replaced the large rounded update card with a compact 24 px green strip
+  directly below the header. Full width, square corners, no shadow/glow.
+- The strip shows “Update available” + version and compact Download / Dismiss
+  text links. Dismiss remembers the skipped version.
+- Download continues to open the GitHub release page.
 
 CHANGES IN 1.1.0
 ----------------

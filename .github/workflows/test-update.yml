@@ -37,7 +37,7 @@ jobs:
       - name: Fetch the real 1.1.0 update manifest
         run: |
           curl -L --fail --retry 3 \
-            https://github.com/naowx09/controlfreaky-cep/releases/download/v1.1.0/updates.json \
+            https://github.com/naowx09/controlfreaky-cep/releases/latest/download/updates.json \
             -o baseline-updates.json
 
       - name: Build the test manifest

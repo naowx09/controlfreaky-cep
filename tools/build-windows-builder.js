@@ -4,7 +4,7 @@ const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const BUILD_NAME = 'ControlFreaky_CEP_DEV';
-const BUILD_VERSION = '1.1.0';
+const BUILD_VERSION = '1.1.1';
 
 const FIXED = [
   'CSXS/manifest.xml',

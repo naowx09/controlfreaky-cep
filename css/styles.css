@@ -147,29 +147,42 @@ button { -webkit-tap-highlight-color: transparent; }
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin: 0 2px 8px;
-  padding: 8px 10px;
-  background: var(--section);
-  border: 1px solid var(--solver);
-  border-radius: 8px;
+  margin: -8px -10px 0;
+  padding: 4px 10px;
+  min-height: 24px;
+  background: #1f8a4c;
+  border: 0;
+  border-radius: 0;
+  color: #fff;
 }
 .update-banner[hidden] { display: none; }
 .update-copy {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
   min-width: 0;
-  font-size: 12px;
+  color: #fff;
+  font-size: 11px;
 }
 .update-copy strong {
-  color: var(--solver);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 1px;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .2px;
+  text-transform: none;
 }
-.update-actions { display: flex; gap: 6px; }
-.update-banner .btn { min-height: 28px; padding: 0 10px; font-size: 11px; }
+.update-actions { display: flex; gap: 12px; }
+.update-action {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font: 700 11px/1.4 var(--font);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.update-action:hover { text-decoration: none; }
 
 /* ---------------- Workspace ---------------- */
 .workspace {

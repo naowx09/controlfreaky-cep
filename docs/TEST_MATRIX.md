@@ -131,6 +131,14 @@ CEP PANEL SMOKE TEST
 - [TODO] Install the signed Windows/macOS ZXP and verify the update banner
   against a newer manifest.
 
+1.1.1 COMPACT UPDATE STRIP
+- [PASS] 24 px green strip below the header, full width, square corners.
+- [PASS] No shadow, glow, border radius, or large card.
+- [PASS] “Update available” + version, with Download and Dismiss links.
+- [PASS] Dismiss remembers the skipped version.
+- [TODO] Verify the strip in the installed 1.1.1 panel against a newer
+  test manifest.
+
 MANUAL WORKFLOW TESTS
 - [TODO] CREATE one controller, parented.
 - [TODO] Shift+CREATE one controller per selected layer.

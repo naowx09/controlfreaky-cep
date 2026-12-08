@@ -1,23 +1,11 @@
-# Control Freaky 1.1.0
+# Control Freaky 1.1.1
 
-First signed public release.
+- Replaced the large update card with a slim 24px green strip below the header.
+- Square corners, full width, no shadow or glow.
+- Shows “Update available” and the version, with compact Download and Dismiss links.
+- Dismiss remembers the skipped version.
+- Download opens the GitHub release page.
 
-- Signed Windows and macOS ZXP packages.
-- In-panel update checker with a compact update banner.
-- GitHub Releases + GitHub Pages update manifest.
-- Production bundle ID `com.controlfreaky.cep`.
-- Development bundle ID `com.controlfreaky.cep.dev` so dev and production can coexist.
-- Includes the 1.0.x UI work: drag bars, custom tooltips, soft themes, flat mode highlight, traced logo, clipboard-pen Replace Shapes icon, and the Header/Stroke spacing fix.
+This release also contains the 1.1.0 signed-distribution and OTA foundation.
 
-## Install
-
-1. Download the ZXP for your platform.
-2. Install it with ZXP Installer or ExManCmd.
-3. Restart After Effects.
-4. Open Window > Extensions > Control Freaky.
-
-Signed ZXPs do not require PlayerDebugMode.
-
-## Updates
-
-The panel checks the update manifest on launch. When a newer version exists, use the banner's **Download** button, install the new ZXP, and restart After Effects. CEP does not support silent self-installation.
+Download and install from https://naowx09.github.io/controlfreaky-cep/
