@@ -1,8 +1,15 @@
 CONTROL FREAKY - CEP WINDOWS BUILDER
 Build: ControlFreaky_CEP_DEV
-Version: 1.1.1
+Version: 1.1.2
 Original baseline: B258_ReleaseHardening
 Original release fix: Joint Pad red fallback and floating UI repaint recovery
+
+CHANGES IN 1.1.2
+----------------
+- Dismiss now hides the update strip only for the current panel session.
+  Reopening the panel or restarting After Effects shows the update again
+  while it remains uninstalled, so updates are not silently suppressed.
+- Removed the persistent cfDismissedUpdate localStorage value.
 
 CHANGES IN 1.1.1
 ----------------

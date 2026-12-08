@@ -269,10 +269,6 @@
     return false;
   }
 
-  function dismissedUpdateVersion() {
-    try { return localStorage.getItem("cfDismissedUpdate") || ""; } catch (e) { return ""; }
-  }
-
   function hideUpdateBanner() {
     $("updateBanner").hidden = true;
   }
@@ -309,7 +305,6 @@
         if (timer) clearTimeout(timer);
         if (!info || !info.version) return;
         if (!versionIsNewer(info.version, localVersion)) return;
-        if (dismissedUpdateVersion() === info.version) return;
         if (!info.releaseUrl && !cfg.releasesUrl) return;
         showUpdateBanner(info);
       })
@@ -1442,9 +1437,6 @@
       openExternal(url);
     });
     $("updateLaterBtn").addEventListener("click", function () {
-      if (updateInfo) {
-        try { localStorage.setItem("cfDismissedUpdate", updateInfo.version); } catch (e) {}
-      }
       hideUpdateBanner();
     });
     var appEl = $("app");

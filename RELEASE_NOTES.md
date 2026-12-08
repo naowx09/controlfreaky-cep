@@ -1,11 +1,11 @@
-# Control Freaky 1.1.1
+# Control Freaky 1.1.2
 
-- Replaced the large update card with a slim 24px green strip below the header.
-- Square corners, full width, no shadow or glow.
-- Shows “Update available” and the version, with compact Download and Dismiss links.
-- Dismiss remembers the skipped version.
-- Download opens the GitHub release page.
+- Dismiss now hides the update strip only for the current panel session.
+- Closing and reopening the panel (or restarting After Effects) shows the
+  update again if it is still uninstalled, so updates are not missed.
+- The compact 24px green strip and Download/Dismiss layout are unchanged.
 
-This release also contains the 1.1.0 signed-distribution and OTA foundation.
+This release also contains the 1.1.0 signed-distribution/OTA foundation and
+the 1.1.1 compact update strip.
 
 Download and install from https://naowx09.github.io/controlfreaky-cep/

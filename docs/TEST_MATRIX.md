@@ -139,6 +139,12 @@ CEP PANEL SMOKE TEST
 - [TODO] Verify the strip in the installed 1.1.1 panel against a newer
   test manifest.
 
+1.1.2 DISMISS BEHAVIOUR
+- [PASS] Dismiss hides the compact strip in the current panel session.
+- [PASS] Reloading/reopening the panel shows the same update again.
+- [PASS] No persistent cfDismissedUpdate value is written.
+- [TODO] Confirm the behaviour in After Effects CEP.
+
 MANUAL WORKFLOW TESTS
 - [TODO] CREATE one controller, parented.
 - [TODO] Shift+CREATE one controller per selected layer.

@@ -2,7 +2,7 @@
 
 ## Summary
 
-CONTROL FREAKY 1.1.1 is an After Effects CEP panel that preserves the original
+CONTROL FREAKY 1.1.2 is an After Effects CEP panel that preserves the original
 ScriptUI panel's rigging engine and workflows. The interface is rebuilt in
 HTML/CSS/JavaScript. The ExtendScript engine is unchanged apart from a thin
 CEP API layer, collected alert messages, JSON support, and optional dialog
@@ -203,7 +203,11 @@ The original keys are preserved:
 - Panel 1.1.1 compact update strip:
   - 24 px green strip, full width, square corners, no shadow: PASS
     (headless preview).
-  - Download/Dismiss links; Dismiss remembers the version.
+  - Download/Dismiss links implemented.
+- Panel 1.1.2 dismiss behaviour:
+  - Dismiss hides the strip for the current panel session only: PASS
+    (headless: hide, reload, strip returns).
+  - Persistent dismissal storage removed.
 - Manual workflow matrix: see `TEST_MATRIX.md`.
 
 ## Distribution and signing
