@@ -19,6 +19,9 @@ tools/.cache/
 # Local design previews
 docs/previews/
 
+# Text handoff bundles and backups
+handoff/
+
 # Dependencies / OS clutter
 node_modules/
 .DS_Store

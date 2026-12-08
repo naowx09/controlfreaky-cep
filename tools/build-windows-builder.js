@@ -98,6 +98,14 @@ const header = [
 
 const footer = [
   ')',
+  'function CfHash([string]$Path) {',
+  '  $sha = [System.Security.Cryptography.SHA256]::Create()',
+  '  $stream = [IO.File]::OpenRead($Path)',
+  '  try {',
+  '    $bytes = $sha.ComputeHash($stream)',
+  '    return (([BitConverter]::ToString($bytes)) -replace "-", "").ToLower()',
+  '  } finally { $stream.Dispose(); $sha.Dispose() }',
+  '}',
   'try {',
   '  foreach ($File in $Files) {',
   '    $Target = Join-Path $Dest $File.Path',
@@ -111,7 +119,7 @@ const footer = [
   "    if ($Line -match '^([0-9a-f]{64})  (.+)$') {",
   '      $Expected = $Matches[1]',
   "      $Relative = $Matches[2].Replace('/', '\\')",
-  '      $Actual = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $Dest $Relative)).Hash.ToLower()',
+  '      $Actual = CfHash (Join-Path $Dest $Relative)',
   "      if ($Actual -ne $Expected) { throw ('Integrity failure: ' + $Relative) }",
   '    }',
   '  }',

@@ -21,6 +21,10 @@
     "build:package": "node tools/build-package.js",
     "build:dev": "node tools/build-windows-builder.js",
     "build": "npm run build:version && npm run build:config && npm run build:host && npm run build:shapes && npm run build:paint && npm run build:package",
+    "dev:install": "npm run build:config && npm run build:host && npm run build:shapes && npm run build:paint && npm run build:dev && powershell -NoProfile -ExecutionPolicy Bypass -File tools/install-dev.ps1",
+    "handoff:context": "node tools/handoff-context.js",
+    "handoff:apply": "node tools/handoff-apply.js",
+    "release": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1",
     "sign:win": "powershell -ExecutionPolicy Bypass -File tools/sign-zxp.ps1 -Platform windows",
     "sign:mac": "bash tools/sign-zxp.sh"
   }

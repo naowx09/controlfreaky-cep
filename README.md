@@ -34,6 +34,24 @@ Get-Content .\ControlFreaky_CEP_WindowsBuilder.txt -Raw | Invoke-Expression
 
 This installs to `%APPDATA%\Adobe\CEP\extensions\ControlFreaky_CEP_DEV` with the `com.controlfreaky.cep.dev` bundle id and enables `PlayerDebugMode` for CSXS 9-12. Restart After Effects after installing.
 
+## Split workstation workflow
+
+If Copilot runs on another machine and you can only transfer text, use the
+handoff tools:
+
+```powershell
+npm run handoff:context -- js/main.js css/styles.css
+npm run handoff:apply -- handoff/incoming.txt
+npm run dev:install
+```
+
+The context file contains the source files plus the Copilot output format.
+`handoff:apply` validates paths, backs up the old files, and writes the new
+content. This machine builds, tests, commits, and releases.
+
+See [docs/WORKFLOW_HANDOVER.md](docs/WORKFLOW_HANDOVER.md) for the full
+step-by-step workflow.
+
 ## Build from source
 
 Requirements: Node.js 18 or newer. There are no npm dependencies.
