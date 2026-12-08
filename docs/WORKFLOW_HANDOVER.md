@@ -224,6 +224,9 @@ Write what changed, in plain language. This appears on GitHub and on the update 
 
 ### Step 2 — Run the release command
 
+If you have unrelated uncommitted changes, commit them first. The release
+script commits everything it sees.
+
 ```powershell
 npm run release -- 1.1.4
 ```
