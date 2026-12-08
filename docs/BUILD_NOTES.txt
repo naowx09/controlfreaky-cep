@@ -203,3 +203,30 @@ KNOWN NOTES
 - The panel manifest requests After Effects 17.0 through 99.9 and CSXS 9.0.
 - Signing is not included in this development builder. For internal
   distribution, sign the extension folder after functional sign-off.
+
+---
+Build: Phase 2 cross-platform project transfer
+Date: 8 Dec 2026
+Source baseline: 5fac9e93b807fa1d5413f576d6abbb5351d2c225
+
+Changes:
+- Added tools/import-full-project.js for preview, verified import, backup and rollback on Windows and macOS.
+- Added tools/install-dev.js for cross-platform CEP development installation.
+- Updated npm scripts with import:full and cross-platform dev:install.
+- Documented the Windows/macOS multi-machine workflow.
+
+Validation performed:
+- Node syntax checks passed.
+- package.json parsing passed.
+- Clean unchanged-bundle preview passed in a temporary Git repository.
+- Modified-file preview and apply passed.
+- Explicit rollback restored a clean Git state.
+- Dirty-tree rejection passed.
+- Tampered-payload SHA256 rejection passed.
+
+Not validated here:
+- Windows registry/debug-mode execution.
+- macOS defaults/debug-mode execution.
+- Real CEP installation on Windows or macOS.
+- After Effects runtime behavior.
+- Production signing and release.

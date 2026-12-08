@@ -406,3 +406,58 @@ Do not change unrelated code or version numbers.
 7. **Do not edit generated files by hand.**
 
 That is the whole workflow.
+
+---
+
+## Cross-platform full-project transfer
+
+The Windows and macOS AE computers are build and runtime-test machines. They do not require an AI assistant. GitHub keeps both AE computers synchronized; the full-project bundle carries a clean development snapshot to and from the work-PC Copilot session.
+
+### Export from either AE computer
+
+```bash
+git pull
+npm run export:full
+```
+
+Transfer `ControlFreaky_FULL_PROJECT.txt` to the work PC. The source commit in the bundle must remain the baseline for the return trip.
+
+### Preview an updated bundle on Windows or macOS
+
+```bash
+npm run import:full -- "/path/to/ControlFreaky_FULL_PROJECT_UPDATED.txt" --preview
+```
+
+Preview validates the bundle without executing it, requires a clean Git working tree, verifies that the recorded source commit equals local `HEAD`, checks every file hash, and shows files to add or modify.
+
+### Apply after reviewing the preview
+
+```bash
+npm run import:full -- "/path/to/ControlFreaky_FULL_PROJECT_UPDATED.txt"
+```
+
+The importer creates a timestamped backup under `handoff/import-backups/`, applies verified files atomically, and reports `git status` and `git diff --stat`. Version 1 does not delete project files automatically.
+
+### Roll back an import
+
+```bash
+npm run import:full -- --rollback "handoff/import-backups/YYYYMMDD-HHMMSS"
+```
+
+Rollback restores modified files and removes files added by that import.
+
+### Build and install for After Effects
+
+On Windows or macOS:
+
+```bash
+npm run dev:install
+```
+
+The command regenerates runtime files, creates the Windows transport builder for compatibility, installs `ControlFreaky_CEP_DEV` into the platform's user CEP extensions directory, enables CEP debug mode, and verifies installed hashes.
+
+After installation, restart After Effects and test **Control Freaky Dev** manually. Only then review `git diff`, commit, and push. Release signing remains a separate workflow.
+
+### Multi-machine rule
+
+Before importing on either AE computer, use Git to synchronize it to the bundle's baseline commit. Never use project bundles to synchronize the Windows and macOS repositories with each other. GitHub is the authority for that synchronization.
