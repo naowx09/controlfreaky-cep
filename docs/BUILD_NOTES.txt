@@ -1,0 +1,161 @@
+CONTROL FREAKY - CEP WINDOWS BUILDER
+Build: ControlFreaky_CEP_DEV
+Version: 1.0.9
+Original baseline: B258_ReleaseHardening
+Original release fix: Joint Pad red fallback and floating UI repaint recovery
+
+CHANGES IN 1.0.9
+----------------
+- Replaced the Shift+APPEARANCE "Replace Shapes" overlay icon with a
+  Lucide clipboard-pen glyph. It uses the same light/dark tones and a
+  stroke weight matched to the other RIG icons.
+
+CHANGES IN 1.0.8
+----------------
+- Restored the missing vertical gap between the Width/Height pair and the
+  following slider row (Stroke in CONTROLLER, Radius in EDIT APPEARANCE).
+  All drag rows now have the same 6 px spacing.
+
+CHANGES IN 1.0.7
+----------------
+- The header logo now uses the user-supplied traced rose figure inside its
+  hand-drawn square. It is embedded as a vector and rendered without glow,
+  text shadow, or drop shadow.
+- Removed every decorative glow, drop shadow, and text shadow from the panel.
+  Highlights use flat borders and solid/translucent fills only.
+- Replaced the six themes with a softer set: Graphite, Midnight Blue, Plum,
+  Light Parchment, Slate, Sage. Sage has a slightly deeper paper tone.
+  Old saved names map automatically: Warm Graphite -> Graphite,
+  Espresso -> Plum, Terminal -> Sage.
+- The Width/Height link is now a bold vertical Lucide link-2 icon directly
+  on the seam. No circle, halo, background, or shadow.
+- The duplicate/copy overlay uses a thinner Lucide copy glyph.
+- Added an X close button to EDIT APPEARANCE. It closes the editor and
+  restores the original appearance, exactly like Cancel.
+- Replaced native title tooltips with custom theme-aware tooltips on hover
+  and focus, including the RIG modifier hints. No native title attributes
+  remain in the panel.
+- The solver highlight now uses a flat soft teal (#43c6d8) tint with no glow;
+  mixed state dims both buttons.
+
+CHANGES IN 1.0.6
+----------------
+- New playful typography. Bundled Baloo 2 (variable, 400-800) for the panel
+  UI and McLaren for the brand wordmark and modal headings. Fonts are OFL;
+  licenses are included in fonts/.
+- Increased base, label, value, hint, button, and status text sizes and
+  weights. Primary action buttons are 14 px / 800.
+- Replaced the header mark with a simplified neon-rose stick-figure logo in
+  a spiked frame.
+- Removed the IK/FK and AE/PREVIEW pills from the status bar. The status bar
+  now shows only the selection text.
+- Removed the underline from the WORK IN IK/FK highlight. The active solver
+  now uses one vibrant cyan border, tint and glow; mixed dims both buttons.
+- Standardised all RIG overlays into one 22 px rounded badge at the top
+  right. Equals, copy and destructive glyphs are SVG, so they are centred
+  consistently.
+- The Shift match indicator is now a large, bold two-bar equals sign.
+- Shortened the IK/FK switch toast to: Working in IK, Working in FK,
+  Matched FK to IK, Matched IK to FK, Already in IK, Already in FK.
+- Modifier previews now update while hovering without clicking into the
+  panel. Mouse events supply modifiers immediately and the host polls
+  ScriptUI keyboard state while the pointer is inside the panel.
+- CREATE CONTROLLERS and EXTRACT CONTROLS now have equal widths.
+- Redesigned the Width/Height link as a small circular chain button centred
+  on the seam between the two full-width bars.
+- Added fonts/ to the embedded files.
+
+CHANGES IN 1.0.5
+----------------
+- Replaced the CONTROLLER and EDIT APPEARANCE number/range rows with
+  interactive drag bars: click or drag the bar to set a value, right-click
+  (or double-click the value) to type an exact number, arrow keys for fine
+  steps, Shift+arrow for larger steps, Home/End for limits.
+- Negative ranges (Offset X/Y, Rotation) fill outward from the centre.
+- Increased base text size and weight, including panel titles, labels,
+  hints, button labels, modal headings, and the status bar.
+- Removed the "Selected: ..." helper line under the SHAPE grid.
+- Replaced the long RIG hover hints with short action titles. Holding
+  Shift/Alt/Ctrl over a RIG tool shows that modifier's action title.
+- Recolour preview now uses the APPEARANCE paintbrush artwork, tinted with
+  the currently selected colour. The brush mask is embedded as a data URL
+  because CEP cannot load file:// CSS masks.
+- WORK IN IK / WORK IN FK no longer show the arrow badge. The button for
+  the controller's current mode is highlighted; a mixed IK/FK chain gives
+  both buttons a dimmer highlight. Shift shows a larger, bolder "=" badge.
+- Increased the Foot and Double Arrow preview artwork within their buttons.
+- Added js/paint-icons.js (generated tint masks) to the embedded files.
+
+CHANGES IN 1.0.4
+----------------
+- Fixed shape previews in stroke and fill mode. Eye and Head now use the
+  original true-stroke artwork for stroke mode and the original eyeFill /
+  headFill artwork for fill mode, with per-preset preview bounds.
+- Fixed the host state bridge. CF_api now accepts the panel state object
+  directly, so preset, color, mode, size, stroke, opacity, and naming changes
+  apply to every CREATE CONTROLLERS / CREATE RIG / APPEARANCE operation.
+  Previously those values silently fell back to the first-ever/default
+  settings (this caused the repeated-controller and replace-shape reports).
+- Moved the eyedropper into the swatch row beside the white swatch, matching
+  the original COLORS layout.
+- Restored the original modifier-driven RIG icon previews:
+  CREATE RIG Shift copy badge / Alt remove overlay; WORK IN IK-FK "=" badge
+  on Shift (arrow otherwise); PARENTING chain icon; JOINT PADS anchor-align
+  icon; APPEARANCE replace-overlap icon on Shift and current-color paint icon
+  on Ctrl; CONTROLLERS eye/tag swap and Alt remove overlay.
+- WORK IN IK/FK now use the original solverik / solverfk artwork.
+- Added the missing chain light/dark icon used by PARENTING Shift.
+
+WHAT THIS IS
+------------
+This package converts the original ControlFreaky.jsx ScriptUI panel into an
+Adobe CEP extension for After Effects. The animation engine remains the
+original ExtendScript logic. The ScriptUI interface has been rebuilt in
+HTML/CSS/JavaScript and talks to the engine through a thin CF_api dispatcher.
+
+WHAT CHANGED
+------------
+- The panel UI is now HTML/CSS/JavaScript.
+- All controller, IK/FK, puppet, attachment, parenting, tagging, extraction,
+  appearance, matching, and settings operations call the original engine.
+- Native ScriptUI alert() popups are replaced by collected messages shown in
+  the HTML panel.
+- The three original modal dialogs are replaced by HTML modals:
+  rig naming, duplicate limb, and puppet IK setup.
+- The appearance editor remains a live preview editor with Reset, Cancel
+  (restore), and Apply.
+- Six soft themes ship with the panel:
+  Graphite, Midnight Blue, Plum, Light Parchment, Slate, Sage.
+  Saved names from the original set are migrated on load:
+  Warm Graphite -> Graphite, Espresso -> Plum, Terminal -> Sage.
+- Settings keys are unchanged and continue to use After Effects app settings.
+
+INSTALL
+-------
+1. Run this file with Windows PowerShell 5.1 or PowerShell 7.
+2. The builder installs to:
+   %APPDATA%\Adobe\CEP\extensions\ControlFreaky_CEP_DEV
+3. It enables PlayerDebugMode for CSXS 9 through 12.
+4. It verifies every installed file against SHA256SUMS.txt.
+5. Restart After Effects.
+6. Open Window > Extensions > Control Freaky.
+
+If you keep the file with a .txt extension, either rename it to .ps1 or run:
+  Get-Content .\ControlFreaky_CEP_WindowsBuilder.txt -Raw | Invoke-Expression
+
+ROLLBACK
+--------
+Re-run the previous builder, or remove:
+  %APPDATA%\Adobe\CEP\extensions\ControlFreaky_CEP_DEV
+Then restart After Effects. The original ControlFreaky.jsx is untouched.
+
+KNOWN NOTES
+-----------
+- This is a development build. PlayerDebugMode is intentionally enabled.
+- After Effects ExtendScript has no native JSON, so the host script embeds a
+  JSON polyfill. This is required for the CEP bridge.
+- The extension uses the bundle id com.controlfreaky.cep and panel id
+  com.controlfreaky.cep.panel.
+- The panel manifest requests After Effects 17.0 through 99.9 and CSXS 9.0.
+- Signing is not included in this development builder. For internal
+  distribution, sign the extension folder after functional sign-off.

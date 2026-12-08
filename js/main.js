@@ -1,0 +1,1580 @@
+/* ============================================================================
+   CONTROL FREAKY - CEP panel UI
+   The animation engine lives in jsx/host.jsx. This file only renders the
+   interface and dispatches the same operations the original ScriptUI panel did.
+   ========================================================================== */
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  function clamp(v, min, max) { return Math.max(min, Math.min(max, v)); }
+  function num(v, fallback) { var n = parseFloat(v); return isFinite(n) ? n : fallback; }
+  function fmt(v) {
+    var n = num(v, 0);
+    if (Math.abs(n - Math.round(n)) < 0.00001) return String(Math.round(n));
+    return String(Math.round(n * 10) / 10);
+  }
+  function trim(v) { return String(v == null ? "" : v).replace(/^\s+|\s+$/g, ""); }
+  function rgb01(arr) {
+    return "rgb(" + Math.round(clamp(arr[0], 0, 1) * 255) + "," + Math.round(clamp(arr[1], 0, 1) * 255) + "," + Math.round(clamp(arr[2], 0, 1) * 255) + ")";
+  }
+  function toHex(arr) {
+    var out = "#";
+    for (var i = 0; i < 3; i++) {
+      var part = Math.round(clamp(arr[i], 0, 1) * 255).toString(16);
+      out += part.length < 2 ? "0" + part : part;
+    }
+    return out.toUpperCase();
+  }
+  function fromHex(hex) {
+    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+    if (!m) return [0, 0, 0];
+    var n = parseInt(m[1], 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+  }
+  function sameColor(a, b) {
+    return a && b && Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01 && Math.abs(a[2] - b[2]) < 0.01;
+  }
+  function debounce(fn, ms) {
+    var t = null;
+    return function () {
+      var args = arguments, self = this;
+      if (t) clearTimeout(t);
+      t = setTimeout(function () { t = null; fn.apply(self, args); }, ms);
+    };
+  }
+
+  /* --------------------------------------------------------------------------
+     Themes - identical palettes to the original panel
+     -------------------------------------------------------------------------- */
+  function themeColor(hex) {
+    var n = parseInt(hex.slice(1), 16);
+    return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1];
+  }
+
+  var THEMES = {
+    "Graphite": {
+      panel: themeColor("#26272a"), section: themeColor("#2e3034"), control: themeColor("#373a3f"),
+      hover: themeColor("#41454b"), border: themeColor("#4a4e55"), text: themeColor("#e9e7e2"),
+      soft: themeColor("#a6a8ad"), accent: themeColor("#8fa7c4"), selected: themeColor("#6d839e"),
+      input: themeColor("#1e2023"), track: themeColor("#3a3f46"), primary: themeColor("#5f748c")
+    },
+    "Midnight Blue": {
+      panel: themeColor("#1b2230"), section: themeColor("#232b3c"), control: themeColor("#2c364a"),
+      hover: themeColor("#354158"), border: themeColor("#3d4a63"), text: themeColor("#e3e8f2"),
+      soft: themeColor("#9aa7bd"), accent: themeColor("#8aa6d6"), selected: themeColor("#647fa8"),
+      input: themeColor("#161b26"), track: themeColor("#303a50"), primary: themeColor("#4f6a92")
+    },
+    "Plum": {
+      panel: themeColor("#241f29"), section: themeColor("#2c2633"), control: themeColor("#352e3d"),
+      hover: themeColor("#403749"), border: themeColor("#4b4056"), text: themeColor("#ece4f0"),
+      soft: themeColor("#b3a3bd"), accent: themeColor("#b98ac8"), selected: themeColor("#865f95"),
+      input: themeColor("#1b171f"), track: themeColor("#40374a"), primary: themeColor("#6b4a78")
+    },
+    "Light Parchment": {
+      panel: themeColor("#efe8dc"), section: themeColor("#f5efe5"), control: themeColor("#faf6ee"),
+      hover: themeColor("#fffaf2"), border: themeColor("#cdc1af"), text: themeColor("#3a342c"),
+      soft: themeColor("#7a7062"), accent: themeColor("#b07a55"), selected: themeColor("#c79a78"),
+      input: themeColor("#fffdf8"), track: themeColor("#d9cdbb"), primary: themeColor("#9a6846")
+    },
+    "Slate": {
+      panel: themeColor("#e4e8ed"), section: themeColor("#ebeff4"), control: themeColor("#f2f5f8"),
+      hover: themeColor("#f8fbfd"), border: themeColor("#bfc7d1"), text: themeColor("#2f3742"),
+      soft: themeColor("#6d7783"), accent: themeColor("#6f88a8"), selected: themeColor("#9fb2c8"),
+      input: themeColor("#f9fbfd"), track: themeColor("#cfd7e1"), primary: themeColor("#5b7595")
+    },
+    "Sage": {
+      panel: themeColor("#cfd8d0"), section: themeColor("#d8e0d7"), control: themeColor("#e1e8df"),
+      hover: themeColor("#e9efe8"), border: themeColor("#aab7ac"), text: themeColor("#2b352d"),
+      soft: themeColor("#5d6960"), accent: themeColor("#5f8068"), selected: themeColor("#8fac95"),
+      input: themeColor("#f2f6f1"), track: themeColor("#bfcbc1"), primary: themeColor("#4f6d57")
+    }
+  };
+  var THEME_NAMES = Object.keys(THEMES);
+  var THEME_MIGRATIONS = { "Warm Graphite": "Graphite", "Espresso": "Plum", "Terminal": "Sage" };
+
+  function normalizeThemeName(name) {
+    if (THEMES[name]) return name;
+    return THEME_MIGRATIONS[name] || "Graphite";
+  }
+
+  var COLOR_SWATCHES = [
+    { name: "Cyan", color: [0.157, 0.843, 0.957] },
+    { name: "Hot Pink", color: [1.000, 0.310, 0.639] },
+    { name: "Electric Purple", color: [0.659, 0.459, 1.000] },
+    { name: "Lime", color: [0.561, 0.890, 0.310] },
+    { name: "Amber", color: [1.000, 0.710, 0.180] },
+    { name: "Warm Red", color: [1.000, 0.231, 0.188] },
+    { name: "Black", color: [0.067, 0.067, 0.067] },
+    { name: "White", color: [0.961, 0.953, 0.933] }
+  ];
+  var DEFAULT_COLOR = [0.157, 0.843, 0.957];
+  var DEFAULT_SIZE = 35, DEFAULT_STROKE = 3, DEFAULT_OPACITY = 75, DEFAULT_RADIUS = 14;
+
+  var PRESET_KEYS = ["circle", "roundedRect", "arrowCross", "arrowDouble", "arrowRound", "arrow", "eye", "mouth", "head", "hand", "foot", "settings"];
+  var PREVIEW_SCALE = { foot: 1.22, arrowDouble: 1.14 };
+
+  var RIG_BUTTONS = [
+    { id: "rigcreate", icon: "rigcreate", label: "CREATE RIG",
+      hint: "Create Rig", shiftHint: "Duplicate Limb", altHint: "Remove Rig",
+      shiftBadge: "copy", altDestructive: true },
+    { id: "toik", icon: "solverik", label: "WORK IN IK",
+      hint: "Work in IK", shiftHint: "Match FK to IK" },
+    { id: "tofk", icon: "solverfk", label: "WORK IN FK",
+      hint: "Work in FK", shiftHint: "Match IK to FK" },
+    { id: "attachment", icon: "attachmentpin", label: "ATTACHMENT",
+      hint: "Attachment", altHint: "Remove Attachment", altDestructive: true },
+    { id: "jointpads", icon: "jointpads", label: "JOINT PADS",
+      hint: "Joint Pads", shiftHint: "Align Anchor", shiftIcon: "anchoralign" },
+    { id: "parent", icon: "parent", label: "PARENTING",
+      hint: "Parenting", shiftHint: "Chain Layers", shiftIcon: "chain",
+      altHint: "Remove Parenting", altDestructive: true },
+    { id: "replace", icon: "replace", label: "APPEARANCE",
+      hint: "Appearance", shiftHint: "Replace Shapes", shiftIcon: "replacepen",
+      ctrlHint: "Recolor Controllers", ctrlColor: true },
+    { id: "tag", icon: "visibility", label: "CONTROLLERS",
+      hint: "Show / Hide Controllers", shiftIcon: "tag", shiftHint: "Tag Controllers",
+      altIcon: "tag", altHint: "Untag Controllers", altDestructive: true }
+  ];
+  var RIG_BY_ID = {};
+  RIG_BUTTONS.forEach(function (def) { RIG_BY_ID[def.id] = def; });
+  var hoveredRig = null;
+
+  var state = {
+    preset: "circle",
+    color: DEFAULT_COLOR.slice(0),
+    mode: "stroke",
+    width: DEFAULT_SIZE,
+    height: DEFAULT_SIZE,
+    stroke: DEFAULT_STROKE,
+    opacity: DEFAULT_OPACITY,
+    radius: DEFAULT_RADIUS,
+    offsetX: 0,
+    offsetY: 0,
+    visualRotation: 0,
+    visualScale: 100,
+    namingName: "name",
+    sideMode: "Auto",
+    limbMode: "Auto",
+    theme: "Graphite",
+    dimensionsLinked: true
+  };
+
+  var cs = new CSInterface();
+  var HAS_CEP = cs.isInAdobeApplication();
+  var busy = false;
+  var polling = false;
+  var saving = false;
+
+  /* --------------------------------------------------------------------------
+     Host bridge
+     -------------------------------------------------------------------------- */
+  function evalHost(code) {
+    return new Promise(function (resolve, reject) {
+      cs.evalScript(code, function (result) {
+        if (result === undefined || result === null || result === "" || result === "EvalScript error.") {
+          reject(new Error("After Effects did not return a result. Check that the CONTROL FREAKY host script loaded."));
+          return;
+        }
+        try { resolve(JSON.parse(result)); }
+        catch (err) { reject(new Error("Unexpected host response: " + String(result).slice(0, 300))); }
+      });
+    });
+  }
+
+  function callHost(action, payload, extra) {
+    payload = payload || {};
+    extra = extra || {};
+    if (!HAS_CEP) return mockHost(action, payload, extra);
+    var code = "CF_api(" + JSON.stringify(action) + "," + JSON.stringify(JSON.stringify(payload)) + "," + JSON.stringify(JSON.stringify(extra)) + ")";
+    return evalHost(code);
+  }
+
+  function mockHost(action) {
+    if (action === "bootstrap") {
+      return Promise.resolve({
+        ok: true,
+        state: {
+          preset: state.preset, color: state.color, mode: state.mode,
+          size: DEFAULT_SIZE, stroke: DEFAULT_STROKE, opacity: DEFAULT_OPACITY,
+          namingName: "name", sideMode: "Auto", limbMode: "Auto", theme: state.theme
+        },
+        selection: "Preview mode: After Effects is not connected."
+      });
+    }
+    if (action === "status") return Promise.resolve({ ok: true, selection: "Preview mode: After Effects is not connected." });
+    if (action === "keyState") return Promise.resolve({ ok: true, available: false, shift: false, alt: false, ctrl: false });
+    if (action === "getAppearance") {
+      return Promise.resolve({
+        ok: true,
+        layer: "Preview controller",
+        original: { preset: state.preset, width: state.width, height: state.height, radius: state.radius, stroke: state.stroke, opacity: state.opacity, color: state.color, mode: state.mode, offset: [0, 0], visualRotation: 0, visualScale: 100 }
+      });
+    }
+    return Promise.resolve({ ok: true, summary: "Preview mode - open this panel inside After Effects to run " + action + ".", selection: "Preview mode: After Effects is not connected." });
+  }
+
+  /* --------------------------------------------------------------------------
+     Theme
+     -------------------------------------------------------------------------- */
+  function panelLuminance(theme) {
+    var p = theme.panel;
+    return (p[0] + p[1] + p[2]) / 3;
+  }
+
+  function applyTheme(name, persist) {
+    name = normalizeThemeName(name);
+    state.theme = name;
+    var t = THEMES[name];
+    var root = document.documentElement.style;
+    root.setProperty("--panel", rgb01(t.panel));
+    root.setProperty("--section", rgb01(t.section));
+    root.setProperty("--control", rgb01(t.control));
+    root.setProperty("--hover", rgb01(t.hover));
+    root.setProperty("--border", rgb01(t.border));
+    root.setProperty("--text", rgb01(t.text));
+    root.setProperty("--soft", rgb01(t.soft));
+    root.setProperty("--accent", rgb01(t.accent));
+    root.setProperty("--selected", rgb01(t.selected));
+    root.setProperty("--input", rgb01(t.input));
+    root.setProperty("--track", rgb01(t.track));
+    root.setProperty("--primary", rgb01(t.primary));
+    root.setProperty("--on-accent", rgb01(t.input));
+    document.body.style.background = rgb01(t.panel);
+    updateRigIcons();
+    updateThemeCards();
+    if (persist !== false) saveSettings();
+  }
+
+  function currentMods() {
+    return { shift: MODS.shift, alt: MODS.alt, ctrl: MODS.ctrl };
+  }
+
+  function rigIconKind(def, mods) {
+    if (mods.alt && def.altIcon) return def.altIcon;
+    if (mods.ctrl && def.ctrlIcon) return def.ctrlIcon;
+    if (mods.shift && def.shiftIcon) return def.shiftIcon;
+    return def.icon;
+  }
+
+  function rigHintFor(def, mods) {
+    if (mods.alt && def.altHint) return def.altHint;
+    if (mods.ctrl && def.ctrlHint) return def.ctrlHint;
+    if (mods.shift && def.shiftHint) return def.shiftHint;
+    return def.hint;
+  }
+
+  function rigDestructive(def, mods) {
+    return !!(mods.alt && def.altDestructive);
+  }
+
+  function rigBadge(kind) {
+    var NS = "http://www.w3.org/2000/svg";
+    var badge = document.createElement("span");
+    badge.className = "rig-badge " + kind;
+    badge.setAttribute("aria-hidden", "true");
+    var svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("viewBox", "0 0 16 16");
+    svg.setAttribute("fill", "none");
+    svg.setAttribute("stroke", "currentColor");
+    svg.setAttribute("stroke-width", "2.4");
+    svg.setAttribute("stroke-linecap", "round");
+    svg.setAttribute("stroke-linejoin", "round");
+    if (kind === "equals") {
+      var top = document.createElementNS(NS, "path");
+      top.setAttribute("d", "M3 6h10");
+      var bottom = document.createElementNS(NS, "path");
+      bottom.setAttribute("d", "M3 10h10");
+      svg.appendChild(top);
+      svg.appendChild(bottom);
+    } else if (kind === "remove") {
+      var cross = document.createElementNS(NS, "path");
+      cross.setAttribute("d", "M4 4l8 8M12 4l-8 8");
+      svg.appendChild(cross);
+    } else {
+      svg.setAttribute("stroke-width", "1.8");
+      var back = document.createElementNS(NS, "rect");
+      back.setAttribute("x", "5.5"); back.setAttribute("y", "5.5");
+      back.setAttribute("width", "7"); back.setAttribute("height", "7"); back.setAttribute("rx", "1.5");
+      var front = document.createElementNS(NS, "path");
+      front.setAttribute("d", "M3.5 10.5v-6A1.5 1.5 0 0 1 5 3h6");
+      svg.appendChild(back);
+      svg.appendChild(front);
+    }
+    badge.appendChild(svg);
+    return badge;
+  }
+
+  function paintIcon(color, tone) {
+    var mask = window.CF_PAINT_MASKS && window.CF_PAINT_MASKS[tone];
+    if (!mask) return null;
+    var icon = document.createElement("i");
+    icon.className = "paint-icon";
+    icon.setAttribute("aria-hidden", "true");
+    icon.style.color = rgb01(color);
+    var url = 'url("' + mask + '")';
+    icon.style.webkitMaskImage = url;
+    icon.style.maskImage = url;
+    var lum = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
+    icon.style.filter = lum < 0.35
+      ? "drop-shadow(0 0 1px rgba(255,255,255,.65))"
+      : "drop-shadow(0 0 1px rgba(0,0,0,.8))";
+    return icon;
+  }
+
+  function updateRigIcons() {
+    var theme = THEMES[state.theme] || THEMES["Graphite"];
+    var tone = panelLuminance(theme) > 0.55 ? "dark" : "light";
+    var mods = currentMods();
+    $$(".rig-btn").forEach(function (btn) {
+      var def = RIG_BY_ID[btn.getAttribute("data-rig")];
+      if (!def) return;
+      var kind = rigIconKind(def, mods);
+      var img = btn.querySelector("img");
+      if (img) {
+        img.style.visibility = "";
+        img.setAttribute("data-kind", kind);
+        var src = "icons/" + kind + "_" + tone + ".png";
+        if (img.getAttribute("src") !== src) img.src = src;
+      }
+      btn.classList.toggle("destructive", rigDestructive(def, mods));
+      var overlay = btn.querySelector(".rig-overlay");
+      if (overlay) {
+        overlay.innerHTML = "";
+        overlay.classList.remove("show");
+        var badgeKind = null;
+        if (def.id === "toik" || def.id === "tofk") {
+          if (mods.shift && !mods.alt) badgeKind = "equals";
+        } else if (!mods.alt && mods.shift && def.shiftBadge === "copy") {
+          badgeKind = "copy";
+        } else if (!mods.alt && !mods.shift && mods.ctrl && def.ctrlColor) {
+          var brush = paintIcon(state.color, tone);
+          if (brush) {
+            overlay.classList.add("show");
+            if (img) img.style.visibility = "hidden";
+            overlay.appendChild(brush);
+          }
+        } else if (rigDestructive(def, mods)) {
+          badgeKind = "remove";
+        }
+        if (badgeKind) {
+          overlay.classList.add("show");
+          overlay.appendChild(rigBadge(badgeKind));
+        }
+      }
+      btn.setAttribute("data-tip", rigHintFor(def, mods));
+      if (hoveredRig === def.id) $("rigHint").textContent = rigHintFor(def, mods);
+    });
+    refreshTooltip();
+  }
+
+  /* --------------------------------------------------------------------------
+     Rendering
+     -------------------------------------------------------------------------- */
+  function updateHex() {
+    $("hexLabel").textContent = toHex(state.color);
+    $("colorPicker").value = toHex(state.color).toLowerCase();
+  }
+
+  function updatePreviewColor() {
+    $("presetGrid").style.setProperty("--preview", rgb01(state.color));
+    $$(".swatch").forEach(function (btn) {
+      var c = btn.getAttribute("data-color").split(",").map(parseFloat);
+      btn.classList.toggle("active", sameColor(state.color, c));
+    });
+  }
+
+  function renderPresets() {
+    var grid = $("presetGrid");
+    grid.innerHTML = "";
+    PRESET_KEYS.forEach(function (key) {
+      var preview = window.CF_PREVIEWS && window.CF_PREVIEWS[key];
+      if (!preview) return;
+      var fillMode = state.mode === "fill";
+      var paths = (fillMode ? preview.fillPaths : preview.strokePaths) || preview.paths || [];
+      if (!paths.length) return;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "preset-btn" + (key === state.preset ? " active" : "");
+      btn.setAttribute("data-preset", key);
+      btn.setAttribute("data-tip", "Use the " + preview.defaultName + " shape");
+      if (PREVIEW_SCALE[key]) btn.style.setProperty("--preview-scale", String(PREVIEW_SCALE[key]));
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 100 100");
+      var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", paths.join(" "));
+      path.setAttribute("fill-rule", preview.rule || "nonzero");
+      path.setAttribute("class", fillMode ? "shape-fill" : "shape-stroke");
+      svg.appendChild(path);
+      btn.appendChild(svg);
+      btn.addEventListener("click", function () { setPreset(key); });
+      grid.appendChild(btn);
+    });
+    updatePreviewColor();
+  }
+
+  function setPreset(key) {
+    var previous = state.preset;
+    state.preset = key;
+    if (key === "roundedRect") {
+      state.dimensionsLinked = false;
+      state.width = 100;
+      state.height = 60;
+      state.radius = 14;
+    } else if (previous === "roundedRect") {
+      state.dimensionsLinked = true;
+      state.width = DEFAULT_SIZE;
+      state.height = DEFAULT_SIZE;
+    }
+    renderPresets();
+    renderSliders();
+    saveSettings();
+  }
+
+  function renderModes() {
+    $$("#modeRow button").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-mode") === state.mode);
+    });
+  }
+
+  function setMode(mode) {
+    if (mode !== "fill" && mode !== "stroke") return;
+    state.mode = mode;
+    renderModes();
+    renderPresets();
+    saveSettings();
+  }
+
+  function renderSwatches() {
+    var row = $("swatchRow");
+    row.innerHTML = "";
+    COLOR_SWATCHES.forEach(function (sw) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch" + (sameColor(state.color, sw.color) ? " active" : "");
+      btn.setAttribute("data-tip", sw.name);
+      btn.setAttribute("data-color", sw.color.join(","));
+      btn.style.background = rgb01(sw.color);
+      btn.addEventListener("click", function () { setColor(sw.color.slice(0)); });
+      row.appendChild(btn);
+    });
+    updatePreviewColor();
+  }
+
+  function setColor(color) {
+    state.color = [color[0], color[1], color[2]];
+    updateHex();
+    updatePreviewColor();
+    renderPresets();
+    saveSettings();
+  }
+
+  function renderSliders() {
+    setDragValue("widthDrag", state.width, true);
+    setDragValue("heightDrag", state.height, true);
+    setDragValue("strokeDrag", state.stroke, true);
+    setDragValue("opacityDrag", state.opacity, true);
+    $("linkBtn").setAttribute("aria-pressed", state.dimensionsLinked ? "true" : "false");
+  }
+
+  function renderNaming() {
+    if (document.activeElement !== $("nameField")) $("nameField").value = state.namingName;
+    $("sideDropdown").value = state.sideMode;
+    $("limbDropdown").value = state.limbMode;
+  }
+
+  function renderRig() {
+    hideTooltip();
+    var grid = $("rigGrid");
+    grid.innerHTML = "";
+    RIG_BUTTONS.forEach(function (def) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "rig-btn";
+      btn.setAttribute("data-rig", def.id);
+      btn.setAttribute("data-tip", def.hint);
+      var img = document.createElement("img");
+      img.setAttribute("data-kind", def.icon);
+      img.alt = def.label;
+      img.draggable = false;
+      btn.appendChild(img);
+      var overlay = document.createElement("span");
+      overlay.className = "rig-overlay";
+      btn.appendChild(overlay);
+      btn.addEventListener("mouseenter", function () {
+        hoveredRig = def.id;
+        $("rigHint").textContent = rigHintFor(def, currentMods());
+      });
+      btn.addEventListener("mouseleave", function () {
+        if (hoveredRig === def.id) hoveredRig = null;
+        $("rigHint").textContent = "Hover a tool for actions.";
+      });
+      btn.addEventListener("click", function (e) { handleRigClick(def.id, e); });
+      grid.appendChild(btn);
+    });
+    updateSolverHighlight(lastIkBlend);
+    updateRigIcons();
+  }
+
+  function setStatus(text) {
+    $("statusText").textContent = text || "";
+    $("statusText").setAttribute("data-tip", text || "");
+  }
+
+  var lastIkBlend = null;
+
+  function updateSolverHighlight(mode) {
+    lastIkBlend = mode || null;
+    $$(".rig-btn").forEach(function (btn) {
+      var id = btn.getAttribute("data-rig");
+      if (id !== "toik" && id !== "tofk") return;
+      var active = (id === "toik" && mode === "ik") || (id === "tofk" && mode === "fk");
+      var mixed = mode === "mixed";
+      btn.classList.toggle("mode-active", !!active);
+      btn.classList.toggle("mode-mixed", !!mixed);
+    });
+  }
+
+  function setIkBlend(mode) {
+    updateSolverHighlight(mode);
+  }
+
+  function renderAll() {
+    applyTheme(state.theme, false);
+    renderPresets();
+    renderModes();
+    renderSwatches();
+    renderSliders();
+    renderNaming();
+    renderRig();
+    updateHex();
+    updateModifierLabels();
+  }
+
+  /* --------------------------------------------------------------------------
+     Settings persistence
+     -------------------------------------------------------------------------- */
+  var saveSettings = debounce(function () {
+    if (saving) return;
+    saving = true;
+    var payload = {
+      preset: state.preset,
+      size: state.width,
+      stroke: state.stroke,
+      opacity: state.opacity,
+      namingName: state.namingName,
+      sideMode: state.sideMode,
+      limbMode: state.limbMode,
+      mode: state.mode,
+      fill: state.mode === "fill" ? "1" : "0",
+      color: state.color,
+      theme: state.theme
+    };
+    callHost("saveSettings", payload).catch(function () {}).then(function () { saving = false; });
+  }, 250);
+
+  /* --------------------------------------------------------------------------
+     Operation helpers
+     -------------------------------------------------------------------------- */
+  function setBusy(value) {
+    busy = value;
+    document.body.classList.toggle("busy", value);
+    if (value) setStatus("Working...");
+  }
+
+  function handleResult(res, silent) {
+    if (!res) {
+      if (!silent) showMessage("CONTROL FREAKY", "After Effects did not return a result.");
+      return false;
+    }
+    if (res.ok === false) {
+      var text = res.error || "The operation could not be completed.";
+      if (res.alerts && res.alerts.length) text = res.alerts.map(function (a) { return a.message; }).join("\n\n");
+      if (!silent) showMessage("CONTROL FREAKY", text);
+      if (res.selection) setStatus(res.selection);
+      return false;
+    }
+    if (res.alerts && res.alerts.length) {
+      if (!silent) showMessage(res.alerts[0].title || "CONTROL FREAKY", res.alerts.map(function (a) { return a.message; }).join("\n\n"));
+    } else if (res.summary && !silent) {
+      toast(res.summary);
+    }
+    if (res.selection) setStatus(res.selection);
+    if (res.ikBlend !== undefined) setIkBlend(res.ikBlend);
+    if (res.width !== undefined && res.preset) applyMatch(res);
+    return true;
+  }
+
+  function run(action, payload, extra, silent) {
+    if (busy) return Promise.resolve(null);
+    setBusy(true);
+    return callHost(action, payload, extra)
+      .then(function (res) {
+        handleResult(res, silent);
+        return res;
+      })
+      .catch(function (err) {
+        if (!silent) showMessage("CONTROL FREAKY", err && err.message ? err.message : String(err));
+        return null;
+      })
+      .then(function (res) {
+        setBusy(false);
+        refreshSelection();
+        return res;
+      });
+  }
+
+  function refreshSelection() {
+    if (!HAS_CEP || busy || polling) return;
+    polling = true;
+    callHost("status").then(function (res) {
+      polling = false;
+      if (res && res.ok) {
+        if (res.selection) setStatus(res.selection);
+        setIkBlend(res.ikBlend);
+      }
+    }).catch(function () { polling = false; });
+  }
+
+  function applyMatch(match) {
+    state.width = num(match.width, state.width);
+    state.height = num(match.height, state.height);
+    state.stroke = num(match.stroke, state.stroke);
+    state.opacity = num(match.opacity, state.opacity);
+    state.radius = num(match.radius, state.radius);
+    state.offsetX = num(match.offsetX, 0);
+    state.offsetY = num(match.offsetY, 0);
+    state.visualRotation = num(match.visualRotation, 0);
+    state.visualScale = num(match.visualScale, 100);
+    state.preset = match.preset || state.preset;
+    state.mode = match.mode || state.mode;
+    if (match.color && match.color.length >= 3) state.color = [match.color[0], match.color[1], match.color[2]];
+    state.dimensionsLinked = match.dimensionsLinked === true;
+    renderPresets();
+    renderModes();
+    renderSliders();
+    updateHex();
+    updatePreviewColor();
+    saveSettings();
+  }
+
+  /* --------------------------------------------------------------------------
+     Modifier preview labels
+     -------------------------------------------------------------------------- */
+  var MODS = { shift: false, alt: false, ctrl: false };
+  var pointerInside = false;
+  var keyPolling = false;
+  var keyTimer = null;
+
+  function applyMods(shift, alt, ctrl) {
+    shift = !!shift; alt = !!alt; ctrl = !!ctrl;
+    if (MODS.shift === shift && MODS.alt === alt && MODS.ctrl === ctrl) return;
+    MODS.shift = shift; MODS.alt = alt; MODS.ctrl = ctrl;
+    updateModifierLabels();
+  }
+
+  function modsFromEvent(e) {
+    if (!e) return;
+    applyMods(e.shiftKey, e.altKey, e.ctrlKey || e.metaKey);
+  }
+
+  function pollKeyState() {
+    if (!pointerInside || keyPolling || busy) return;
+    keyPolling = true;
+    callHost("keyState").then(function (res) {
+      keyPolling = false;
+      if (pointerInside && res && res.ok && res.available) applyMods(res.shift, res.alt, res.ctrl);
+    }).catch(function () { keyPolling = false; });
+  }
+
+  function startKeyPolling() {
+    if (keyTimer) return;
+    keyTimer = setInterval(pollKeyState, 220);
+    pollKeyState();
+  }
+
+  function stopKeyPolling() {
+    if (keyTimer) clearInterval(keyTimer);
+    keyTimer = null;
+  }
+
+  function updateModifierLabels() {
+    $("createBtn").textContent = MODS.shift && MODS.alt ? "CREATE EACH UNPARENTED" : MODS.shift ? "CREATE FOR EACH" : MODS.alt ? "CREATE UNPARENTED" : "CREATE CONTROLLERS";
+    $("matchBtn").textContent = MODS.shift ? "MATCH ALL" : "MATCH";
+    $("resetBtn").textContent = MODS.shift ? "RESET ALL" : "RESET";
+    $("extractBtn").textContent = MODS.alt ? "REMOVE EXTRACTION" : "EXTRACT CONTROLS";
+    updateRigIcons();
+  }
+
+  function readMods(e) {
+    return {
+      shift: !!(e && e.shiftKey),
+      alt: !!(e && e.altKey),
+      ctrl: !!(e && (e.ctrlKey || e.metaKey))
+    };
+  }
+
+  document.addEventListener("keydown", function (e) {
+    applyMods(e.shiftKey, e.altKey, e.ctrlKey || e.metaKey);
+  });
+  document.addEventListener("keyup", function (e) {
+    applyMods(e.shiftKey, e.altKey, e.ctrlKey || e.metaKey);
+  });
+
+  /* --------------------------------------------------------------------------
+     Drag fields
+     -------------------------------------------------------------------------- */
+  var DRAGS = {};
+
+  function dragRound(c, value) {
+    var p = Math.pow(10, c.decimals);
+    return Math.round(value * p) / p;
+  }
+
+  function dragText(c, value) {
+    if (c.decimals > 0) return fmt(value);
+    return String(Math.round(value));
+  }
+
+  function updateDragVisual(c) {
+    var pct = clamp((c.value - c.min) / (c.max - c.min), 0, 1) * 100;
+    if (c.min < 0 && c.max > 0) {
+      var zero = clamp((0 - c.min) / (c.max - c.min), 0, 1) * 100;
+      c.fill.style.left = Math.min(zero, pct) + "%";
+      c.fill.style.width = Math.abs(pct - zero) + "%";
+    } else {
+      c.fill.style.left = "0%";
+      c.fill.style.width = pct + "%";
+    }
+    c.valueEl.innerHTML = "";
+    var number = document.createElement("span");
+    number.className = "drag-number";
+    number.textContent = dragText(c, c.value);
+    c.valueEl.appendChild(number);
+    if (c.unit) {
+      var unit = document.createElement("span");
+      unit.className = "drag-unit";
+      unit.textContent = c.unit;
+      c.valueEl.appendChild(unit);
+    }
+    c.el.setAttribute("aria-valuemin", String(c.min));
+    c.el.setAttribute("aria-valuemax", String(c.max));
+    c.el.setAttribute("aria-valuenow", String(c.value));
+    c.el.setAttribute("aria-valuetext", dragText(c, c.value) + (c.unit ? " " + c.unit : ""));
+  }
+
+  function setDragValue(id, value, silent) {
+    var c = DRAGS[id];
+    if (!c) return;
+    var v = dragRound(c, clamp(num(value, c.value), c.min, c.max));
+    var changed = v !== c.value;
+    c.value = v;
+    updateDragVisual(c);
+    if (changed && !silent) c.onChange(v);
+  }
+
+  function enterDragEdit(id) {
+    var c = DRAGS[id];
+    if (!c || c.editing) return;
+    c.editing = true;
+    c.el.classList.add("editing");
+    var input = document.createElement("input");
+    input.type = "text";
+    input.inputMode = "decimal";
+    input.className = "drag-input";
+    input.value = dragText(c, c.value);
+    c.el.appendChild(input);
+    c.valueEl.style.visibility = "hidden";
+    input.focus();
+    input.select();
+    function finish(apply) {
+      if (!c.editing) return;
+      c.editing = false;
+      c.el.classList.remove("editing");
+      var text = input.value;
+      if (input.parentNode) input.parentNode.removeChild(input);
+      c.valueEl.style.visibility = "";
+      if (apply) {
+        var parsed = parseFloat(String(text).replace(/,/g, ".").replace(/[^0-9\.\-]/g, ""));
+        if (isFinite(parsed)) setDragValue(id, parsed, false);
+        else updateDragVisual(c);
+      } else {
+        updateDragVisual(c);
+      }
+      try { c.el.focus(); } catch (focusErr) {}
+    }
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); finish(true); }
+      else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); finish(false); }
+    });
+    input.addEventListener("blur", function () { finish(true); });
+    input.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  }
+
+  function bindDrag(id, options) {
+    var el = $(id);
+    if (!el) return;
+    var c = {
+      el: el,
+      min: num(el.getAttribute("data-min"), 0),
+      max: num(el.getAttribute("data-max"), 100),
+      step: num(el.getAttribute("data-step"), 1),
+      decimals: parseInt(el.getAttribute("data-decimals"), 10) || 0,
+      unit: el.getAttribute("data-unit") || "",
+      label: el.getAttribute("data-label") || "",
+      value: num(options.initial, 0),
+      onChange: options.onChange || function () {},
+      dragging: false,
+      editing: false
+    };
+    el.innerHTML = '<span class="drag-fill"></span><span class="drag-label"></span><span class="drag-value"></span>';
+    c.fill = el.querySelector(".drag-fill");
+    c.valueEl = el.querySelector(".drag-value");
+    var labelEl = el.querySelector(".drag-label");
+    labelEl.textContent = c.label;
+    el.setAttribute("aria-label", c.label);
+    DRAGS[id] = c;
+
+    function valueFromEvent(e) {
+      var rect = el.getBoundingClientRect();
+      var t = (e.clientX - rect.left) / Math.max(1, rect.width);
+      return c.min + clamp(t, 0, 1) * (c.max - c.min);
+    }
+
+    el.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0 || c.editing) return;
+      if (e.target && e.target.closest && e.target.closest(".drag-value")) return;
+      e.preventDefault();
+      try { el.setPointerCapture(e.pointerId); } catch (capErr) {}
+      c.dragging = true;
+      el.classList.add("dragging");
+      setDragValue(id, valueFromEvent(e), false);
+    });
+    el.addEventListener("pointermove", function (e) {
+      if (!c.dragging) return;
+      e.preventDefault();
+      setDragValue(id, valueFromEvent(e), false);
+    });
+    function endDrag(e) {
+      if (!c.dragging) return;
+      c.dragging = false;
+      el.classList.remove("dragging");
+      try { el.releasePointerCapture(e.pointerId); } catch (relErr) {}
+    }
+    el.addEventListener("pointerup", endDrag);
+    el.addEventListener("pointercancel", endDrag);
+
+    el.addEventListener("contextmenu", function (e) {
+      e.preventDefault();
+      enterDragEdit(id);
+    });
+    el.addEventListener("dblclick", function (e) {
+      if (e.target && e.target.closest && e.target.closest(".drag-value")) {
+        e.preventDefault();
+        enterDragEdit(id);
+      }
+    });
+    el.addEventListener("keydown", function (e) {
+      if (c.editing) return;
+      var delta = 0;
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") delta = c.step;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowDown") delta = -c.step;
+      else if (e.key === "PageUp") delta = c.step * 10;
+      else if (e.key === "PageDown") delta = -c.step * 10;
+      else if (e.key === "Home") { e.preventDefault(); setDragValue(id, c.min, false); return; }
+      else if (e.key === "End") { e.preventDefault(); setDragValue(id, c.max, false); return; }
+      if (!delta) return;
+      e.preventDefault();
+      if (e.shiftKey) delta *= 10;
+      setDragValue(id, c.value + delta, false);
+    });
+
+    updateDragVisual(c);
+  }
+
+  function initControllerDrags() {
+    bindDrag("widthDrag", {
+      initial: state.width,
+      onChange: function (v) {
+        state.width = v;
+        if (state.dimensionsLinked) {
+          state.height = v;
+          setDragValue("heightDrag", v, true);
+        }
+        saveSettings();
+      }
+    });
+    bindDrag("heightDrag", {
+      initial: state.height,
+      onChange: function (v) {
+        state.height = v;
+        if (state.dimensionsLinked) {
+          state.width = v;
+          setDragValue("widthDrag", v, true);
+        }
+        saveSettings();
+      }
+    });
+    bindDrag("strokeDrag", {
+      initial: state.stroke,
+      onChange: function (v) { state.stroke = v; saveSettings(); }
+    });
+    bindDrag("opacityDrag", {
+      initial: state.opacity,
+      onChange: function (v) { state.opacity = v; saveSettings(); }
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     Rig click handling
+     -------------------------------------------------------------------------- */
+  function confirmAction(message) {
+    try { return window.confirm(message); } catch (err) { return false; }
+  }
+
+  function handleRigClick(id, e) {
+    var mods = readMods(e);
+    if (id === "rigcreate") return handleRigCreate(mods);
+    if (id === "toik") return run("switchSolver", {}, { direction: "toIK", matchOnly: mods.shift });
+    if (id === "tofk") return run("switchSolver", {}, { direction: "toFK", matchOnly: mods.shift });
+    if (id === "attachment") {
+      return run("attachment", {}, { remove: mods.alt });
+    }
+    if (id === "jointpads") return run("jointPads", {}, { align: mods.shift });
+    if (id === "parent") {
+      var mode = mods.alt ? "unparent" : (mods.shift ? "chain" : "toLast");
+      return run("parent", {}, { mode: mode });
+    }
+    if (id === "replace") {
+      if (mods.ctrl) return run("replace", { state: state }, { action: "recolor", color: state.color });
+      if (mods.shift) return run("replace", { state: state }, { action: "shape" });
+      return openAppearance();
+    }
+    if (id === "tag") {
+      var action = mods.alt ? "untag" : (mods.shift ? "tag" : "toggle");
+      return run("tag", { state: state }, { action: action });
+    }
+  }
+
+  function handleRigCreate(mods) {
+    if (mods.alt) {
+      return run("createIK", { state: state }, { mode: "remove" });
+    }
+    if (busy) return;
+    setBusy(true);
+    var action = mods.shift ? "duplicate" : "create";
+    callHost("preflightIK", {}, { action: action }).then(function (pre) {
+      setBusy(false);
+      if (!pre || pre.ok === false) { handleResult(pre); return; }
+      if (pre.kind === "error") { showMessage("CONTROL FREAKY", pre.message || "The selection is not compatible with this operation."); return; }
+
+      if (pre.kind === "duplicate") {
+        return openNamingModal({
+          title: "DUPLICATE LIMB",
+          message: "Naming only. Use Flip Art afterward if you want opposite-facing artwork.",
+          naming: pre.naming,
+          confirmLabel: "DUPLICATE"
+        }).then(function (setup) {
+          if (!setup) return;
+          return run("createIK", { state: state }, { mode: "duplicate", setup: { name: setup.name, side: setup.side, limb: setup.limb, flip: false, includeAttachments: true } });
+        });
+      }
+
+      if (pre.kind === "puppet") {
+        return openNamingModal({
+          title: "CREATE PUPPET IK",
+          message: "Confirm the rig identity and choose which endpoint becomes the End IK control.",
+          naming: pre.naming,
+          confirmLabel: "CREATE PUPPET IK",
+          showEnd: true,
+          endOptions: pre.endOptions,
+          defaultEndIndex: pre.defaultEndIndex,
+          pins: pre.pins
+        }).then(function (setup) {
+          if (!setup) return;
+          return run("createIK", { state: state }, { mode: "create", setup: { endIndex: setup.endIndex, naming: { name: setup.name, side: setup.side, limb: setup.limb } } });
+        });
+      }
+
+      if (pre.kind === "layers" && !pre.confident) {
+        return openNamingModal({
+          title: "CREATE RIG",
+          message: "CONTROL FREAKY could not identify every naming field with certainty. Confirm or change the rig identity.",
+          naming: pre.naming,
+          confirmLabel: "CREATE"
+        }).then(function (naming) {
+          if (!naming) return;
+          return run("createIK", { state: state }, { mode: "create", naming: { name: naming.name, side: naming.side, limb: naming.limb } });
+        });
+      }
+
+      return run("createIK", { state: state }, { mode: "create", naming: pre.naming });
+    }).catch(function (err) {
+      setBusy(false);
+      showMessage("CONTROL FREAKY", err && err.message ? err.message : String(err));
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     Modals
+     -------------------------------------------------------------------------- */
+  var lastFocus = null;
+
+  function openOverlay(id) {
+    hideTooltip();
+    lastFocus = document.activeElement;
+    $(id).hidden = false;
+  }
+  function closeOverlay(id) {
+    $(id).hidden = true;
+    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (err) {} }
+  }
+
+  var toastTimer = null;
+  function toast(text) {
+    var el = $("toast");
+    el.textContent = text;
+    el.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.hidden = true; }, 3800);
+  }
+
+  function showMessage(title, body) {
+    $("messageTitle").textContent = title || "CONTROL FREAKY";
+    $("messageBody").textContent = body || "";
+    openOverlay("messageOverlay");
+    $("messageOk").focus();
+  }
+
+  /* ---- Custom tooltips ---- */
+  var tipTarget = null;
+  var tipTimer = null;
+
+  function hideTooltip() {
+    var el = $("tooltip");
+    if (el) el.hidden = true;
+    if (tipTimer) clearTimeout(tipTimer);
+    tipTimer = null;
+    tipTarget = null;
+  }
+
+  function showTooltip(target) {
+    var el = $("tooltip");
+    if (!el || !target) return;
+    var text = target.getAttribute("data-tip") || "";
+    if (!text) { hideTooltip(); return; }
+    el.textContent = text;
+    el.hidden = false;
+    el.style.left = "0px";
+    el.style.top = "0px";
+    var rect = target.getBoundingClientRect();
+    var tw = el.offsetWidth, th = el.offsetHeight;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var x = rect.left + rect.width / 2 - tw / 2;
+    var y = rect.bottom + 8;
+    if (y + th > vh - 8) y = rect.top - th - 8;
+    x = Math.max(8, Math.min(x, vw - tw - 8));
+    y = Math.max(8, Math.min(y, vh - th - 8));
+    el.style.left = x + "px";
+    el.style.top = y + "px";
+  }
+
+  function scheduleTooltip(target) {
+    if (!target) return;
+    var el = $("tooltip");
+    if (el && !el.hidden) {
+      if (tipTimer) clearTimeout(tipTimer);
+      tipTimer = null;
+      tipTarget = target;
+      showTooltip(target);
+      return;
+    }
+    if (tipTarget === target) return;
+    if (tipTimer) clearTimeout(tipTimer);
+    tipTarget = target;
+    tipTimer = setTimeout(function () {
+      if (tipTarget === target) showTooltip(target);
+    }, 320);
+  }
+
+  function refreshTooltip() {
+    if (!tipTarget) return;
+    var el = $("tooltip");
+    if (el && !el.hidden) showTooltip(tipTarget);
+  }
+
+  function wireTooltips() {
+    document.addEventListener("mouseover", function (e) {
+      var target = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+      if (target) scheduleTooltip(target);
+    });
+    document.addEventListener("mouseout", function (e) {
+      var from = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+      if (!from) return;
+      var to = e.relatedTarget;
+      if (to && to.closest && to.closest("[data-tip]")) return;
+      hideTooltip();
+    });
+    document.addEventListener("focusin", function (e) {
+      var target = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+      if (target) showTooltip(target);
+    });
+    document.addEventListener("focusout", hideTooltip);
+    document.addEventListener("mousedown", hideTooltip);
+    window.addEventListener("blur", hideTooltip);
+  }
+
+  /* ---- Naming / IK setup ---- */
+  var namingResolve = null;
+  var namingOptions = null;
+
+  function openNamingModal(opts) {
+    return new Promise(function (resolve) {
+      namingResolve = resolve;
+      namingOptions = opts || {};
+      $("namingTitle").textContent = namingOptions.title || "CREATE RIG";
+      $("namingMessage").textContent = namingOptions.message || "";
+      $("namingName").value = (namingOptions.naming && namingOptions.naming.name) || "limb";
+      $("namingSide").value = (namingOptions.naming && namingOptions.naming.side) || "None";
+      $("namingLimb").value = (namingOptions.naming && namingOptions.naming.limb) || "None";
+      $("namingConfirm").textContent = namingOptions.confirmLabel || "CREATE";
+      $("namingEndWrap").hidden = !namingOptions.showEnd;
+
+      if (namingOptions.showEnd) {
+        var wrap = $("namingEndOptions");
+        wrap.innerHTML = "";
+        (namingOptions.endOptions || []).forEach(function (name, index) {
+          var label = document.createElement("label");
+          label.className = "radio-option";
+          var radio = document.createElement("input");
+          radio.type = "radio";
+          radio.name = "cfEndChoice";
+          radio.value = String(index);
+          radio.checked = index === namingOptions.defaultEndIndex;
+          radio.addEventListener("change", updateNamingChain);
+          var span = document.createElement("span");
+          span.textContent = name;
+          label.appendChild(radio);
+          label.appendChild(span);
+          wrap.appendChild(label);
+        });
+        updateNamingChain();
+      }
+
+      openOverlay("namingOverlay");
+      setTimeout(function () { $("namingName").focus(); $("namingName").select(); }, 30);
+    });
+  }
+
+  function selectedEndIndex() {
+    var checked = document.querySelector('input[name="cfEndChoice"]:checked');
+    return checked ? parseInt(checked.value, 10) : (namingOptions && namingOptions.defaultEndIndex) || 0;
+  }
+
+  function updateNamingChain() {
+    if (!namingOptions || !namingOptions.showEnd) return;
+    var opts = namingOptions.endOptions || [];
+    var idx = selectedEndIndex();
+    var endName = opts[idx] || "";
+    var startName = opts[idx === 0 ? 1 : 0] || "";
+    var middle = namingOptions.pins ? namingOptions.pins.middle : "";
+    $("namingChain").textContent = "Start      " + startName + "\nMiddle    " + middle + "\nEnd        " + endName;
+  }
+
+  function closeNaming(ok) {
+    var resolve = namingResolve;
+    var opts = namingOptions;
+    namingResolve = null;
+    namingOptions = null;
+    closeOverlay("namingOverlay");
+    if (!resolve) return;
+    if (!ok) { resolve(null); return; }
+    resolve({
+      name: trim($("namingName").value) || "limb",
+      side: $("namingSide").value || "None",
+      limb: $("namingLimb").value || "None",
+      endIndex: selectedEndIndex()
+    });
+  }
+
+  /* ---- Appearance editor ---- */
+  var appEditor = { open: false, original: null, layer: "", linked: true };
+
+  function openAppearance() {
+    if (busy) return;
+    setBusy(true);
+    callHost("getAppearance").then(function (res) {
+      setBusy(false);
+      if (!res || res.ok === false || !res.original) { handleResult(res); return; }
+      appEditor.open = true;
+      appEditor.original = res.original;
+      appEditor.layer = res.layer || "Controller";
+      appEditor.linked = Math.abs(res.original.width - res.original.height) < 0.01;
+      $("appLayerName").textContent = appEditor.layer;
+      $("appTitle").textContent = "EDIT APPEARANCE";
+      $("appRadiusRow").hidden = res.original.preset !== "roundedRect";
+      setEditorFields(res.original);
+      openOverlay("appearanceOverlay");
+    }).catch(function (err) {
+      setBusy(false);
+      showMessage("CONTROL FREAKY", err && err.message ? err.message : String(err));
+    });
+  }
+
+  function setEditorFields(o) {
+    o = o || {};
+    setDragValue("appWidthDrag", o.width === undefined ? 30 : o.width, true);
+    setDragValue("appHeightDrag", o.height === undefined ? 30 : o.height, true);
+    setDragValue("appRadiusDrag", o.radius === undefined ? 14 : o.radius, true);
+    setDragValue("appStrokeDrag", o.stroke === undefined ? 3 : o.stroke, true);
+    setDragValue("appOpacityDrag", o.opacity === undefined ? 75 : o.opacity, true);
+    setDragValue("appOffsetXDrag", o.offset && o.offset.length ? o.offset[0] : 0, true);
+    setDragValue("appOffsetYDrag", o.offset && o.offset.length > 1 ? o.offset[1] : 0, true);
+    setDragValue("appRotationDrag", o.visualRotation === undefined ? 0 : o.visualRotation, true);
+    setDragValue("appScaleDrag", o.visualScale === undefined ? 100 : o.visualScale, true);
+    $("appLinkBtn").setAttribute("aria-pressed", appEditor.linked ? "true" : "false");
+  }
+
+  function readEditorOptions() {
+    var o = appEditor.original || {};
+    var width = DRAGS.appWidthDrag ? DRAGS.appWidthDrag.value : 30;
+    var height = DRAGS.appHeightDrag ? DRAGS.appHeightDrag.value : 30;
+    var radius = DRAGS.appRadiusDrag ? DRAGS.appRadiusDrag.value : 0;
+    return {
+      preset: o.preset,
+      width: width,
+      height: height,
+      radius: Math.min(radius, Math.min(width, height) / 2),
+      stroke: DRAGS.appStrokeDrag ? DRAGS.appStrokeDrag.value : 3,
+      opacity: DRAGS.appOpacityDrag ? DRAGS.appOpacityDrag.value : 75,
+      color: o.color || state.color,
+      mode: o.mode || state.mode,
+      offset: [
+        DRAGS.appOffsetXDrag ? DRAGS.appOffsetXDrag.value : 0,
+        DRAGS.appOffsetYDrag ? DRAGS.appOffsetYDrag.value : 0
+      ],
+      visualRotation: DRAGS.appRotationDrag ? DRAGS.appRotationDrag.value : 0,
+      visualScale: DRAGS.appScaleDrag ? DRAGS.appScaleDrag.value : 100,
+      size: 30,
+      scaleStroke: false
+    };
+  }
+
+  var previewAppearance = debounce(function () {
+    if (!appEditor.open) return;
+    var options = readEditorOptions();
+    callHost("applyAppearance", { options: options }).then(function (res) {
+      if (res && res.ok === false) handleResult(res, true);
+    }).catch(function () {});
+  }, 140);
+
+  function applyEditorLink(source) {
+    if (!appEditor.linked) return;
+    if (source === "width") {
+      setDragValue("appHeightDrag", DRAGS.appWidthDrag.value, true);
+    } else if (source === "height") {
+      setDragValue("appWidthDrag", DRAGS.appHeightDrag.value, true);
+    }
+  }
+
+  function initAppearanceDrags() {
+    var defaults = {
+      appWidthDrag: 30, appHeightDrag: 30, appRadiusDrag: 14,
+      appStrokeDrag: 3, appOpacityDrag: 75, appOffsetXDrag: 0,
+      appOffsetYDrag: 0, appRotationDrag: 0, appScaleDrag: 100
+    };
+    function changed(id, mirrorId) {
+      return function (v) {
+        if (appEditor.linked && mirrorId) setDragValue(mirrorId, v, true);
+        previewAppearance();
+      };
+    }
+    bindDrag("appWidthDrag", { initial: defaults.appWidthDrag, onChange: changed("appWidthDrag", "appHeightDrag") });
+    bindDrag("appHeightDrag", { initial: defaults.appHeightDrag, onChange: changed("appHeightDrag", "appWidthDrag") });
+    bindDrag("appRadiusDrag", { initial: defaults.appRadiusDrag, onChange: changed("appRadiusDrag") });
+    bindDrag("appStrokeDrag", { initial: defaults.appStrokeDrag, onChange: changed("appStrokeDrag") });
+    bindDrag("appOpacityDrag", { initial: defaults.appOpacityDrag, onChange: changed("appOpacityDrag") });
+    bindDrag("appOffsetXDrag", { initial: defaults.appOffsetXDrag, onChange: changed("appOffsetXDrag") });
+    bindDrag("appOffsetYDrag", { initial: defaults.appOffsetYDrag, onChange: changed("appOffsetYDrag") });
+    bindDrag("appRotationDrag", { initial: defaults.appRotationDrag, onChange: changed("appRotationDrag") });
+    bindDrag("appScaleDrag", { initial: defaults.appScaleDrag, onChange: changed("appScaleDrag") });
+  }
+
+  function closeAppearance(applyOriginal, silent) {
+    var original = appEditor.original;
+    appEditor.open = false;
+    closeOverlay("appearanceOverlay");
+    if (applyOriginal && original) {
+      callHost("applyAppearance", { options: original }).then(function (res) {
+        if (!silent && res && res.ok) toast("Appearance restored");
+        refreshSelection();
+      }).catch(function () {});
+    } else {
+      refreshSelection();
+    }
+  }
+
+  function applyAppearanceNow() {
+    var options = readEditorOptions();
+    appEditor.open = false;
+    closeOverlay("appearanceOverlay");
+    setBusy(true);
+    callHost("applyAppearance", { options: options }).then(function (res) {
+      setBusy(false);
+      if (handleResult(res) && res && res.ok) toast("Appearance applied");
+    }).catch(function (err) {
+      setBusy(false);
+      showMessage("CONTROL FREAKY", err && err.message ? err.message : String(err));
+    });
+  }
+
+  /* ---- Theme modal ---- */
+  function updateThemeCards() {
+    $$(".theme-card").forEach(function (card) {
+      card.classList.toggle("active", card.getAttribute("data-theme") === state.theme);
+    });
+  }
+
+  function renderThemeGrid() {
+    var grid = $("themeGrid");
+    grid.innerHTML = "";
+    THEME_NAMES.forEach(function (name) {
+      var t = THEMES[name];
+      var card = document.createElement("button");
+      card.type = "button";
+      card.className = "theme-card" + (name === state.theme ? " active" : "");
+      card.setAttribute("data-theme", name);
+      var title = document.createElement("div");
+      title.className = "theme-name";
+      title.textContent = name;
+      var sw = document.createElement("div");
+      sw.className = "theme-swatches";
+      [t.panel, t.section, t.control, t.accent, t.text].forEach(function (c) {
+        var i = document.createElement("i");
+        i.style.background = rgb01(c);
+        sw.appendChild(i);
+      });
+      card.appendChild(title);
+      card.appendChild(sw);
+      card.addEventListener("click", function () { applyTheme(name); });
+      grid.appendChild(card);
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     Event wiring
+     -------------------------------------------------------------------------- */
+  function wireEvents() {
+    wireTooltips();
+    var appEl = $("app");
+    appEl.addEventListener("mouseenter", function (e) {
+      pointerInside = true;
+      modsFromEvent(e);
+      startKeyPolling();
+    });
+    appEl.addEventListener("mousemove", function (e) {
+      pointerInside = true;
+      modsFromEvent(e);
+    });
+    appEl.addEventListener("mouseleave", function () {
+      pointerInside = false;
+      stopKeyPolling();
+      applyMods(false, false, false);
+    });
+
+    $("themeBtn").addEventListener("click", function () {
+      renderThemeGrid();
+      openOverlay("themeOverlay");
+    });
+    $("themeCloseBtn").addEventListener("click", function () { closeOverlay("themeOverlay"); });
+
+    $$("#modeRow button").forEach(function (btn) {
+      btn.addEventListener("click", function () { setMode(btn.getAttribute("data-mode")); });
+    });
+
+    $("linkBtn").addEventListener("click", function () {
+      state.dimensionsLinked = !state.dimensionsLinked;
+      if (state.dimensionsLinked) {
+        state.height = state.width;
+      }
+      renderSliders();
+      saveSettings();
+    });
+
+    initControllerDrags();
+
+    $("matchBtn").addEventListener("click", function (e) {
+      var mods = readMods(e);
+      run("match", { state: state }, { fullRecipe: mods.shift });
+    });
+    $("resetBtn").addEventListener("click", function (e) {
+      var mods = readMods(e);
+      if (mods.shift) resetAllSettings(); else resetControllerSettings();
+    });
+
+    $("pickerBtn").addEventListener("click", function () { $("colorPicker").click(); });
+    $("colorPicker").addEventListener("input", function () {
+      setColor(fromHex($("colorPicker").value));
+    });
+
+    $("nameField").addEventListener("input", function () {
+      state.namingName = trim($("nameField").value) || "name";
+      saveSettings();
+    });
+    $("nameField").addEventListener("blur", function () {
+      $("nameField").value = state.namingName;
+    });
+    $("sideDropdown").addEventListener("change", function () {
+      state.sideMode = $("sideDropdown").value;
+      saveSettings();
+    });
+    $("limbDropdown").addEventListener("change", function () {
+      state.limbMode = $("limbDropdown").value;
+      saveSettings();
+    });
+
+    $("createBtn").addEventListener("click", function (e) {
+      var mods = readMods(e);
+      run("createControllers", { state: state }, { perLayer: mods.shift, noParent: mods.alt });
+    });
+    $("extractBtn").addEventListener("click", function (e) {
+      var mods = readMods(e);
+      run("extract", { state: state }, { remove: mods.alt });
+    });
+
+    /* Appearance editor */
+    initAppearanceDrags();
+
+    $("appLinkBtn").addEventListener("click", function () {
+      appEditor.linked = !appEditor.linked;
+      $("appLinkBtn").setAttribute("aria-pressed", appEditor.linked ? "true" : "false");
+      if (appEditor.linked) {
+        applyEditorLink("width");
+        previewAppearance();
+      }
+    });
+    $("appResetBtn").addEventListener("click", function () {
+      if (!appEditor.original) return;
+      setEditorFields(appEditor.original);
+      previewAppearance();
+    });
+    $("appApplyBtn").addEventListener("click", applyAppearanceNow);
+    $("appCancelBtn").addEventListener("click", function () { closeAppearance(true, false); });
+    $("appCloseBtn").addEventListener("click", function () { closeAppearance(true, false); });
+
+    /* Modal close buttons */
+    $$("[data-close]").forEach(function (btn) {
+      btn.addEventListener("click", function () { closeOverlay(btn.getAttribute("data-close")); });
+    });
+    $("messageOk").addEventListener("click", function () { closeOverlay("messageOverlay"); });
+    $("namingCancel").addEventListener("click", function () { closeNaming(false); });
+    $("namingConfirm").addEventListener("click", function () { closeNaming(true); });
+
+    /* Backdrop + Escape */
+    $$(".overlay").forEach(function (overlay) {
+      overlay.addEventListener("mousedown", function (e) {
+        if (e.target !== overlay) return;
+        if (overlay.id === "appearanceOverlay") closeAppearance(true, false);
+        else if (overlay.id === "namingOverlay") closeNaming(false);
+        else closeOverlay(overlay.id);
+      });
+    });
+
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (!$("appearanceOverlay").hidden) { closeAppearance(true, false); return; }
+      if (!$("namingOverlay").hidden) { closeNaming(false); return; }
+      if (!$("messageOverlay").hidden) { closeOverlay("messageOverlay"); return; }
+      if (!$("themeOverlay").hidden) { closeOverlay("themeOverlay"); }
+    });
+  }
+
+  /* --------------------------------------------------------------------------
+     Reset
+     -------------------------------------------------------------------------- */
+  function resetControllerSettings() {
+    state.width = DEFAULT_SIZE;
+    state.height = DEFAULT_SIZE;
+    state.stroke = DEFAULT_STROKE;
+    state.opacity = DEFAULT_OPACITY;
+    state.radius = DEFAULT_RADIUS;
+    state.offsetX = 0;
+    state.offsetY = 0;
+    state.visualRotation = 0;
+    state.visualScale = 100;
+    state.dimensionsLinked = true;
+    renderSliders();
+    renderPresets();
+    saveSettings();
+    toast("Controller settings reset");
+  }
+
+  function resetAllSettings() {
+    state.color = DEFAULT_COLOR.slice(0);
+    state.mode = "fill";
+    state.preset = "circle";
+    state.dimensionsLinked = true;
+    state.width = DEFAULT_SIZE;
+    state.height = DEFAULT_SIZE;
+    state.stroke = DEFAULT_STROKE;
+    state.opacity = DEFAULT_OPACITY;
+    state.radius = DEFAULT_RADIUS;
+    state.offsetX = 0;
+    state.offsetY = 0;
+    state.visualRotation = 0;
+    state.visualScale = 100;
+    state.namingName = "name";
+    state.sideMode = "Auto";
+    state.limbMode = "Auto";
+    renderAll();
+    updateHex();
+    saveSettings();
+    toast("All creation settings reset");
+  }
+
+  /* --------------------------------------------------------------------------
+     Bootstrap
+     -------------------------------------------------------------------------- */
+  function applyBootstrapState(s) {
+    state.preset = s.preset && window.CF_PREVIEWS[s.preset] ? s.preset : "circle";
+    state.color = (s.color && s.color.length >= 3) ? [num(s.color[0], DEFAULT_COLOR[0]), num(s.color[1], DEFAULT_COLOR[1]), num(s.color[2], DEFAULT_COLOR[2])] : DEFAULT_COLOR.slice(0);
+    state.mode = (s.mode === "fill" || s.mode === "stroke") ? s.mode : "stroke";
+    state.width = clamp(num(s.size, DEFAULT_SIZE), 1, 200);
+    state.height = state.width;
+    state.stroke = clamp(num(s.stroke, DEFAULT_STROKE), 0, 50);
+    state.opacity = clamp(num(s.opacity, DEFAULT_OPACITY), 1, 100);
+    state.namingName = s.namingName || "name";
+    state.sideMode = s.sideMode || "Auto";
+    state.limbMode = s.limbMode || "Auto";
+    state.theme = normalizeThemeName(s.theme);
+    state.dimensionsLinked = true;
+  }
+
+  function boot() {
+    renderAll();
+    callHost("bootstrap").then(function (res) {
+      if (res && res.ok && res.state) {
+        applyBootstrapState(res.state);
+        renderAll();
+        updateHex();
+        setStatus(res.selection || "");
+        if (res.ikBlend !== undefined) setIkBlend(res.ikBlend);
+      } else if (res && res.error) {
+        showMessage("CONTROL FREAKY", res.error);
+      }
+    }).catch(function (err) {
+      setStatus("After Effects host not connected. Open the panel inside After Effects.");
+      if (HAS_CEP) showMessage("CONTROL FREAKY", err && err.message ? err.message : String(err));
+    });
+
+    setInterval(refreshSelection, 1600);
+    window.addEventListener("focus", refreshSelection);
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    wireEvents();
+    boot();
+  });
+})();

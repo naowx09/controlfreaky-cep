@@ -1,0 +1,192 @@
+[
+  {
+    "kind": "replace",
+    "tone": "light",
+    "file": "replace_light.png"
+  },
+  {
+    "kind": "replace",
+    "tone": "dark",
+    "file": "replace_dark.png"
+  },
+  {
+    "kind": "parent",
+    "tone": "light",
+    "file": "parent_light.png"
+  },
+  {
+    "kind": "parent",
+    "tone": "dark",
+    "file": "parent_dark.png"
+  },
+  {
+    "kind": "ik",
+    "tone": "light",
+    "file": "ik_light.png"
+  },
+  {
+    "kind": "ik",
+    "tone": "dark",
+    "file": "ik_dark.png"
+  },
+  {
+    "kind": "locator",
+    "tone": "light",
+    "file": "locator_light.png"
+  },
+  {
+    "kind": "locator",
+    "tone": "dark",
+    "file": "locator_dark.png"
+  },
+  {
+    "kind": "attachmentpin",
+    "tone": "light",
+    "file": "attachmentpin_light.png"
+  },
+  {
+    "kind": "attachmentpin",
+    "tone": "dark",
+    "file": "attachmentpin_dark.png"
+  },
+  {
+    "kind": "visibility",
+    "tone": "light",
+    "file": "visibility_light.png"
+  },
+  {
+    "kind": "visibility",
+    "tone": "dark",
+    "file": "visibility_dark.png"
+  },
+  {
+    "kind": "replaceoverlap",
+    "tone": "light",
+    "file": "replaceoverlap_light.png"
+  },
+  {
+    "kind": "replaceoverlap",
+    "tone": "dark",
+    "file": "replaceoverlap_dark.png"
+  },
+  {
+    "kind": "jointpads",
+    "tone": "light",
+    "file": "jointpads_light.png"
+  },
+  {
+    "kind": "jointpads",
+    "tone": "dark",
+    "file": "jointpads_dark.png"
+  },
+  {
+    "kind": "anchoralign",
+    "tone": "light",
+    "file": "anchoralign_light.png"
+  },
+  {
+    "kind": "anchoralign",
+    "tone": "dark",
+    "file": "anchoralign_dark.png"
+  },
+  {
+    "kind": "tag",
+    "tone": "light",
+    "file": "tag_light.png"
+  },
+  {
+    "kind": "tag",
+    "tone": "dark",
+    "file": "tag_dark.png"
+  },
+  {
+    "kind": "rigcreate",
+    "tone": "light",
+    "file": "rigcreate_light.png"
+  },
+  {
+    "kind": "rigcreate",
+    "tone": "dark",
+    "file": "rigcreate_dark.png"
+  },
+  {
+    "kind": "solverik",
+    "tone": "light",
+    "file": "solverik_light.png"
+  },
+  {
+    "kind": "solverik",
+    "tone": "dark",
+    "file": "solverik_dark.png"
+  },
+  {
+    "kind": "solverfk",
+    "tone": "light",
+    "file": "solverfk_light.png"
+  },
+  {
+    "kind": "solverfk",
+    "tone": "dark",
+    "file": "solverfk_dark.png"
+  },
+  {
+    "kind": "toik",
+    "tone": "light",
+    "file": "toik_light.png"
+  },
+  {
+    "kind": "toik",
+    "tone": "dark",
+    "file": "toik_dark.png"
+  },
+  {
+    "kind": "tofk",
+    "tone": "light",
+    "file": "tofk_light.png"
+  },
+  {
+    "kind": "tofk",
+    "tone": "dark",
+    "file": "tofk_dark.png"
+  },
+  {
+    "kind": "matchik",
+    "tone": "light",
+    "file": "matchik_light.png"
+  },
+  {
+    "kind": "matchik",
+    "tone": "dark",
+    "file": "matchik_dark.png"
+  },
+  {
+    "kind": "matchfk",
+    "tone": "light",
+    "file": "matchfk_light.png"
+  },
+  {
+    "kind": "matchfk",
+    "tone": "dark",
+    "file": "matchfk_dark.png"
+  },
+  {
+    "kind": "matchikfk",
+    "tone": "light",
+    "file": "matchikfk_light.png"
+  },
+  {
+    "kind": "matchikfk",
+    "tone": "dark",
+    "file": "matchikfk_dark.png"
+  },
+  {
+    "kind": "matchfkik",
+    "tone": "light",
+    "file": "matchfkik_light.png"
+  },
+  {
+    "kind": "matchfkik",
+    "tone": "dark",
+    "file": "matchfkik_dark.png"
+  }
+]

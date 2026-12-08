@@ -1,0 +1,24 @@
+# Build output
+dist/
+ControlFreaky_CEP_WindowsBuilder.txt
+ControlFreaky_CEP_WindowsBuilder.ps1
+docs/SHA256SUMS.txt
+pages/updates.json
+
+# Signing material - never commit
+*.p12
+*.pfx
+*.zxp
+*.b64
+cert-password.txt
+ZXPSignCmd
+ZXPSignCmd.exe
+
+# Local design previews
+docs/previews/
+
+# Dependencies / OS clutter
+node_modules/
+.DS_Store
+Thumbs.db
+*.log

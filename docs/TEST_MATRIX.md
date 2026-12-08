@@ -1,0 +1,155 @@
+CONTROL FREAKY CEP - Test Matrix
+
+Legend: PASS = verified, TODO = manual runtime test required.
+
+BUILD AND INSTALL
+- [PASS] Builder embeds all extension files as base64.
+- [PASS] Builder writes files to the CEP extensions folder.
+- [PASS] Manifest parses as XML.
+- [PASS] SHA256 inventory verifies every embedded file.
+- [PASS] PlayerDebugMode is set for CSXS 9 through 12.
+- [PASS] Second run replaces the existing development folder.
+- [PASS] Failure path removes the partially installed folder.
+
+HOST ENGINE (AFTER EFFECTS 2027, HEADLESS)
+- [PASS] host.jsx evaluates without syntax errors.
+- [PASS] JSON polyfill loads in ExtendScript.
+- [PASS] CF_api is visible from the global scope.
+- [PASS] bootstrap returns state, version, selection, and theme.
+- [PASS] createControllers creates a controller for selected art.
+- [PASS] preflightIK identifies a 3-layer rig.
+- [PASS] createIK builds an IK/FK rig.
+- [PASS] status returns selection and IK/FK blend state.
+
+CEP PANEL SMOKE TEST
+- [PASS] Panel opens from Window > Extensions > Control Freaky.
+- [PASS] Panel loads CSS, previews, icons, and scripts.
+- [PASS] Host bootstrap populates settings.
+- [PASS] Selection status updates in the status bar.
+- [PASS] Theme modal opens and switches all themes.
+- [PASS] Light Parchment uses dark icons.
+- [PASS] CREATE CONTROLLERS runs from the panel.
+- [PASS] Host alerts appear in the HTML message modal.
+- [PASS] Appearance editor opens and fits the panel.
+- [PASS] Appearance editor Cancel path is wired to restore.
+- [PASS] Appearance editor Apply path is wired to commit.
+- [PASS] Theme choice is saved through saveSettings.
+
+1.0.4 REGRESSION FIXES (USER-VERIFIED IN AFTER EFFECTS 2027)
+- [PASS] Stroke-mode previews use the original true-stroke Eye/Head art.
+- [PASS] Fill-mode previews use the original eyeFill/headFill art.
+- [PASS] Eyedropper sits beside the white swatch in the COLORS row.
+- [PASS] Modifier-driven RIG icons match the original (Shift/Alt/Ctrl).
+- [PASS] WORK IN IK/FK use solverik/solverfk with the arrow/equals badge.
+- [PASS] CREATE CONTROLLERS applies the current preset, size, color, mode,
+  stroke, opacity, and naming values from the panel.
+- [PASS] Repeated CREATE CONTROLLERS targets the newly selected layer and
+  does not reuse the first controller's settings.
+- [PASS] SHIFT+APPEARANCE replaces with the currently selected shape.
+
+1.0.5 UI VERIFICATION (HEADLESS CHROMIUM)
+- [PASS] Drag bar click/drag updates the value, text, and filled track.
+- [PASS] Controller Width/Height link mirrors both drag bars.
+- [PASS] Right-click opens the inline editor; a typed value commits.
+- [PASS] Appearance modal uses drag bars and loads the controller values.
+- [PASS] Appearance Width/Height link mirrors both drag bars.
+- [PASS] Short RIG hints switch to the modifier title (e.g. Match FK to IK).
+- [PASS] Normal IK/FK buttons have no arrow badge; Shift shows a bold "=".
+- [PASS] IK/FK mode highlight renders for IK, FK, and mixed states.
+- [PASS] Ctrl+APPEARANCE shows the selected-colour paintbrush.
+- [PASS] Foot and Double Arrow previews are enlarged without clipping.
+- [PASS] 520 px minimum width has no horizontal overflow.
+- [TODO] Double-click value edit and keyboard stepping inside After Effects CEP.
+- [TODO] Drag responsiveness and context-menu suppression inside CEP.
+- [TODO] Appearance live preview while dragging inside CEP.
+
+1.0.6 UI VERIFICATION (HEADLESS CHROMIUM)
+- [PASS] Baloo 2 and McLaren WOFF2 fonts load from the bundled files.
+- [PASS] Neon-rose stick-figure logo renders in dark and light themes.
+- [PASS] Status bar shows only the selection text; IK/FK and AE pills removed.
+- [PASS] Active IK/FK highlight uses a cyan border/tint/glow with no underline.
+- [PASS] Mixed IK/FK dims both buttons.
+- [PASS] Overlay badges share one 22 px box and top-right position.
+- [PASS] Equals, copy, and remove SVG glyphs are centred in their badges.
+- [PASS] Shift match badge uses the larger bold two-bar equals sign.
+- [PASS] Modifier previews update from mouse modifier state without clicking.
+- [PASS] CREATE and EXTRACT buttons are equal width.
+- [PASS] Width/Height bars stay full width with the link button on the seam.
+- [PASS] 520 px layout has no horizontal overflow.
+- [TODO] Verify ScriptUI key-state polling updates modifiers while the CEP
+  panel is unfocused.
+- [TODO] Verify shortened IK/FK toasts with a live controller.
+- [TODO] Verify fonts and the logo in After Effects CEP rendering.
+
+1.0.7 UI VERIFICATION (HEADLESS CHROMIUM)
+- [PASS] User-traced rose logo renders in the header at 36 px.
+- [PASS] Logo has no glow, drop shadow, or text shadow.
+- [PASS] Six themes load: Graphite, Midnight Blue, Plum, Light Parchment,
+  Slate, Sage.
+- [PASS] Old theme name Terminal migrates to Sage on load; the other mappings
+  are present in code.
+- [PASS] No box-shadow, text-shadow, or drop-shadow remains in the stylesheet.
+- [PASS] Width/Height link is a transparent vertical icon with no circle,
+  border, background, or shadow.
+- [PASS] Copy overlay uses the thinner Lucide copy glyph.
+- [PASS] EDIT APPEARANCE has a visible X close; it closes the editor.
+- [PASS] Custom tooltips appear on hover, update between targets, and use
+  data-tip only.
+- [PASS] No native title attributes remain in the panel.
+- [PASS] Solver highlight is a flat soft-teal tint with no glow.
+- [PASS] CREATE and EXTRACT are equal width; 520 px layout has no overflow.
+- [TODO] Verify custom tooltips inside After Effects CEP.
+- [TODO] Verify theme migration from the real saved AE setting.
+- [TODO] Verify X close restores the original appearance in CEP.
+- [TODO] Verify the flat solver highlight with a live IK/FK controller.
+
+1.0.8 LAYOUT FIX
+- [PASS] Height/Stroke gap in CONTROLLER matches the other drag-row gaps.
+- [PASS] Height/Radius gap in EDIT APPEARANCE matches the other drag-row gaps.
+- [TODO] Confirm spacing visually inside After Effects CEP.
+
+1.0.9 ICON CHANGE
+- [PASS] Shift+APPEARANCE shows the Lucide clipboard-pen icon.
+- [PASS] Icon uses the same light/dark tone files and 28 px display size as
+  the other RIG icons.
+- [PASS] Stroke weight is comparable to the other tools.
+- [TODO] Confirm the icon in After Effects CEP.
+
+MANUAL WORKFLOW TESTS
+- [TODO] CREATE one controller, parented.
+- [TODO] Shift+CREATE one controller per selected layer.
+- [TODO] Alt+CREATE unparented.
+- [TODO] Shift+Alt+CREATE each unparented.
+- [TODO] CREATE RIG with 3 limb layers and confident naming.
+- [TODO] CREATE RIG naming modal when naming is uncertain.
+- [TODO] Puppet IK setup modal with end-control choice.
+- [TODO] Shift+CREATE RIG duplicate-limb modal.
+- [TODO] Alt+CREATE RIG remove-rig restore.
+- [TODO] WORK IN IK and WORK IN FK.
+- [TODO] Shift+WORK IN IK/FK match-only.
+- [TODO] ATTACHMENT create and Alt remove.
+- [TODO] JOINT PADS create and Shift align.
+- [TODO] PARENTING to last, chain, and unparent.
+- [TODO] APPEARANCE edit, reset, cancel, apply.
+- [TODO] APPEARANCE Ctrl/Cmd recolor.
+- [PASS] APPEARANCE Shift replace shapes.
+- [TODO] CONTROLLERS show/hide, tag, untag.
+- [TODO] EXTRACT controls and Alt remove extraction.
+- [TODO] MATCH values and Shift full recipe.
+- [TODO] RESET values and Shift all creation settings.
+- [TODO] Rounded Rectangle preset width/height/radius behavior.
+- [TODO] Settings persist after closing and reopening AE.
+- [TODO] Panel layout at minimum size 520 x 560.
+- [TODO] Panel layout after undocking and resizing.
+- [TODO] All six themes at normal and minimum size.
+- [TODO] No console errors during a full workflow pass.
+
+REGRESSION CONTRACT
+- The original ControlFreaky.jsx file must remain untouched.
+- Controller, metadata, pseudo-effect, and IK/FK marker strings must not
+  change.
+- Existing rigs made by the original ScriptUI panel must still load and
+  operate.
+- Settings keys must remain compatible.
+- Rounded Rectangle must keep the original 100 x 60, radius 14, unlinked
+  behavior, and restore 35 x 35 linked behavior when leaving the preset.
