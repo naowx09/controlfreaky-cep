@@ -10,7 +10,7 @@ on:
       release_url:
         description: Release page the banner's Download button should open
         required: false
-        default: 'https://github.com/naowx09/controlfreaky-cep/releases/tag/v1.1.0'
+        default: 'https://github.com/naowx09/controlfreaky-cep/releases/latest'
       restore:
         description: Restore the real 1.1.0 manifest instead of a test version
         type: boolean
@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the real 1.1.0 update manifest
+      - name: Fetch the latest real update manifest
         run: |
           curl -L --fail --retry 3 \
             https://github.com/naowx09/controlfreaky-cep/releases/latest/download/updates.json \
@@ -54,7 +54,7 @@ jobs:
             version: process.env.INPUT_VERSION || '9.9.9',
             releaseUrl: process.env.INPUT_RELEASE_URL || base.releaseUrl,
             published: new Date().toISOString(),
-            notes: 'Temporary update-banner test. Run this workflow again with restore=true to publish the real 1.1.0 manifest.'
+            notes: 'Temporary update-banner test. Run this workflow again with restore=true to publish the latest real manifest.'
           });
           fs.writeFileSync('pages/updates.json', JSON.stringify(data, null, 2) + '\n');
           console.log('Published version:', data.version);
