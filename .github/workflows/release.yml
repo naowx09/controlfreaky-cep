@@ -1,0 +1,130 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and sign (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows
+            artifact: ControlFreaky_CEP-Windows
+          - os: macos-13
+            platform: macos
+            artifact: ControlFreaky_CEP-macOS
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Stamp version from tag
+        run: node tools/stamp-version.js
+
+      - name: Generate update config
+        run: node tools/build-config.js
+
+      - name: Build host engine
+        run: node tools/build-host.js
+
+      - name: Build shape previews
+        run: node tools/build-shapes.js
+
+      - name: Build paint masks
+        run: node tools/build-paint-icons.js
+
+      - name: Stage production package
+        run: node tools/build-package.js
+
+      - name: Prepare signing certificate
+        shell: bash
+        env:
+          CERT_B64: ${{ secrets.ZXP_CERT_P12 }}
+        run: node -e "require('fs').writeFileSync('cert.p12', Buffer.from(process.env.CERT_B64 || '', 'base64'))"
+
+      - name: Sign Windows ZXP
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        env:
+          ZXP_CERT_PASSWORD: ${{ secrets.ZXP_CERT_PASSWORD }}
+        run: ./tools/sign-zxp.ps1 -Platform windows -CertPath cert.p12
+
+      - name: Sign macOS ZXP
+        if: matrix.platform == 'macos'
+        shell: bash
+        env:
+          ZXP_CERT_PASSWORD: ${{ secrets.ZXP_CERT_PASSWORD }}
+        run: bash tools/sign-zxp.sh
+
+      - name: Upload signed artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          if-no-files-found: error
+          path: |
+            dist/${{ matrix.artifact }}.zxp
+            dist/${{ matrix.artifact }}.zxp.sha256
+
+  release:
+    name: Publish release and Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download signed artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Build update manifest
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: node tools/build-updates.js
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          body_path: RELEASE_NOTES.md
+          files: |
+            artifacts/ControlFreaky_CEP-Windows.zxp
+            artifacts/ControlFreaky_CEP-Windows.zxp.sha256
+            artifacts/ControlFreaky_CEP-macOS.zxp
+            artifacts/ControlFreaky_CEP-macOS.zxp.sha256
+            pages/updates.json
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

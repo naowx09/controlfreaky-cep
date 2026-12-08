@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const SRC = process.argv[2] || 'C:\\Users\\nicho\\OneDrive\\Desktop\\ControlFreaky\\ControlFreaky.jsx';
+const SRC = process.argv[2] || path.join(__dirname, '..', 'source', 'ControlFreaky.jsx');
 const OUT = process.argv[3] || path.join(__dirname, '..');
 const src = fs.readFileSync(SRC, 'utf8');
 

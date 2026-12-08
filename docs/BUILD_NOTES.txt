@@ -1,8 +1,26 @@
 CONTROL FREAKY - CEP WINDOWS BUILDER
 Build: ControlFreaky_CEP_DEV
-Version: 1.0.9
+Version: 1.1.0
 Original baseline: B258_ReleaseHardening
 Original release fix: Joint Pad red fallback and floating UI repaint recovery
+
+CHANGES IN 1.1.0
+----------------
+- Added the in-panel update checker and compact update banner. It reads
+  updates.json from GitHub Pages and opens the release page for confirmed
+  installs. CEP cannot silently replace its own ZXP.
+- Added a production/dev build split. The signed production bundle id is
+  com.controlfreaky.cep; the Windows development builder uses
+  com.controlfreaky.cep.dev so both can coexist.
+- Added tools/build-package.js, tools/build-config.js, tools/stamp-version.js,
+  and ZXP signing scripts for Windows and macOS.
+- Added a GitHub Actions release workflow that signs Windows and macOS ZXPs
+  on their native runners, creates a GitHub Release, and deploys the
+  updates.json + download page to GitHub Pages.
+- Added the GitHub Pages download site, MIT license, README, and release
+  notes.
+- The first signed release is 1.1.0 and must be installed manually once; it
+  contains the updater for later releases.
 
 CHANGES IN 1.0.9
 ----------------

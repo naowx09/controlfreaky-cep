@@ -140,6 +140,37 @@ button { -webkit-tap-highlight-color: transparent; }
 .icon-btn:hover { background: var(--hover); border-color: var(--accent); color: var(--text); }
 .icon-btn:active { transform: translateY(1px); }
 
+/* ---------------- Update banner ---------------- */
+.update-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 2px 8px;
+  padding: 8px 10px;
+  background: var(--section);
+  border: 1px solid var(--solver);
+  border-radius: 8px;
+}
+.update-banner[hidden] { display: none; }
+.update-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+  font-size: 12px;
+}
+.update-copy strong {
+  color: var(--solver);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.update-actions { display: flex; gap: 6px; }
+.update-banner .btn { min-height: 28px; padding: 0 10px; font-size: 11px; }
+
 /* ---------------- Workspace ---------------- */
 .workspace {
   display: grid;

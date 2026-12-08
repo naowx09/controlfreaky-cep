@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control Freaky — After Effects CEP</title>
+<style>
+  :root {
+    --bg: #1b1b1c;
+    --panel: #26272a;
+    --card: #2e3034;
+    --border: #4a4e55;
+    --text: #e9e7e2;
+    --soft: #a6a8ad;
+    --accent: #8fa7c4;
+    --teal: #43c6d8;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 48px 22px 64px; }
+  header { padding-bottom: 22px; border-bottom: 1px solid var(--border); }
+  h1 { margin: 0; font-size: 30px; letter-spacing: .6px; }
+  .tagline { margin: 6px 0 0; color: var(--soft); }
+  .version { margin-top: 16px; color: var(--teal); font-size: 13px; font-weight: 700; letter-spacing: .8px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 26px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: 13px; letter-spacing: 1px; text-transform: uppercase; color: var(--soft); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .btn {
+    display: inline-block;
+    padding: 9px 14px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--text);
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 13px;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #20201e; }
+  .muted { color: var(--soft); font-size: 13px; }
+  ol, ul { margin: 8px 0 0; padding-left: 20px; }
+  li { margin: 5px 0; }
+  code { background: #20201e; border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; font-size: 12px; }
+  .notes { white-space: pre-wrap; color: var(--soft); font-size: 13px; margin: 0; }
+  footer { margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--border); color: var(--soft); font-size: 12px; }
+  @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 25px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>CONTROL FREAKY</h1>
+    <p class="tagline">IK / FK / puppet rigging for Adobe After Effects.</p>
+    <div class="version" id="version">Checking latest release…</div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Install</h2>
+      <ol>
+        <li>Download the ZXP for your platform.</li>
+        <li>Install it with <a href="https://aescripts.com/learn/zxp-installer/" target="_blank" rel="noopener">ZXP Installer</a> or ExManCmd.</li>
+        <li>Restart After Effects.</li>
+        <li>Open <strong>Window &gt; Extensions &gt; Control Freaky</strong>.</li>
+      </ol>
+      <p class="muted">Signed ZXPs do not require PlayerDebugMode.</p>
+    </section>
+
+    <section class="card">
+      <h2>Download</h2>
+      <div class="btns">
+        <a id="winBtn" class="btn primary" href="#" hidden>Windows ZXP</a>
+        <a id="macBtn" class="btn primary" href="#" hidden>macOS ZXP</a>
+        <a id="allBtn" class="btn" href="#" hidden>All releases</a>
+        <a id="latestBtn" class="btn" href="https://github.com" hidden>Latest release</a>
+      </div>
+      <p class="muted" id="downloadHint">Release links load automatically.</p>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>What’s new</h2>
+    <p class="notes" id="notes">Loading release notes…</p>
+  </section>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Updates</h2>
+    <p class="muted">The panel checks the update manifest on launch. When a newer version exists, a banner offers a link to the release page. After installing, restart After Effects.</p>
+    <p class="muted">CEP cannot silently install a new ZXP; the update is always confirmed through an installer.</p>
+  </section>
+
+  <footer>
+    Fonts: Baloo 2 and McLaren (SIL Open Font License). Built with Adobe CEP.
+  </footer>
+</div>
+
+<script>
+(function () {
+  var ownerRepo = '';
+  try {
+    if (location.hostname.slice(-11) === '.github.io') {
+      ownerRepo = location.hostname.split('.')[0] + '/' + location.pathname.split('/').filter(Boolean)[0];
+    }
+  } catch (e) {}
+  var latestUrl = ownerRepo ? 'https://github.com/' + ownerRepo + '/releases/latest' : '';
+  var latestBtn = document.getElementById('latestBtn');
+  if (latestUrl) { latestBtn.href = latestUrl; latestBtn.hidden = false; }
+
+  fetch('updates.json', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('No manifest'); return r.json(); })
+    .then(function (data) {
+      document.getElementById('version').textContent = 'Latest version ' + data.version;
+      if (data.published) {
+        try { document.getElementById('version').textContent += ' · ' + new Date(data.published).toLocaleDateString(); } catch (e) {}
+      }
+      document.getElementById('notes').textContent = data.notes || 'See the release page for details.';
+      var win = data.downloads && data.downloads.windows;
+      var mac = data.downloads && data.downloads.macos;
+      if (win && win.url) {
+        var w = document.getElementById('winBtn'); w.href = win.url; w.hidden = false;
+        if (win.sha256) w.title = 'SHA256 ' + win.sha256;
+      }
+      if (mac && mac.url) {
+        var m = document.getElementById('macBtn'); m.href = mac.url; m.hidden = false;
+        if (mac.sha256) m.title = 'SHA256 ' + mac.sha256;
+      }
+      if (data.releaseUrl) {
+        var a = document.getElementById('allBtn'); a.href = data.releaseUrl; a.hidden = false;
+      }
+      document.getElementById('downloadHint').textContent = win || mac ? '' : 'Open the latest release to download.';
+      if (latestUrl) document.getElementById('latestBtn').hidden = true;
+    })
+    .catch(function () {
+      document.getElementById('version').textContent = 'Latest release';
+      document.getElementById('notes').textContent = 'Open the latest release to download and read the notes.';
+      document.getElementById('downloadHint').textContent = 'Open the latest release to download.';
+    });
+})();
+</script>
+</body>
+</html>

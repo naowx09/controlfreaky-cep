@@ -4,13 +4,14 @@ const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const BUILD_NAME = 'ControlFreaky_CEP_DEV';
-const BUILD_VERSION = '1.0.9';
+const BUILD_VERSION = '1.1.0';
 
 const FIXED = [
   'CSXS/manifest.xml',
   'index.html',
   'css/styles.css',
   'js/CSInterface.js',
+  'js/config.js',
   'js/main.js',
   'js/shapes.js',
   'js/paint-icons.js',
@@ -19,6 +20,14 @@ const FIXED = [
   'docs/HANDOVER.md',
   'docs/TEST_MATRIX.md'
 ];
+
+function devManifest() {
+  return fs.readFileSync(path.join(ROOT, 'CSXS', 'manifest.xml'), 'utf8')
+    .replace(/ExtensionBundleId="com\.controlfreaky\.cep"/g, 'ExtensionBundleId="com.controlfreaky.cep.dev"')
+    .replace(/com\.controlfreaky\.cep\.panel/g, 'com.controlfreaky.cep.dev.panel')
+    .replace(/ExtensionBundleName="Control Freaky"/g, 'ExtensionBundleName="Control Freaky Dev"')
+    .replace(/<Menu>Control Freaky<\/Menu>/g, '<Menu>Control Freaky Dev</Menu>');
+}
 
 function walk(rel) {
   const full = path.join(ROOT, rel);
@@ -35,23 +44,25 @@ fonts.forEach(function (file) { files.push(file); });
 const icons = walk('icons').sort();
 icons.forEach(function (file) { files.push(file); });
 
-function hash(rel) {
-  return crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, rel))).digest('hex');
-}
+const contents = {};
+files.forEach(function (rel) {
+  contents[rel] = fs.readFileSync(path.join(ROOT, rel));
+});
+contents['CSXS/manifest.xml'] = Buffer.from(devManifest(), 'utf8');
 
 const inventory = files.map(function (rel) {
-  return hash(rel) + '  ' + rel;
+  return crypto.createHash('sha256').update(contents[rel]).digest('hex') + '  ' + rel;
 }).join('\n') + '\n';
 
-fs.writeFileSync(path.join(ROOT, 'docs', 'SHA256SUMS.txt'), inventory, 'utf8');
 files.push('docs/SHA256SUMS.txt');
+contents['docs/SHA256SUMS.txt'] = Buffer.from(inventory, 'utf8');
 
 function psQuote(value) {
   return String(value).replace(/'/g, "''");
 }
 
 const entries = files.map(function (rel, index) {
-  const base64 = fs.readFileSync(path.join(ROOT, rel)).toString('base64');
+  const base64 = contents[rel].toString('base64');
   const pathValue = rel.replace(/\//g, '\\');
   const comma = index === files.length - 1 ? '' : ',';
   return "  @{ Path = '" + psQuote(pathValue) + "'; Data = '" + base64 + "' }" + comma;
@@ -125,11 +136,6 @@ const txt = path.join(ROOT, 'ControlFreaky_CEP_WindowsBuilder.txt');
 const ps1 = path.join(ROOT, 'ControlFreaky_CEP_WindowsBuilder.ps1');
 fs.writeFileSync(txt, '\ufeff' + script, 'utf8');
 fs.writeFileSync(ps1, '\ufeff' + script, 'utf8');
-
-// Guard: every inventoried file must also be embedded.
-const embedded = new Set(files);
-const missing = files.filter(function (f) { return !embedded.has(f); });
-if (missing.length) throw new Error('Missing embedded files: ' + missing.join(', '));
 
 console.log('Embedded files:', files.length);
 console.log('Fonts:', fonts.length);

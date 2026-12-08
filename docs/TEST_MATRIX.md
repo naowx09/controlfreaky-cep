@@ -115,6 +115,22 @@ CEP PANEL SMOKE TEST
 - [PASS] Stroke weight is comparable to the other tools.
 - [TODO] Confirm the icon in After Effects CEP.
 
+1.1.0 RELEASE / OTA
+- [PASS] Update banner renders flat, theme-aware, and fits 580 px and 520 px.
+- [PASS] Update banner shows Download and Later with custom tooltips.
+- [PASS] js/config.js generates the Pages update URL from GITHUB_REPOSITORY.
+- [PASS] updates.json contains version, release URL, notes, platform URLs and
+  SHA256 values.
+- [PASS] Production package stages the production bundle id and 1.1.0 files.
+- [PASS] Windows production ZXP signs and verifies with the self-signed cert.
+- [PASS] Development builder embeds the com.controlfreaky.cep.dev ids and
+  “Control Freaky Dev” menu.
+- [PASS] GitHub Pages download page renders the latest manifest.
+- [TODO] First GitHub Actions release run and Pages deployment.
+- [TODO] Add the signing certificate and password to GitHub Secrets.
+- [TODO] Install the signed Windows/macOS ZXP and verify the update banner
+  against a newer manifest.
+
 MANUAL WORKFLOW TESTS
 - [TODO] CREATE one controller, parented.
 - [TODO] Shift+CREATE one controller per selected layer.

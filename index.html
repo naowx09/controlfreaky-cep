@@ -33,6 +33,17 @@
       </button>
     </header>
 
+    <div id="updateBanner" class="update-banner" hidden>
+      <div class="update-copy">
+        <strong>UPDATE AVAILABLE</strong>
+        <span id="updateVersionLabel">Version 0.0.0</span>
+      </div>
+      <div class="update-actions">
+        <button id="updateDownloadBtn" class="btn small primary" type="button" data-tip="Open the release page">DOWNLOAD</button>
+        <button id="updateLaterBtn" class="btn small" type="button" data-tip="Hide this update until the next version">LATER</button>
+      </div>
+    </div>
+
     <main class="workspace">
       <section class="panel shape-panel">
         <div class="panel-title">SHAPE</div>
@@ -233,6 +244,7 @@
   <script src="js/CSInterface.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/paint-icons.js"></script>
+  <script src="js/config.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

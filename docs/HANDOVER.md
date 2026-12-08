@@ -2,7 +2,7 @@
 
 ## Summary
 
-CONTROL FREAKY 1.0.9 is an After Effects CEP panel that preserves the original
+CONTROL FREAKY 1.1.0 is an After Effects CEP panel that preserves the original
 ScriptUI panel's rigging engine and workflows. The interface is rebuilt in
 HTML/CSS/JavaScript. The ExtendScript engine is unchanged apart from a thin
 CEP API layer, collected alert messages, JSON support, and optional dialog
@@ -194,25 +194,44 @@ The original keys are preserved:
 - Panel 1.0.9 icon change: PASS in headless Chromium.
   - Shift+APPEARANCE shows the Lucide clipboard-pen icon at the same RIG
     icon size and comparable stroke weight.
+- Panel 1.1.0 OTA/release pipeline:
+  - Update banner renders flat and fits at 520 px: PASS (headless).
+  - Self-signed certificate created; test ZXP signed and verified: PASS.
+  - Local production package + Windows ZXP signing: PASS.
+  - GitHub Actions signing/release/Pages: pending first repository run.
 - Manual workflow matrix: see `TEST_MATRIX.md`.
 
 ## Distribution and signing
 
-This development builder installs with integrity checks and enables
-PlayerDebugMode. For internal distribution:
-
-1. Complete the runtime test matrix.
-2. Zip the installed extension folder.
-3. Sign the ZIP with your Adobe certificate and `ZXPSignCmd` if required.
-4. Keep the unsigned development builder for local rebuilds.
-5. Change `ExtensionBundleVersion` and `BuildVersion` for each release.
+- Production bundle id: `com.controlfreaky.cep`.
+- Development bundle id: `com.controlfreaky.cep.dev` (Windows builder,
+  installs to `ControlFreaky_CEP_DEV`, enables PlayerDebugMode).
+- Signed production ZXPs are built by `.github/workflows/release.yml` on
+  tags matching `v*`. Windows is signed on `windows-latest`; macOS on
+  `macos-13`, per Adobe's cross-platform signing guidance.
+- The workflow attaches both ZXPs and SHA256 files to a GitHub Release and
+  deploys `pages/updates.json` plus the download page to GitHub Pages.
+- Signing secrets: `ZXP_CERT_P12` (base64 of the .p12) and
+  `ZXP_CERT_PASSWORD`.
+- The panel's update banner fetches the Pages `updates.json`, compares
+  versions, and opens the release page. ZXP installation remains external
+  (ZXP Installer or ExManCmd) and requires an AE restart.
+- The 1.1.0 signed release is the first manual install; it contains the
+  updater for subsequent releases.
 
 ## Rebuild
 
-The builder file is self-contained. To change source, edit the project folder
-and regenerate `ControlFreaky_CEP_WindowsBuilder.txt` with
-`tools/build-windows-builder.js`. The generator rebuilds the checksum
-inventory and embeds every file as base64.
+The original engine source now lives at `source/ControlFreaky.jsx`. Run
+`npm run build` to stamp the version, regenerate `js/config.js`, rebuild
+`jsx/host.jsx`, regenerate previews, and stage the production extension in
+`dist/ControlFreaky_CEP`.
+
+For local development, regenerate the Windows builder with
+`node tools/build-windows-builder.js`; it uses the dev bundle id and installs
+to `ControlFreaky_CEP_DEV`.
+
+For a release, push a tag matching `v*`. The GitHub Actions workflow signs
+both platforms, creates the release, and deploys the Pages update manifest.
 
 After changing `icons/replace_light.png` or `replace_dark.png`, run
 `node tools/build-paint-icons.js` to regenerate the embedded tint masks.

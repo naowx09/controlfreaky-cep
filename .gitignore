@@ -1,5 +1,6 @@
 # Build output
 dist/
+artifacts/
 ControlFreaky_CEP_WindowsBuilder.txt
 ControlFreaky_CEP_WindowsBuilder.ps1
 docs/SHA256SUMS.txt
@@ -13,6 +14,7 @@ pages/updates.json
 cert-password.txt
 ZXPSignCmd
 ZXPSignCmd.exe
+tools/.cache/
 
 # Local design previews
 docs/previews/

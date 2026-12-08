@@ -248,6 +248,74 @@
     if (persist !== false) saveSettings();
   }
 
+  /* --------------------------------------------------------------------------
+     Updates
+     -------------------------------------------------------------------------- */
+  var updateInfo = null;
+
+  function versionParts(value) {
+    return String(value || "0").replace(/^v/i, "").split(/[.+-]/).map(function (part) {
+      return parseInt(part, 10) || 0;
+    });
+  }
+
+  function versionIsNewer(remote, local) {
+    var a = versionParts(remote), b = versionParts(local);
+    var n = Math.max(a.length, b.length);
+    for (var i = 0; i < n; i++) {
+      if ((a[i] || 0) > (b[i] || 0)) return true;
+      if ((a[i] || 0) < (b[i] || 0)) return false;
+    }
+    return false;
+  }
+
+  function dismissedUpdateVersion() {
+    try { return localStorage.getItem("cfDismissedUpdate") || ""; } catch (e) { return ""; }
+  }
+
+  function hideUpdateBanner() {
+    $("updateBanner").hidden = true;
+  }
+
+  function showUpdateBanner(info) {
+    updateInfo = info;
+    $("updateVersionLabel").textContent = "Version " + info.version;
+    $("updateBanner").hidden = false;
+  }
+
+  function openExternal(url) {
+    if (!url) return;
+    try {
+      if (window.cep && window.cep.util && window.cep.util.openURLInDefaultBrowser) {
+        window.cep.util.openURLInDefaultBrowser(url);
+        return;
+      }
+    } catch (e) {}
+    try { window.open(url, "_blank"); } catch (e2) {}
+  }
+
+  function checkForUpdates(localVersion) {
+    var cfg = window.CF_CONFIG || {};
+    if (!HAS_CEP || !cfg.updateUrl) return;
+    var controller = null, timer = null;
+    try { controller = new AbortController(); } catch (e) {}
+    if (controller) timer = setTimeout(function () { controller.abort(); }, 5000);
+    fetch(cfg.updateUrl, { cache: "no-store", signal: controller ? controller.signal : undefined })
+      .then(function (response) {
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+      })
+      .then(function (info) {
+        if (timer) clearTimeout(timer);
+        if (!info || !info.version) return;
+        if (!versionIsNewer(info.version, localVersion)) return;
+        if (dismissedUpdateVersion() === info.version) return;
+        if (!info.releaseUrl && !cfg.releasesUrl) return;
+        showUpdateBanner(info);
+      })
+      .catch(function () { if (timer) clearTimeout(timer); });
+  }
+
   function currentMods() {
     return { shift: MODS.shift, alt: MODS.alt, ctrl: MODS.ctrl };
   }
@@ -1368,6 +1436,17 @@
      -------------------------------------------------------------------------- */
   function wireEvents() {
     wireTooltips();
+    $("updateDownloadBtn").addEventListener("click", function () {
+      var cfg = window.CF_CONFIG || {};
+      var url = updateInfo && updateInfo.releaseUrl ? updateInfo.releaseUrl : cfg.releasesUrl;
+      openExternal(url);
+    });
+    $("updateLaterBtn").addEventListener("click", function () {
+      if (updateInfo) {
+        try { localStorage.setItem("cfDismissedUpdate", updateInfo.version); } catch (e) {}
+      }
+      hideUpdateBanner();
+    });
     var appEl = $("app");
     appEl.addEventListener("mouseenter", function (e) {
       pointerInside = true;
@@ -1561,6 +1640,7 @@
         updateHex();
         setStatus(res.selection || "");
         if (res.ikBlend !== undefined) setIkBlend(res.ikBlend);
+        checkForUpdates(res.version);
       } else if (res && res.error) {
         showMessage("CONTROL FREAKY", res.error);
       }
