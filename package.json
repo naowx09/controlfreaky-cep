@@ -6,9 +6,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/OWNER/controlfreaky-cep.git"
+    "url": "https://github.com/naowx09/controlfreaky-cep.git"
   },
-  "homepage": "https://OWNER.github.io/controlfreaky-cep/",
+  "homepage": "https://naowx09.github.io/controlfreaky-cep/",
   "engines": {
     "node": ">=18"
   },

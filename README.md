@@ -4,7 +4,7 @@ Control Freaky is an Adobe After Effects CEP panel for IK/FK and puppet rigging.
 
 ## Install
 
-1. Download the signed ZXP for your platform from the [latest release](https://github.com/OWNER/controlfreaky-cep/releases/latest).
+1. Download the signed ZXP for your platform from the [latest release](https://github.com/naowx09/controlfreaky-cep/releases/latest).
 2. Install it with [ZXP Installer](https://aescripts.com/learn/zxp-installer/) or `ExManCmd`.
 3. Restart After Effects.
 4. Open **Window > Extensions > Control Freaky**.
