@@ -3,6 +3,8 @@ dist/
 artifacts/
 ControlFreaky_CEP_WindowsBuilder.txt
 ControlFreaky_CEP_WindowsBuilder.ps1
+ControlFreaky_FULL_PROJECT.txt
+ControlFreaky_FULL_PROJECT.ps1
 docs/SHA256SUMS.txt
 pages/updates.json
 

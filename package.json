@@ -22,6 +22,7 @@
     "build:dev": "node tools/build-windows-builder.js",
     "build": "npm run build:version && npm run build:config && npm run build:host && npm run build:shapes && npm run build:paint && npm run build:package",
     "dev:install": "npm run build:config && npm run build:host && npm run build:shapes && npm run build:paint && npm run build:dev && powershell -NoProfile -ExecutionPolicy Bypass -File tools/install-dev.ps1",
+    "export:full": "node tools/build-full-project.js",
     "handoff:context": "node tools/handoff-context.js",
     "handoff:apply": "node tools/handoff-apply.js",
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1",
