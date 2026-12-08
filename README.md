@@ -16,7 +16,7 @@ Signed ZXPs install without `PlayerDebugMode`. Use **Control Freaky Dev** for lo
 The panel checks the update manifest on launch:
 
 ```text
-https://<owner>.github.io/<repo>/updates.json
+https://naowx09.github.io/controlfreaky-cep/updates.json
 ```
 
 When a newer version is available, a compact banner shows **Download** and **Later**. Download opens the GitHub release page. Installing a ZXP still requires ZXP Installer or `ExManCmd`, followed by an After Effects restart. CEP does not support silent self-installation.
