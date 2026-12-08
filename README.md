@@ -80,7 +80,7 @@ Sign Windows ZXPs on Windows and macOS ZXPs on macOS. See Adobe's ZXP signing co
 
 ## Release
 
-Tags matching `v*` trigger `.github/workflows/release.yml`:
+Update `RELEASE_NOTES.md` before creating a release tag. Tags matching `v*` trigger `.github/workflows/release.yml`:
 
 1. Build and stage the production extension.
 2. Sign a Windows ZXP on `windows-latest`.
