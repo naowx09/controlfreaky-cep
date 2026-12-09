@@ -644,6 +644,9 @@ button { -webkit-tap-highlight-color: transparent; }
 .rig-btn.mode-active:hover {
   background: rgba(67, 198, 216, .22);
 }
+.rig-btn.mode-active img {
+  filter: brightness(0) saturate(100%) invert(82%) sepia(34%) saturate(984%) hue-rotate(139deg) brightness(89%) contrast(90%);
+}
 .rig-btn.mode-mixed {
   border-color: rgba(67, 198, 216, .55);
   background: rgba(67, 198, 216, .07);

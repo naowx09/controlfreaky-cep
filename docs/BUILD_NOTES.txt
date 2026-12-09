@@ -230,3 +230,23 @@ Not validated here:
 - Real CEP installation on Windows or macOS.
 - After Effects runtime behavior.
 - Production signing and release.
+
+---
+Build: Solver mode visibility
+Date: 9 Dec 2026
+Source baseline: 17bea761b80b44217772d23f5d5d596a24291158
+
+Changes:
+- Active WORK IN IK / WORK IN FK icon now uses the existing cyan solver accent.
+- Active mode buttons now expose aria-pressed for accessibility.
+- Mixed solver selections retain the existing softer mixed-state treatment.
+
+Validation performed:
+- Bundle source files and hashes verified before editing.
+- JavaScript syntax check passed.
+- Change is limited to panel state rendering, CSS, and documentation.
+
+Runtime validation required:
+- Import preview/apply on a clean 17bea76 repository.
+- npm run dev:install on Windows or macOS.
+- AE test for IK, FK, mixed, no-rig, theme, and selection-refresh states.

@@ -700,6 +700,7 @@
       var mixed = mode === "mixed";
       btn.classList.toggle("mode-active", !!active);
       btn.classList.toggle("mode-mixed", !!mixed);
+      btn.setAttribute("aria-pressed", active ? "true" : "false");
     });
   }
 

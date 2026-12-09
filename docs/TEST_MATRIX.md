@@ -191,3 +191,17 @@ REGRESSION CONTRACT
 - Settings keys must remain compatible.
 - Rounded Rectangle must keep the original 100 x 60, radius 14, unlinked
   behavior, and restore 35 x 35 linked behavior when leaving the preset.
+
+
+## Solver mode visibility feature
+
+| Test | Windows | macOS | Pass condition |
+|---|---|---|---|
+| IK active state | Pending | Pending | WORK IN IK icon and container visibly use cyan solver accent |
+| FK active state | Pending | Pending | WORK IN FK icon and container visibly use cyan solver accent |
+| Mixed selection | Pending | Pending | Both controls retain the softer mixed treatment; neither reads as a single active mode |
+| No relevant rig | Pending | Pending | Neither mode control appears active |
+| Selection refresh | Pending | Pending | Changing selected rigs updates mode indication immediately |
+| Mode switch | Pending | Pending | Switching IK/FK updates the indication immediately and tools still work |
+| Themes | Pending | Pending | Cyan active icon remains legible in every bundled theme |
+| Accessibility | Static PASS | Static PASS | Active mode has aria-pressed=true; inactive mode has aria-pressed=false |
