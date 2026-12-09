@@ -281,3 +281,30 @@ Still required:
 - Import and preview on the real Apple Silicon Mac.
 - Windows regression validation when the Windows AE computer is available.
 - After Effects is not affected by this transport-only change.
+
+---
+Build: Streamlined cross-machine update and Dev-test commands
+Date: 9 Dec 2026
+Source baseline: 31c195063fd9fca790d0a1a61fbd107df278e205
+
+Changes:
+- Added `tools/update-project.js` as a guided wrapper around the permanent importer.
+- Added `npm run update` with standard transfer-folder discovery, preview-first behavior, explicit confirmation, and explicit-path support.
+- Added `npm run test` as a readable alias for the existing cross-platform `dev:install` pipeline.
+- Documented the simplified daily workflow and safety behavior.
+
+Safety preserved:
+- Clean Git, exact baseline, bundle integrity, path, secret, backup, verified-write, and rollback protections remain in `import-full-project.js`.
+- Preview always occurs before guided apply.
+- Default confirmation is No.
+- No commit, push, sign, version, release, or AE runtime claim is automated.
+
+Validation performed:
+- JavaScript and package JSON syntax checks passed.
+- Standard-file discovery, explicit path, no-file, multiple-candidate, preview-only, cancel, confirmed apply, preview failure, and noninteractive refusal tests passed in temporary clean Git repositories.
+- `npm run test` command mapping was verified without claiming After Effects runtime execution in the sandbox.
+
+Real-machine validation required:
+- Interactive `npm run update` on Apple Silicon macOS.
+- `npm run test` and AE smoke test on macOS.
+- Windows validation remains pending until the Windows AE computer is available.

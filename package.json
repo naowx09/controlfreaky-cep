@@ -28,6 +28,8 @@
     "release": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1",
     "sign:win": "powershell -ExecutionPolicy Bypass -File tools/sign-zxp.ps1 -Platform windows",
     "sign:mac": "bash tools/sign-zxp.sh",
-    "import:full": "node tools/import-full-project.js"
+    "import:full": "node tools/import-full-project.js",
+    "update": "node tools/update-project.js",
+    "test": "npm run dev:install"
   }
 }

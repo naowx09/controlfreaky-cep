@@ -488,3 +488,66 @@ git config user.email "controlfreaky@users.noreply.github.com"
 6. Run `npm run dev:install`, restart After Effects, and complete the Dev smoke test.
 
 Authentication credentials, tokens, signing certificates, and passwords must remain outside the repository and portable project bundles.
+
+---
+
+## Streamlined daily update commands
+
+The ordinary cross-machine return workflow now has two user-facing commands.
+
+### 1. Guided update
+
+Place the incoming bundle at the standard location:
+
+- Windows: `%USERPROFILE%\Downloads\ControlFreaky_Transfer\ControlFreaky_FULL_PROJECT_UPDATED.txt`
+- macOS: `~/Downloads/ControlFreaky_Transfer/ControlFreaky_FULL_PROJECT_UPDATED.txt`
+
+Then run:
+
+```bash
+npm run update
+```
+
+The command finds the standard bundle, runs the permanent importer in preview mode, displays the exact added and modified paths, and asks:
+
+```text
+Apply the previewed changes and create a backup? [y/N]
+```
+
+Only `y` or `yes` proceeds. Enter, `n`, any other response, a failed preview, a dirty Git tree, a baseline mismatch, an invalid hash, or a blocked path stops without applying changes.
+
+An explicit bundle path remains supported:
+
+```bash
+npm run update -- "/path/to/ControlFreaky_FULL_PROJECT_UPDATED.txt"
+```
+
+Preview without applying:
+
+```bash
+npm run update -- "/path/to/bundle.txt" --preview
+```
+
+`--yes` is reserved for controlled automated tests after the preview output has already been independently checked. It is not the normal interactive workflow.
+
+### 2. Development build and install
+
+After reviewing `git diff`, run:
+
+```bash
+npm run test
+```
+
+This is a readable alias for the existing cross-platform `npm run dev:install` pipeline. It regenerates the runtime files, creates the compatibility Windows builder, installs `ControlFreaky_CEP_DEV`, enables CEP debug mode, and verifies installed hashes. It does not open After Effects, perform the manual runtime test, commit, push, sign, version, or release.
+
+### Normal daily sequence
+
+```text
+Receive UPDATED.txt
+  -> npm run update
+  -> review preview and confirm
+  -> git diff
+  -> npm run test
+  -> restart After Effects and test Control Freaky Dev
+  -> commit and push only after the AE test passes
+```

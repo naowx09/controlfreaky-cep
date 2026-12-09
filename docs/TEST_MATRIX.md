@@ -218,3 +218,18 @@ REGRESSION CONTRACT
 | `.ps1` materialization | Written with CRLF according to `.gitattributes`; canonical verification passes |
 | Binary asset transport | Bytes and SHA256 remain unchanged |
 | Legacy bundle | Continues using legacy byte-for-byte comparison |
+
+## Streamlined update/test command UX
+
+| Test | Expected |
+|---|---|
+| Standard transfer file discovery | `npm run update` finds the exact standard UPDATED filename in the user's Downloads transfer folder |
+| No transfer file | Stops with the expected location and explicit-path guidance |
+| Multiple nonstandard candidates | Stops and lists candidates; requires explicit path or standard filename |
+| Preview failure | Stops before confirmation or apply |
+| Default confirmation | Enter or any answer other than `y`/`yes` cancels without changes |
+| Confirmed update | Runs preview first, then permanent importer backup/apply/verification |
+| Explicit path | Works on Windows and macOS paths |
+| Preview-only option | Completes validation and preview with no backup or file changes |
+| Non-interactive session | Refuses unless `--yes` was intentionally supplied |
+| `npm run test` | Runs the existing cross-platform Dev build/install and does not commit, push, sign, version, or release |
