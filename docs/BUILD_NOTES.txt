@@ -250,3 +250,34 @@ Runtime validation required:
 - Import preview/apply on a clean 17bea76 repository.
 - npm run dev:install on Windows or macOS.
 - AE test for IK, FK, mixed, no-rig, theme, and selection-refresh states.
+
+---
+Build: Canonical cross-platform full-project transport
+Date: 9 Dec 2026
+Source baseline: 77ca6c39adc1d162f938f475f47318bdd90db5e6
+
+Reason:
+- Blueprint Acceptance Test 01 exposed false modifications when a Windows-exported bundle was previewed on macOS.
+- The false changes came from working-tree LF/CRLF differences, not source changes.
+
+Changes:
+- Exporter now refuses dirty working trees and reads canonical tracked bytes from Git HEAD.
+- Bundles record `contentBasis: git-blob-v1`.
+- Importer compares canonical text bytes using `.gitattributes` and materializes declared worktree EOLs when applying.
+- Binary files remain byte-for-byte.
+- Legacy bundles without a content basis remain supported.
+- Fresh-machine setup now covers Node.js, npm, Git, project identity, authentication, clone, Dev install, and AE smoke testing.
+
+Validation performed:
+- JavaScript syntax checks passed.
+- Clean export and unchanged preview tests passed.
+- LF and CRLF checkout equivalence tests passed.
+- One-file text change preview/apply tests passed on LF and CRLF checkouts.
+- PS1 CRLF materialization and canonical verification passed.
+- Binary hash preservation passed.
+- Dirty-tree export rejection passed.
+
+Still required:
+- Import and preview on the real Apple Silicon Mac.
+- Windows regression validation when the Windows AE computer is available.
+- After Effects is not affected by this transport-only change.

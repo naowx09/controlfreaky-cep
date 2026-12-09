@@ -461,3 +461,30 @@ After installation, restart After Effects and test **Control Freaky Dev** manual
 ### Multi-machine rule
 
 Before importing on either AE computer, use Git to synchronize it to the bundle's baseline commit. Never use project bundles to synchronize the Windows and macOS repositories with each other. GitHub is the authority for that synchronization.
+
+### Canonical cross-platform project bundles
+
+`npm run export:full` now requires a clean Git working tree and embeds the canonical bytes stored in the current `HEAD` commit rather than operating-system-specific working-tree line endings. The bundle records `contentBasis: git-blob-v1`.
+
+The importer uses `.gitattributes` through `git check-attr` when comparing and writing canonical bundles. Text is compared with canonical LF bytes, while files declared `eol=crlf` are materialized as CRLF in the local working tree. Binary files are never newline-normalized.
+
+This prevents Windows-to-macOS or macOS-to-Windows transfers from reporting unchanged `.jsx` or `.ps1` files as modified. Legacy bundles without `contentBasis` remain supported using their original byte-for-byte behavior.
+
+### Fresh development-machine setup
+
+Before the first project commit on a new Windows or macOS development machine:
+
+1. Install Node.js 18 or later and confirm `node --version` and `npm --version`.
+2. Confirm `git --version`.
+3. Clone the GitHub repository and confirm `git status -sb` is clean.
+4. Configure the project identity locally:
+
+```bash
+git config user.name "Control Freaky"
+git config user.email "controlfreaky@users.noreply.github.com"
+```
+
+5. Confirm GitHub push authentication before feature work.
+6. Run `npm run dev:install`, restart After Effects, and complete the Dev smoke test.
+
+Authentication credentials, tokens, signing certificates, and passwords must remain outside the repository and portable project bundles.

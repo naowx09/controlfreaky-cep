@@ -96,6 +96,18 @@ function sha256(buffer) {
   return crypto.createHash('sha256').update(buffer).digest('hex');
 }
 
+function gitBuffer(args, options) {
+  return execFileSync('git', args, Object.assign({ cwd: ROOT }, options || {}));
+}
+
+function readGitBlob(rel) {
+  try {
+    return gitBuffer(['show', 'HEAD:' + rel]);
+  } catch (error) {
+    throw new Error('Cannot read tracked file from HEAD: ' + rel + '. ' + error.message);
+  }
+}
+
 function chunk(value, size) {
   if (!value) return [''];
   const out = [];
@@ -103,6 +115,18 @@ function chunk(value, size) {
     out.push(value.slice(i, i + size));
   }
   return out;
+}
+
+let sourceCommit;
+let status;
+try {
+  sourceCommit = gitBuffer(['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  status = gitBuffer(['status', '--porcelain'], { encoding: 'utf8' }).trim();
+} catch (error) {
+  throw new Error('This exporter requires a readable Git repository and HEAD commit. ' + error.message);
+}
+if (status) {
+  throw new Error('Refusing to export a dirty working tree. Commit, stash, or discard local changes first.');
 }
 
 const tracked = listTrackedFiles();
@@ -121,14 +145,6 @@ for (const rel of tracked) {
   included.push(rel);
 }
 
-const selfNorm = normalize(SELF_PATH);
-if (fs.existsSync(path.join(ROOT, selfNorm))) {
-  if (isSensitive(selfNorm)) {
-    throw new Error('Refusing to export suspicious generator path: ' + selfNorm);
-  }
-  if (included.indexOf(selfNorm) === -1) included.push(selfNorm);
-}
-
 included.sort();
 
 const records = [];
@@ -141,7 +157,7 @@ for (const rel of included) {
   if (!stat.isFile()) {
     throw new Error('Refusing to embed a non-file: ' + rel);
   }
-  const buffer = fs.readFileSync(full);
+  const buffer = readGitBlob(rel);
   records.push({
     path: rel,
     size: buffer.length,
@@ -150,22 +166,7 @@ for (const rel of included) {
   });
 }
 
-const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
-let sourceCommit = '';
-let workingTreeDirty = false;
-try {
-  sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
-    cwd: ROOT,
-    encoding: 'utf8'
-  }).trim();
-  const status = execFileSync('git', ['status', '--porcelain'], {
-    cwd: ROOT,
-    encoding: 'utf8'
-  });
-  workingTreeDirty = status.trim().length > 0;
-} catch (error) {
-  sourceCommit = '';
-}
+const pkg = JSON.parse(readGitBlob('package.json').toString('utf8'));
 
 const bundle = {
   format: FORMAT,
@@ -173,7 +174,8 @@ const bundle = {
   projectVersion: pkg.version,
   createdUtc: new Date().toISOString(),
   sourceCommit: sourceCommit,
-  workingTreeDirty: workingTreeDirty,
+  workingTreeDirty: false,
+  contentBasis: 'git-blob-v1',
   fileCount: records.length,
   excludedTrackedCount: excluded.length,
   excludedTracked: excluded,
@@ -416,7 +418,8 @@ console.log('Excluded tracked files:', excluded.length);
 console.log('Embedded files:', records.length);
 console.log('Project version:', bundle.projectVersion);
 console.log('Source commit:', sourceCommit || '(unavailable)');
-console.log('Working tree dirty:', workingTreeDirty ? 'yes' : 'no');
+console.log('Working tree dirty:', 'no');
+console.log('Content basis:', bundle.contentBasis);
 console.log('Bundle size:', fs.statSync(TXT_PATH).size, 'bytes');
 console.log('TXT SHA256:', sha256(fs.readFileSync(TXT_PATH)));
 console.log('PS1 SHA256:', sha256(fs.readFileSync(PS1_PATH)));

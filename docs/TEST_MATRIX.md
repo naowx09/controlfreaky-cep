@@ -205,3 +205,16 @@ REGRESSION CONTRACT
 | Mode switch | Pending | Pending | Switching IK/FK updates the indication immediately and tools still work |
 | Themes | Pending | Pending | Cyan active icon remains legible in every bundled theme |
 | Accessibility | Static PASS | Static PASS | Active mode has aria-pressed=true; inactive mode has aria-pressed=false |
+
+## Canonical cross-platform bundle transport
+
+| Test | Expected |
+|---|---|
+| Export with clean Git tree | PASS; bundle records `contentBasis: git-blob-v1` |
+| Export with dirty Git tree | Rejected before writing a new bundle |
+| Windows-style CRLF checkout preview | Zero changes for an unchanged canonical bundle |
+| macOS/Linux LF checkout preview | Zero changes for an unchanged canonical bundle |
+| Canonical text modification | Exactly the edited path is reported on LF and CRLF checkouts |
+| `.ps1` materialization | Written with CRLF according to `.gitattributes`; canonical verification passes |
+| Binary asset transport | Bytes and SHA256 remain unchanged |
+| Legacy bundle | Continues using legacy byte-for-byte comparison |
