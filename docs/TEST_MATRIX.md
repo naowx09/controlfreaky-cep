@@ -252,3 +252,14 @@ REGRESSION CONTRACT
 | All three controls | PASS | PASS | Location, Auto Rotate, Follow End Rotation work |
 | Save/reopen | PASS | PASS | Effect persists |
 | Integrated Stretch IK | Pending | Pending | Fresh Control Freaky Dev rig completes |
+
+
+## CEP shared drag-field compatibility
+- [PENDING RUNTIME] Controller Width, Height, Stroke and Opacity drag left/right in AE 26 and AE 27.
+- [PENDING RUNTIME] Edit Appearance Width, Height, Radius, Stroke, Opacity, Offset X/Y, Rotation and Scale drag left/right.
+- [PENDING RUNTIME] Drag can begin over label, fill or displayed value region.
+- [PENDING RUNTIME] Drag continues outside field and stops on mouseup outside.
+- [PENDING RUNTIME] Window blur ends active drag without leaving `.dragging` state.
+- [PENDING RUNTIME] Right-click and double-click direct value editing still work.
+- [PENDING RUNTIME] Keyboard arrows, Home/End and Page Up/Down still work.
+- [PENDING RUNTIME] Linked Controller Width/Height and linked Appearance Width/Height remain synchronized.

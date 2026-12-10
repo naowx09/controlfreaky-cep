@@ -338,3 +338,18 @@ Date: 10 Dec 2026
 - SHA256: 016141dc52b90b780da2355acbcf8a5910f8fd9c5ba7e0e40d08197e7384cc1d.
 - Clean-tested in AE 26 and AE 27 before integration.
 - Added schema/helper/text-safe FFX archive and Attachment-specific diagnostics.
+
+
+---
+Build: CEP numeric slider drag compatibility
+Date: 10 Dec 2026
+Source baseline: a2a44b5afe1c373265122d3cd00e654583c7685c
+
+Changes:
+- Replaced the shared pointer-only drag path with document-level mouse events for CEP compatibility.
+- Controller and Edit Appearance drag fields now share the repaired handler.
+- Dragging continues outside a field until mouseup, and window blur safely ends active drag state.
+- The displayed value region can start a normal drag; right-click and double-click direct value editing remain available.
+
+Not changed:
+- Slider ranges, steps, defaults, linked Width/Height logic, host API calls, pseudo effects, version, or release metadata.

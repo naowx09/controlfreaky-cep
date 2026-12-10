@@ -1004,34 +1004,42 @@
     el.setAttribute("aria-label", c.label);
     DRAGS[id] = c;
 
-    function valueFromEvent(e) {
+    function valueFromClientX(clientX) {
       var rect = el.getBoundingClientRect();
-      var t = (e.clientX - rect.left) / Math.max(1, rect.width);
+      var t = (clientX - rect.left) / Math.max(1, rect.width);
       return c.min + clamp(t, 0, 1) * (c.max - c.min);
     }
 
-    el.addEventListener("pointerdown", function (e) {
-      if (e.button !== 0 || c.editing) return;
-      if (e.target && e.target.closest && e.target.closest(".drag-value")) return;
-      e.preventDefault();
-      try { el.setPointerCapture(e.pointerId); } catch (capErr) {}
-      c.dragging = true;
-      el.classList.add("dragging");
-      setDragValue(id, valueFromEvent(e), false);
-    });
-    el.addEventListener("pointermove", function (e) {
-      if (!c.dragging) return;
-      e.preventDefault();
-      setDragValue(id, valueFromEvent(e), false);
-    });
-    function endDrag(e) {
+    function endMouseDrag() {
       if (!c.dragging) return;
       c.dragging = false;
       el.classList.remove("dragging");
-      try { el.releasePointerCapture(e.pointerId); } catch (relErr) {}
+      document.removeEventListener("mousemove", onMouseMove, true);
+      document.removeEventListener("mouseup", onMouseUp, true);
+      window.removeEventListener("blur", endMouseDrag);
     }
-    el.addEventListener("pointerup", endDrag);
-    el.addEventListener("pointercancel", endDrag);
+
+    function onMouseMove(e) {
+      if (!c.dragging) return;
+      e.preventDefault();
+      setDragValue(id, valueFromClientX(e.clientX), false);
+    }
+
+    function onMouseUp(e) {
+      if (e && e.button !== 0) return;
+      endMouseDrag();
+    }
+
+    el.addEventListener("mousedown", function (e) {
+      if (e.button !== 0 || c.editing) return;
+      e.preventDefault();
+      c.dragging = true;
+      el.classList.add("dragging");
+      document.addEventListener("mousemove", onMouseMove, true);
+      document.addEventListener("mouseup", onMouseUp, true);
+      window.addEventListener("blur", endMouseDrag);
+      setDragValue(id, valueFromClientX(e.clientX), false);
+    });
 
     el.addEventListener("contextmenu", function (e) {
       e.preventDefault();
