@@ -308,3 +308,33 @@ Real-machine validation required:
 - Interactive `npm run update` on Apple Silicon macOS.
 - `npm run test` and AE smoke test on macOS.
 - Windows validation remains pending until the Windows AE computer is available.
+
+---
+Build: AE 26-compatible Stretch IK/FK embedded FFX
+Date: 10 Dec 2026
+Source baseline: 8b28144651c3403eb81dea309265e8e1ea541470
+
+Changes:
+- Replaced the embedded IK/FK v2 FFX with the same schema manufactured in Adobe After Effects 2026.
+- Preserved match name `Pseudo/ControlFreaky/IKFK/v2` and all 15 property positions.
+- Archived editable manufacturing XML, validation helper, authoritative AE 26 FFX, SHA256, and compatibility results.
+- Added preset-application diagnostics containing actual AE version, FFX origin, SHA256, and original host error.
+
+Validation evidence:
+- Clean-registration FFX application: PASS in AE 26 and AE 27.
+- Full IK/FK controls and angle dials: PASS in AE 26 and AE 27.
+- Value editing and save/reopen persistence: PASS in AE 26 and AE 27.
+- Authoritative FFX SHA256: 95f5900db67acbdba816b4aae003bb17888e841d2cf1bb53e4bc9904ede978ac.
+
+Not changed:
+- Attachment embedded FFX.
+- Controller and Appearance slider interactions.
+- Extension version, manifest range, signing, or release metadata.
+
+---
+Build: AE 26-compatible Attachment embedded FFX
+Date: 10 Dec 2026
+- Replaced `Pseudo/CF_Attach_v1` embedded FFX with AE 26-manufactured binary.
+- SHA256: 016141dc52b90b780da2355acbcf8a5910f8fd9c5ba7e0e40d08197e7384cc1d.
+- Clean-tested in AE 26 and AE 27 before integration.
+- Added schema/helper/text-safe FFX archive and Attachment-specific diagnostics.

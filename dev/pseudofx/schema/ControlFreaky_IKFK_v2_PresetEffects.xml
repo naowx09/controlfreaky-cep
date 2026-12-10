@@ -1,0 +1,19 @@
+<Effect
+    matchname="Pseudo/ControlFreaky/IKFK/v2"
+    name="$$$/AE/Preset/ControlFreakyIKFK=CONTROL FREAKY IK/FK">
+    <Slider name="$$$/AE/Preset/ControlFreakyIKFKBlend=IK / FK Blend" default="0" valid_min="0" valid_max="100" slider_min="0" slider_max="100" precision="1"/>
+    <Group name="$$$/AE/Preset/ControlFreakyIK=IK">
+        <Slider name="$$$/AE/Preset/ControlFreakyIKBendDirection=Bend Direction" default="100" valid_min="-100" valid_max="100" slider_min="-100" slider_max="100" precision="1"/>
+        <Slider name="$$$/AE/Preset/ControlFreakyIKStretch=Stretch" default="0" valid_min="0" valid_max="100" slider_min="0" slider_max="100" precision="1"/>
+    </Group>
+    <Group name="$$$/AE/Preset/ControlFreakyIKLength=LENGTH">
+        <Slider name="$$$/AE/Preset/ControlFreakyIKUpperLength=Upper Length" default="100" valid_min="1" valid_max="500" slider_min="1" slider_max="500" precision="1"/>
+        <Slider name="$$$/AE/Preset/ControlFreakyIKLowerLength=Lower Length" default="100" valid_min="1" valid_max="500" slider_min="1" slider_max="500" precision="1"/>
+    </Group>
+    <Group name="$$$/AE/Preset/ControlFreakyFK=FK">
+        <Angle name="$$$/AE/Preset/ControlFreakyUpperFKAngle=Upper FK Angle" default="0"/>
+        <Angle name="$$$/AE/Preset/ControlFreakyLowerFKAngle=Lower FK Angle" default="0"/>
+        <Angle name="$$$/AE/Preset/ControlFreakyEndFKAngle=End FK Angle" default="0"/>
+    </Group>
+    <Checkbox name="$$$/AE/Preset/ControlFreakyIKFlipArt=Flip Art" checked="false"/>
+</Effect>

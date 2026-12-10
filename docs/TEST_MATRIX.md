@@ -233,3 +233,22 @@ REGRESSION CONTRACT
 | Preview-only option | Completes validation and preview with no backup or file changes |
 | Non-interactive session | Refuses unless `--yes` was intentionally supplied |
 | `npm run test` | Runs the existing cross-platform Dev build/install and does not commit, push, sign, version, or release |
+
+## IK/FK v2 embedded preset compatibility
+
+| Test | AE 26 | AE 27 | Pass condition |
+|---|---|---|---|
+| Apply FFX without custom XML | PASS | PASS | Complete current v2 effect appears |
+| Property contract | PASS | PASS | 15 positions preserve current names/order |
+| IK controls | PASS | PASS | Blend, bend, stretch, lengths work |
+| FK controls | PASS | PASS | Three angle controls and Flip Art work |
+| Persistence | PASS | PASS | Effect and values survive save/reopen |
+| Control Freaky integrated rig | Pending | Pending | Fresh rig builds after UPDATED bundle integration |
+
+## Attachment v1 embedded preset compatibility
+| Test | AE 26 | AE 27 | Pass condition |
+|---|---|---|---|
+| Apply without XML | PASS | PASS | Attachment appears |
+| All three controls | PASS | PASS | Location, Auto Rotate, Follow End Rotation work |
+| Save/reopen | PASS | PASS | Effect persists |
+| Integrated Stretch IK | Pending | Pending | Fresh Control Freaky Dev rig completes |

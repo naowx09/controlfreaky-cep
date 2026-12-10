@@ -551,3 +551,12 @@ Receive UPDATED.txt
   -> restart After Effects and test Control Freaky Dev
   -> commit and push only after the AE test passes
 ```
+
+### IK/FK v2 FFX manufacturing baseline
+
+The authoritative `Pseudo/ControlFreaky/IKFK/v2` FFX is now manufactured in Adobe After Effects 2026 and tested forward in AE 27. The exact released match name and 15 property positions are preserved. Editable registration XML, creation helper, generated FFX, compatibility record, and SHA256 are archived under `dev/pseudofx/`.
+
+Ordinary users do not install or edit `PresetEffects.xml`. Registration remains a development-only manufacturing step. Any future AE release should first test the existing embedded FFX; remanufacture only if a reproducible compatibility failure occurs.
+
+### Attachment v1 FFX manufacturing baseline
+`Pseudo/CF_Attach_v1` now uses the AE 26 manufacturing baseline and is clean-tested in AE 26/27. XML, helper, text-safe FFX, SHA256 and compatibility results are archived under `dev/pseudofx/`.
