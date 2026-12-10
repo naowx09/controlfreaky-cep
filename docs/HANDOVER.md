@@ -2,7 +2,7 @@
 
 ## Summary
 
-CONTROL FREAKY 1.1.3 is an After Effects CEP panel that preserves the original
+CONTROL FREAKY 1.1.4 is an After Effects CEP panel that preserves the original
 ScriptUI panel's rigging engine and workflows. The interface is rebuilt in
 HTML/CSS/JavaScript. The ExtendScript engine is unchanged apart from a thin
 CEP API layer, collected alert messages, JSON support, and optional dialog
@@ -250,3 +250,7 @@ both platforms, creates the release, and deploys the Pages update manifest.
 After changing `icons/replace_light.png` or `replace_dark.png`, run
 `node tools/build-paint-icons.js` to regenerate the embedded tint masks.
 The builder embeds everything under `fonts/`; keep the font licenses there.
+
+
+## 1.1.4 release candidate
+Prepared from `28e4ec46ba67e2b730b36eb3d122fbc86ea83df3`. Apply the release-preparation bundle, run Dev regression, commit/push the release preparation, then tag `v1.1.4`. The tag workflow is the authority for signed ZXP assets and GitHub Pages update metadata.

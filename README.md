@@ -131,3 +131,8 @@ Fonts: Baloo 2 and McLaren, both under the SIL Open Font License. Their license 
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+
+## Maintenance cycle
+
+The reusable development-to-release cycle is documented in [`docs/MAINTENANCE_AND_RELEASE_CYCLE.md`](docs/MAINTENANCE_AND_RELEASE_CYCLE.md). Team members should install signed ZXPs from GitHub Releases rather than running the development source.

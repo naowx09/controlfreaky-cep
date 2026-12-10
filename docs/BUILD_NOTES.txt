@@ -1,6 +1,6 @@
 CONTROL FREAKY - CEP WINDOWS BUILDER
 Build: ControlFreaky_CEP_DEV
-Version: 1.1.3
+Version: 1.1.4
 Original baseline: B258_ReleaseHardening
 Original release fix: Joint Pad red fallback and floating UI repaint recovery
 
@@ -353,3 +353,13 @@ Changes:
 
 Not changed:
 - Slider ranges, steps, defaults, linked Width/Height logic, host API calls, pseudo effects, version, or release metadata.
+
+
+---
+Release preparation: Control Freaky 1.1.4
+Date: 10 December 2026
+Baseline: 28e4ec46ba67e2b730b36eb3d122fbc86ea83df3
+- Bumped package version to 1.1.4.
+- Updated release notes for AE 2026 compatibility and CEP slider drag fixes.
+- Added maintenance/release cycle and release checklist.
+- Signing, tag publication, GitHub Actions and production ZXP installation remain pending.
