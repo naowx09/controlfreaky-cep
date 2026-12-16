@@ -369,6 +369,22 @@
         return { summary: applyAppearanceToSelected(options) || "" };
     }
 
+    function cfCommitAppearance(p) {
+        /* Commit sequence: restore the original look first, then apply the
+           final options. The restore leaves the controller at its pre-edit
+           state, so one Ctrl/Cmd+Z after the final apply returns the whole
+           controller to how it looked before EDIT APPEARANCE was opened. */
+        var options = p.options || {}, original = p.original || null;
+        if (original) {
+            var restored = applyAppearanceToSelected(original);
+            if (restored === null) return { summary: "" };
+        }
+        if (options.preset && presets()[options.preset]) CF_STATE.preset = options.preset;
+        if (options.color && options.color.length >= 3) CF_STATE.color = [options.color[0], options.color[1], options.color[2]];
+        if (options.mode === MODE_FILL || options.mode === MODE_STROKE) CF_STATE.mode = options.mode;
+        return { summary: applyAppearanceToSelected(options) || "" };
+    }
+
     function CF_api(action, payload, extra) {
         cfBegin();
         var p = cfParse(payload), x = cfParse(extra), data = null;
@@ -392,6 +408,7 @@
                 case "match": data = cfMatchSelectedController(x.fullRecipe === true) || {}; break;
                 case "getAppearance": data = cfAppearanceInfo(); break;
                 case "applyAppearance": data = cfApplyAppearance(p); break;
+                case "commitAppearance": data = cfCommitAppearance(p); break;
                 default: throw new Error("Unknown CONTROL FREAKY action: " + action);
             }
             if (data.ok === false) {

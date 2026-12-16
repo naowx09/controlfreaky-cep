@@ -254,6 +254,16 @@ REGRESSION CONTRACT
 | Integrated Stretch IK | PASS | PASS | Fresh Control Freaky Dev rig completes |
 
 
+## Edit Appearance live preview and undo commit (pending runtime validation)
+
+| Test | Expected |
+|---|---|
+| Live preview | Dragging any Edit Appearance field still updates the selected controller live |
+| Apply then undo once | After APPLY, one Ctrl/Cmd+Z returns the controller to its appearance before EDIT APPEARANCE opened |
+| Cancel paths | CANCEL, ×, Escape and backdrop restore the original appearance |
+| Apply without changes | Controller appearance is unchanged |
+| Alerts | Invalid/no selection still shows the panel message modal and leaves the controller untouched |
+
 ## In-panel color picker modal (pending runtime validation)
 
 | Test | Expected |

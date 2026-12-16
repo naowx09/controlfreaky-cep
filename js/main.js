@@ -1566,10 +1566,11 @@
 
   function applyAppearanceNow() {
     var options = readEditorOptions();
+    var original = appEditor.original;
     appEditor.open = false;
     closeOverlay("appearanceOverlay");
     setBusy(true);
-    callHost("applyAppearance", { options: options }).then(function (res) {
+    callHost("commitAppearance", { options: options, original: original }).then(function (res) {
       setBusy(false);
       if (handleResult(res) && res && res.ok) toast("Appearance applied");
     }).catch(function (err) {
