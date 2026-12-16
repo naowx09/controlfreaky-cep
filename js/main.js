@@ -28,14 +28,55 @@
     }
     return out.toUpperCase();
   }
-  function fromHex(hex) {
-    var m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
-    if (!m) return [0, 0, 0];
-    var n = parseInt(m[1], 16);
+  function parseHexColor(text) {
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(trim(text));
+    if (!m) return null;
+    var hex = m[1];
+    if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+    var n = parseInt(hex, 16);
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
   }
   function sameColor(a, b) {
     return a && b && Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01 && Math.abs(a[2] - b[2]) < 0.01;
+  }
+  function rgbToHsv(arr) {
+    var r = clamp(arr[0], 0, 1), g = clamp(arr[1], 0, 1), b = clamp(arr[2], 0, 1);
+    var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, h = 0;
+    if (d > 0) {
+      if (max === r) h = 60 * (((g - b) / d) % 6);
+      else if (max === g) h = 60 * (((b - r) / d) + 2);
+      else h = 60 * (((r - g) / d) + 4);
+    }
+    if (h < 0) h += 360;
+    return [h, max === 0 ? 0 : d / max, max];
+  }
+  function hsvToRgb(h, s, v) {
+    h = ((h % 360) + 360) % 360;
+    s = clamp(s, 0, 1);
+    v = clamp(v, 0, 1);
+    var c = v * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = v - c, rgb;
+    if (h < 60) rgb = [c, x, 0];
+    else if (h < 120) rgb = [x, c, 0];
+    else if (h < 180) rgb = [0, c, x];
+    else if (h < 240) rgb = [0, x, c];
+    else if (h < 300) rgb = [x, 0, c];
+    else rgb = [c, 0, x];
+    return [rgb[0] + m, rgb[1] + m, rgb[2] + m];
+  }
+  function parseRecentColors(text) {
+    var out = [];
+    if (!text) return out;
+    String(text).split("|").forEach(function (entry) {
+      var parts = entry.split(",").map(parseFloat);
+      if (parts.length === 3 && isFinite(parts[0]) && isFinite(parts[1]) && isFinite(parts[2])) {
+        var color = [clamp(parts[0], 0, 1), clamp(parts[1], 0, 1), clamp(parts[2], 0, 1)];
+        if (out.length < 8 && !out.some(function (c) { return sameColor(c, color); })) out.push(color);
+      }
+    });
+    return out;
+  }
+  function formatRecentColors(list) {
+    return (list || []).map(function (c) { return c[0] + "," + c[1] + "," + c[2]; }).join("|");
   }
   function debounce(fn, ms) {
     var t = null;
@@ -145,6 +186,7 @@
   var state = {
     preset: "circle",
     color: DEFAULT_COLOR.slice(0),
+    recentColors: [],
     mode: "stroke",
     width: DEFAULT_SIZE,
     height: DEFAULT_SIZE,
@@ -552,7 +594,6 @@
      -------------------------------------------------------------------------- */
   function updateHex() {
     $("hexLabel").textContent = toHex(state.color);
-    $("colorPicker").value = toHex(state.color).toLowerCase();
   }
 
   function updatePreviewColor() {
@@ -753,6 +794,7 @@
       mode: state.mode,
       fill: state.mode === "fill" ? "1" : "0",
       color: state.color,
+      recentColors: formatRecentColors(state.recentColors),
       theme: state.theme
     };
   }
@@ -1536,6 +1578,256 @@
     });
   }
 
+  /* ---- Color picker modal ---- */
+  var colorModal = { open: false, draft: [0, 0, 0], h: 0, s: 0, v: 0, drag: null };
+  var colorDragEnd = function () {};
+
+  function colorModalHexError(show) {
+    var el = $("colorHexError");
+    el.hidden = !show;
+    if (show) el.textContent = "Enter a hex color like #28D7F4.";
+  }
+
+  function updateColorModalUi(syncHex) {
+    if (syncHex !== false) $("colorHexInput").value = toHex(colorModal.draft);
+    $("svField").style.background = rgb01(hsvToRgb(colorModal.h, 1, 1));
+    $("svCursor").style.left = (colorModal.s * 100) + "%";
+    $("svCursor").style.top = ((1 - colorModal.v) * 100) + "%";
+    $("hueThumb").style.left = ((colorModal.h / 360) * 100) + "%";
+    $("hueSlider").setAttribute("aria-valuenow", String(Math.round(colorModal.h)));
+    $("colorPreview").style.background = rgb01(colorModal.draft);
+    $$(".color-modal .modal-swatch").forEach(function (btn) {
+      var parts = btn.getAttribute("data-color").split(",").map(parseFloat);
+      btn.classList.toggle("active", sameColor(colorModal.draft, parts));
+    });
+  }
+
+  function colorModalSetFromHsv(h, s, v, syncHex) {
+    colorModal.h = ((h % 360) + 360) % 360;
+    colorModal.s = clamp(s, 0, 1);
+    colorModal.v = clamp(v, 0, 1);
+    colorModal.draft = hsvToRgb(colorModal.h, colorModal.s, colorModal.v);
+    updateColorModalUi(syncHex);
+  }
+
+  function colorModalSetFromRgb(rgb, syncHex) {
+    colorModal.draft = [clamp(rgb[0], 0, 1), clamp(rgb[1], 0, 1), clamp(rgb[2], 0, 1)];
+    var hsv = rgbToHsv(colorModal.draft);
+    colorModal.h = hsv[0];
+    colorModal.s = hsv[1];
+    colorModal.v = hsv[2];
+    updateColorModalUi(syncHex);
+  }
+
+  function colorToRgbString(color) {
+    return color[0] + "," + color[1] + "," + color[2];
+  }
+
+  function renderColorModalSwatches() {
+    var wrap = $("colorModalSwatches");
+    wrap.innerHTML = "";
+    COLOR_SWATCHES.forEach(function (sw) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "modal-swatch";
+      btn.setAttribute("data-color", colorToRgbString(sw.color));
+      btn.setAttribute("data-tip", sw.name);
+      btn.setAttribute("aria-label", sw.name);
+      btn.style.background = rgb01(sw.color);
+      btn.addEventListener("click", function () {
+        colorModalHexError(false);
+        colorModalSetFromRgb(sw.color, true);
+      });
+      wrap.appendChild(btn);
+    });
+
+    var recentWrap = $("colorRecentRow");
+    recentWrap.innerHTML = "";
+    if (!state.recentColors.length) {
+      var empty = document.createElement("span");
+      empty.className = "software-note";
+      empty.textContent = "No recent colors yet.";
+      recentWrap.appendChild(empty);
+      return;
+    }
+    state.recentColors.forEach(function (color) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "modal-swatch";
+      btn.setAttribute("data-color", colorToRgbString(color));
+      btn.setAttribute("data-tip", toHex(color));
+      btn.setAttribute("aria-label", "Recent color " + toHex(color));
+      btn.style.background = rgb01(color);
+      btn.addEventListener("click", function () {
+        colorModalHexError(false);
+        colorModalSetFromRgb(color, true);
+      });
+      recentWrap.appendChild(btn);
+    });
+  }
+
+  function rememberRecentColor(color) {
+    state.recentColors = state.recentColors.filter(function (c) { return !sameColor(c, color); });
+    state.recentColors.unshift(color.slice());
+    if (state.recentColors.length > 8) state.recentColors.length = 8;
+  }
+
+  function openColorModal() {
+    if (busy || colorModal.open) return;
+    colorModal.open = true;
+    colorModalHexError(false);
+    $("colorCopyBtn").textContent = "COPY";
+    renderColorModalSwatches();
+    colorModalSetFromRgb(state.color, true);
+    openOverlay("colorOverlay");
+    setTimeout(function () {
+      if (!colorModal.open) return;
+      $("colorHexInput").focus();
+      $("colorHexInput").select();
+    }, 30);
+  }
+
+  function closeColorModal(commit) {
+    if (!colorModal.open) return;
+    colorDragEnd();
+    colorModal.open = false;
+    closeOverlay("colorOverlay");
+    if (commit) {
+      var color = colorModal.draft.slice();
+      setColor(color);
+      rememberRecentColor(color);
+      saveSettings();
+    }
+  }
+
+  function legacyCopyText(text) {
+    return new Promise(function (resolve, reject) {
+      try {
+        var area = document.createElement("textarea");
+        area.value = text;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        var ok = document.execCommand("copy");
+        document.body.removeChild(area);
+        if (ok) resolve(); else reject(new Error("Copy failed"));
+      } catch (err) { reject(err); }
+    });
+  }
+
+  function copyTextToClipboard(text) {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(function () { return legacyCopyText(text); });
+      }
+    } catch (e) {}
+    return legacyCopyText(text);
+  }
+
+  function bindColorModal() {
+    var sv = $("svField"), hue = $("hueSlider"), hexInput = $("colorHexInput");
+    var copyTimer = null;
+
+    function svFromEvent(e) {
+      var rect = sv.getBoundingClientRect();
+      var s = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1);
+      var v = 1 - clamp((e.clientY - rect.top) / Math.max(1, rect.height), 0, 1);
+      colorModalHexError(false);
+      colorModalSetFromHsv(colorModal.h, s, v, true);
+    }
+
+    function hueFromEvent(e) {
+      var rect = hue.getBoundingClientRect();
+      var h = clamp((e.clientX - rect.left) / Math.max(1, rect.width), 0, 1) * 360;
+      colorModalHexError(false);
+      colorModalSetFromHsv(h, colorModal.s === 0 ? 1 : colorModal.s, colorModal.v === 0 ? 1 : colorModal.v, true);
+    }
+
+    function onMove(e) {
+      if (colorModal.drag === "sv") svFromEvent(e);
+      else if (colorModal.drag === "hue") hueFromEvent(e);
+    }
+
+    function endDrag() {
+      if (!colorModal.drag) return;
+      colorModal.drag = null;
+      document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mouseup", endDrag, true);
+      window.removeEventListener("blur", endDrag);
+    }
+    colorDragEnd = endDrag;
+
+    function startDrag(kind, e, apply) {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      colorModal.drag = kind;
+      document.addEventListener("mousemove", onMove, true);
+      document.addEventListener("mouseup", endDrag, true);
+      window.addEventListener("blur", endDrag);
+      apply(e);
+    }
+
+    sv.addEventListener("mousedown", function (e) { startDrag("sv", e, svFromEvent); });
+    hue.addEventListener("mousedown", function (e) { startDrag("hue", e, hueFromEvent); });
+
+    hue.addEventListener("keydown", function (e) {
+      var delta = 0;
+      if (e.key === "ArrowRight" || e.key === "ArrowUp") delta = e.shiftKey ? 10 : 1;
+      else if (e.key === "ArrowLeft" || e.key === "ArrowDown") delta = e.shiftKey ? -10 : -1;
+      else if (e.key === "Home") { e.preventDefault(); colorModalSetFromHsv(0, colorModal.s || 1, colorModal.v || 1, true); return; }
+      else if (e.key === "End") { e.preventDefault(); colorModalSetFromHsv(360, colorModal.s || 1, colorModal.v || 1, true); return; }
+      if (!delta) return;
+      e.preventDefault();
+      colorModalSetFromHsv(colorModal.h + delta, colorModal.s || 1, colorModal.v || 1, true);
+    });
+
+    hexInput.addEventListener("input", function () {
+      var rgb = parseHexColor(hexInput.value);
+      if (rgb) {
+        colorModalHexError(false);
+        colorModalSetFromRgb(rgb, false);
+      } else if (trim(hexInput.value).replace(/^#/, "").length >= 6) {
+        colorModalHexError(true);
+      }
+    });
+    hexInput.addEventListener("blur", function () {
+      if (!colorModal.open) return;
+      if (!parseHexColor(hexInput.value)) {
+        colorModalHexError(true);
+        hexInput.value = toHex(colorModal.draft);
+      }
+    });
+    hexInput.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      e.stopPropagation();
+      var rgb = parseHexColor(hexInput.value);
+      if (!rgb) { colorModalHexError(true); return; }
+      colorModalHexError(false);
+      colorModalSetFromRgb(rgb, true);
+      closeColorModal(true);
+    });
+
+    $("colorCopyBtn").addEventListener("click", function () {
+      var btn = $("colorCopyBtn");
+      copyTextToClipboard(toHex(colorModal.draft)).then(function () {
+        btn.textContent = "COPIED";
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () {
+          copyTimer = null;
+          if (colorModal.open) btn.textContent = "COPY";
+        }, 1200);
+      }).catch(function () {
+        toast("Could not copy the hex value");
+      });
+    });
+
+    $("colorCloseBtn").addEventListener("click", function () { closeColorModal(false); });
+    $("colorCancelBtn").addEventListener("click", function () { closeColorModal(false); });
+    $("colorDoneBtn").addEventListener("click", function () { closeColorModal(true); });
+  }
+
   /* ---- Theme modal ---- */
   function updateThemeCards() {
     $$(".theme-card").forEach(function (card) {
@@ -1637,10 +1929,9 @@
       if (mods.shift) resetAllSettings(); else resetControllerSettings();
     });
 
-    $("pickerBtn").addEventListener("click", function () { $("colorPicker").click(); });
-    $("colorPicker").addEventListener("input", function () {
-      setColor(fromHex($("colorPicker").value));
-    });
+    bindColorModal();
+    $("pickerBtn").addEventListener("click", openColorModal);
+    $("hexLabel").addEventListener("click", openColorModal);
 
     $("nameField").addEventListener("input", function () {
       state.namingName = trim($("nameField").value) || "name";
@@ -1701,6 +1992,7 @@
         if (e.target !== overlay) return;
         if (overlay.id === "appearanceOverlay") closeAppearance(true, false);
         else if (overlay.id === "namingOverlay") closeNaming(false);
+        else if (overlay.id === "colorOverlay") closeColorModal(false);
         else closeOverlay(overlay.id);
       });
     });
@@ -1708,6 +2000,7 @@
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
       if (!$("appearanceOverlay").hidden) { closeAppearance(true, false); return; }
+      if (!$("colorOverlay").hidden) { closeColorModal(false); return; }
       if (!$("namingOverlay").hidden) { closeNaming(false); return; }
       if (!$("messageOverlay").hidden) { closeOverlay("messageOverlay"); return; }
       if (!$("themeOverlay").hidden) { closeOverlay("themeOverlay"); }
@@ -1763,6 +2056,7 @@
   function applyBootstrapState(s) {
     state.preset = s.preset && window.CF_PREVIEWS[s.preset] ? s.preset : "circle";
     state.color = (s.color && s.color.length >= 3) ? [num(s.color[0], DEFAULT_COLOR[0]), num(s.color[1], DEFAULT_COLOR[1]), num(s.color[2], DEFAULT_COLOR[2])] : DEFAULT_COLOR.slice(0);
+    state.recentColors = parseRecentColors(s.recentColors);
     state.mode = (s.mode === "fill" || s.mode === "stroke") ? s.mode : "stroke";
     var bootWidth = clamp(num(s.width, num(s.size, DEFAULT_SIZE)), 1, 200);
     var bootHeight = clamp(num(s.height, bootWidth), 1, 200);

@@ -82,14 +82,13 @@
       <section class="panel colors-panel">
         <div class="panel-head">
           <div class="panel-title">COLORS</div>
-          <span id="hexLabel" class="hex">#28D7F4</span>
+          <button id="hexLabel" class="hex" type="button" data-tip="Click to edit the color">#28D7F4</button>
         </div>
         <div class="color-row">
           <div id="swatchRow" class="swatch-row"></div>
           <button id="pickerBtn" class="eyedropper" type="button" data-tip="Pick a custom color" aria-label="Pick a custom color">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 9-9a2.8 2.8 0 0 0-4-4l-9 9-1 5z"/><path d="M13 6l5 5"/></svg>
           </button>
-          <input id="colorPicker" class="native-color" type="color" value="#28d7f4" data-tip="Custom color">
         </div>
       </section>
 
@@ -256,6 +255,49 @@
       </div>
       <div class="modal-actions">
         <button id="themeCloseBtn" class="btn primary" type="button">DONE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== Color picker modal ===================== -->
+  <div id="colorOverlay" class="overlay" hidden>
+    <div class="modal color-modal" role="dialog" aria-modal="true" aria-labelledby="colorTitle">
+      <div class="modal-head">
+        <h2 id="colorTitle">COLOR</h2>
+        <button id="colorCloseBtn" class="x-btn" type="button" data-tip="Close and revert" aria-label="Close color picker">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="color-picker-stack">
+          <div id="svField" class="sv-field" aria-label="Saturation and brightness">
+            <div id="svCursor" class="sv-cursor"></div>
+          </div>
+          <div id="hueSlider" class="hue-slider" role="slider" tabindex="0" aria-label="Hue" aria-valuemin="0" aria-valuemax="360" aria-valuenow="0">
+            <div id="hueThumb" class="hue-thumb"></div>
+          </div>
+        </div>
+        <div class="color-modal-row">
+          <div id="colorPreview" class="color-preview" aria-hidden="true"></div>
+          <div class="color-hex-wrap">
+            <label for="colorHexInput" class="color-hex-label">HEX</label>
+            <input id="colorHexInput" class="text hex-input" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Hex color">
+          </div>
+          <button id="colorCopyBtn" class="btn small color-copy-btn" type="button" data-tip="Copy hex value">COPY</button>
+        </div>
+        <div id="colorHexError" class="color-error" hidden></div>
+        <div class="color-section">
+          <div class="panel-title inner-title">SWATCHES</div>
+          <div id="colorModalSwatches" class="modal-swatch-row"></div>
+        </div>
+        <div class="color-section">
+          <div class="panel-title inner-title">RECENT</div>
+          <div id="colorRecentRow" class="modal-swatch-row">
+            <span id="colorRecentEmpty" class="software-note">No recent colors yet.</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button id="colorCancelBtn" class="btn" type="button">CANCEL</button>
+        <button id="colorDoneBtn" class="btn primary" type="button">DONE</button>
       </div>
     </div>
   </div>

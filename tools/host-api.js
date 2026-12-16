@@ -142,6 +142,7 @@
             namingName: loadSetting("namingName", "name"),
             sideMode: loadSetting("sideMode", "Auto"),
             limbMode: loadSetting("limbMode", "Auto"),
+            recentColors: loadSetting("recentColors", ""),
             theme: loadSetting("theme", "Graphite"),
             dimensionsLinked: linked,
             offsetX: "0", offsetY: "0", visualRotation: "0", visualScale: "100"
@@ -154,7 +155,7 @@
     }
 
     function cfSaveSettings(p) {
-        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "stroke", "opacity", "namingName", "sideMode", "limbMode", "mode", "fill", "color", "theme"];
+        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "mode", "fill", "color", "theme"];
         var i, key, value;
         for (i = 0; i < keys.length; i++) {
             key = keys[i];

@@ -254,6 +254,19 @@ REGRESSION CONTRACT
 | Integrated Stretch IK | PASS | PASS | Fresh Control Freaky Dev rig completes |
 
 
+## In-panel color picker modal (pending runtime validation)
+
+| Test | Expected |
+|---|---|
+| Eyedropper and hex readout | Both open the COLOR modal seeded with the current color |
+| Saturation/value field and hue slider | Drag updates preview and hex live; drag continues outside the field until mouseup |
+| Hue slider keyboard | Arrow keys step 1°, Shift+arrow 10°, Home/End jump to 0°/360° |
+| Hex input | Valid 3- or 6-digit input updates preview live; Enter applies and closes; invalid input shows inline error and restores last valid value on blur |
+| Copy | Copies `#RRGGBB`; button briefly reads COPIED |
+| Swatches and recent | Clicking applies to the draft; DONE adds the color to Recent (max 8, no duplicates, persisted across restart) |
+| Cancel paths | CANCEL, close, Escape and backdrop keep the previous color |
+| Regression | Panel swatches, fill/stroke preview and controller creation still use the chosen color |
+
 ## CEP shared drag-field compatibility (validated for 1.1.4 in AE 26 and AE 27)
 - [PASS] Controller Width, Height, Stroke and Opacity drag left/right in AE 26 and AE 27.
 - [PASS] Edit Appearance Width, Height, Radius, Stroke, Opacity, Offset X/Y, Rotation and Scale drag left/right.

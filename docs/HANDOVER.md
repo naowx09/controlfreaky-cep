@@ -262,3 +262,4 @@ Released from `v1.1.4` on 10 December 2026. Git tag `v1.1.4` and GitHub Actions 
 - Settings persist Width, Height and the Width/Height link state alongside the existing keys.
 - Controller Width/Height, link state, theme, preset, mode, colour, stroke, opacity and naming round-trip through After Effects app settings.
 - Panel shows a busy state while host operations run and pauses status/key polling while hidden.
+- COLORS uses an in-panel picker modal (saturation/value field, hue slider, editable hex with 3- or 6-digit input, Copy hex, swatches, last 8 recent colors persisted as `recentColors`). The native `<input type="color">` dialog was removed. The eyedropper and the hex readout both open the modal; CANCEL, Escape, backdrop click and the close button revert, DONE commits.
