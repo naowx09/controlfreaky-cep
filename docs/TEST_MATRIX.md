@@ -254,6 +254,17 @@ REGRESSION CONTRACT
 | Integrated Stretch IK | PASS | PASS | Fresh Control Freaky Dev rig completes |
 
 
+## B4 UI polish (pending runtime validation)
+
+| Test | Expected |
+|---|---|
+| Shortcut sheet | Header `?` button and `?` key open SHORTCUTS; Esc, ×, GOT IT and backdrop close it |
+| Shortcuts | C, E, I, F, M and Shift+M trigger the same host actions as the buttons; ignored while typing, busy or with a modal open |
+| Preset memory | Size set on one shape returns when switching back; Rounded Rect keeps its own rectangle proportions; RESET restores shape defaults |
+| Modal focus | Opening a modal moves focus inside; Tab/Shift+Tab cycle inside it; closing returns focus to the opener |
+| Screen reader status | Toasts and update status expose `role="status"` live regions |
+| Browser preview | Opening `index.html` in a browser allows settings, modals, match, appearance editing, solver highlight and CREATE/EXTRACT mocks without After Effects |
+
 ## Edit Appearance live preview and undo commit (pending runtime validation)
 
 | Test | Expected |

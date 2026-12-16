@@ -11,6 +11,7 @@ It keeps the original Control Freaky rigging engine in a clean HTML panel, so yo
 - **RIG tools** — create controllers, build rigs and extract controls from existing artwork.
 - **Appearance editing** — adjust shapes, fill, stroke, colours, controller width, height, stroke and opacity; match or replace shapes on existing artwork.
 - **Tool hints and modifiers** — hover a tool for a quick hint, and hold Shift, Alt or Ctrl for alternate actions.
+- **Shortcuts** — press `?` or the header `?` button for the keyboard, drag-field and modifier cheat-sheet.
 - **Six soft themes** — Graphite, Midnight Blue, Plum, Light Parchment, Slate and Sage.
 - **In-panel updates** — a compact banner lets you know when a newer version is available.
 

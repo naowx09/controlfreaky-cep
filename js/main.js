@@ -78,6 +78,26 @@
   function formatRecentColors(list) {
     return (list || []).map(function (c) { return c[0] + "," + c[1] + "," + c[2]; }).join("|");
   }
+  function parsePresetDims(text) {
+    var out = {};
+    if (!text) return out;
+    String(text).split(";").forEach(function (entry) {
+      var halves = entry.split(":");
+      if (halves.length !== 2) return;
+      var values = halves[1].split(",");
+      var width = clamp(parseFloat(values[0]), 1, 200);
+      var height = clamp(parseFloat(values[1]), 1, 200);
+      if (!isFinite(width) || !isFinite(height)) return;
+      out[halves[0]] = { width: width, height: height, linked: values[2] === "1" };
+    });
+    return out;
+  }
+  function formatPresetDims(map) {
+    return Object.keys(map || {}).sort().map(function (key) {
+      var dims = map[key];
+      return key + ":" + dims.width + "," + dims.height + "," + (dims.linked ? "1" : "0");
+    }).join(";");
+  }
   function debounce(fn, ms) {
     var t = null;
     return function () {
@@ -187,6 +207,7 @@
     preset: "circle",
     color: DEFAULT_COLOR.slice(0),
     recentColors: [],
+    presetDims: {},
     mode: "stroke",
     width: DEFAULT_SIZE,
     height: DEFAULT_SIZE,
@@ -233,28 +254,115 @@
     return evalHost(code);
   }
 
-  function mockHost(action) {
+  /* Browser preview host. Mirrors the CF_api response shapes so the whole
+     panel can be exercised in a plain browser without After Effects. */
+  var MOCK_SELECTION = "Preview mode: After Effects is not connected.";
+  var mockIkBlend = null;
+  var mockAppearance = {
+    preset: "circle", width: 35, height: 35, radius: 14, stroke: 3, opacity: 75,
+    color: DEFAULT_COLOR.slice(0), mode: "stroke", offset: [0, 0], visualRotation: 0, visualScale: 100
+  };
+
+  function mockOk(data) {
+    data = data || {};
+    data.ok = true;
+    data.selection = MOCK_SELECTION;
+    return Promise.resolve(data);
+  }
+
+  function mockApplyAppearance(options) {
+    options = options || {};
+    var a = mockAppearance;
+    if (options.preset) a.preset = options.preset;
+    if (options.color && options.color.length >= 3) a.color = [options.color[0], options.color[1], options.color[2]];
+    if (options.mode) a.mode = options.mode;
+    ["width", "height", "radius", "stroke", "opacity", "visualRotation", "visualScale"].forEach(function (key) {
+      if (options[key] !== undefined && isFinite(parseFloat(options[key]))) a[key] = parseFloat(options[key]);
+    });
+    if (options.offset && options.offset.length > 1) a.offset = [num(options.offset[0], 0), num(options.offset[1], 0)];
+    return "1 controller updated (mock)";
+  }
+
+  function mockHost(action, payload, extra) {
+    payload = payload || {};
+    extra = extra || {};
     if (action === "bootstrap") {
-      return Promise.resolve({
-        ok: true,
+      return mockOk({
+        version: (window.CF_CONFIG && window.CF_CONFIG.version) || "preview",
         state: {
           preset: state.preset, color: state.color, mode: state.mode,
-          size: DEFAULT_SIZE, stroke: DEFAULT_STROKE, opacity: DEFAULT_OPACITY,
-          namingName: "name", sideMode: "Auto", limbMode: "Auto", theme: state.theme
-        },
-        selection: "Preview mode: After Effects is not connected."
+          size: state.width, width: state.width, height: state.height,
+          stroke: state.stroke, opacity: state.opacity,
+          namingName: state.namingName, sideMode: state.sideMode, limbMode: state.limbMode,
+          recentColors: formatRecentColors(state.recentColors),
+          presetDims: formatPresetDims(currentPresetDims()),
+          theme: state.theme, dimensionsLinked: state.dimensionsLinked
+        }
       });
     }
-    if (action === "status") return Promise.resolve({ ok: true, selection: "Preview mode: After Effects is not connected." });
-    if (action === "keyState") return Promise.resolve({ ok: true, available: false, shift: false, alt: false, ctrl: false });
+    if (action === "saveSettings") return mockOk({ summary: "" });
+    if (action === "status") return mockOk({});
+    if (action === "keyState") return mockOk({ available: false, shift: false, alt: false, ctrl: false });
+    if (action === "createControllers") {
+      return mockOk({ summary: extra.perLayer ? "Preview mode — controllers created for each layer (mock)" : "Preview mode — controller created (mock)" });
+    }
+    if (action === "extract") {
+      return mockOk({ summary: extra.remove ? "Preview mode — extraction removed (mock)" : "Preview mode — controls extracted (mock)" });
+    }
+    if (action === "preflightIK") {
+      if (extra.action === "duplicate") {
+        return mockOk({ kind: "duplicate", naming: { name: "arm", side: "R", limb: "Arm" } });
+      }
+      return mockOk({
+        kind: "layers", confident: true,
+        naming: { name: "arm", side: "L", limb: "Arm" },
+        layerNames: ["upper arm", "forearm", "hand"]
+      });
+    }
+    if (action === "createIK") {
+      var mode = extra.mode || "create";
+      if (mode === "remove") return mockOk({ summary: "Preview mode — rig removed (mock)" });
+      if (mode === "duplicate") return mockOk({ summary: "Preview mode — limb duplicated (mock)" });
+      return mockOk({ summary: "Preview mode — IK/FK rig created (mock)" });
+    }
+    if (action === "switchSolver") {
+      if (extra.direction === "toIK") {
+        if (!extra.matchOnly) mockIkBlend = "ik";
+        return mockOk({ summary: extra.matchOnly ? "Matched FK to IK (mock)" : "Working in IK (mock)", ikBlend: mockIkBlend });
+      }
+      if (!extra.matchOnly) mockIkBlend = "fk";
+      return mockOk({ summary: extra.matchOnly ? "Matched IK to FK (mock)" : "Working in FK (mock)", ikBlend: mockIkBlend });
+    }
+    if (action === "match") {
+      return mockOk({
+        width: mockAppearance.width, height: mockAppearance.height,
+        stroke: mockAppearance.stroke, opacity: mockAppearance.opacity,
+        radius: mockAppearance.radius,
+        offsetX: mockAppearance.offset[0], offsetY: mockAppearance.offset[1],
+        visualRotation: mockAppearance.visualRotation, visualScale: mockAppearance.visualScale,
+        preset: mockAppearance.preset, mode: mockAppearance.mode, color: mockAppearance.color,
+        dimensionsLinked: Math.abs(mockAppearance.width - mockAppearance.height) < 0.01,
+        summary: extra.fullRecipe ? "Matched complete controller appearance (mock)" : "Matched controller settings (mock)"
+      });
+    }
     if (action === "getAppearance") {
-      return Promise.resolve({
-        ok: true,
+      var a = mockAppearance;
+      return mockOk({
         layer: "Preview controller",
-        original: { preset: state.preset, width: state.width, height: state.height, radius: state.radius, stroke: state.stroke, opacity: state.opacity, color: state.color, mode: state.mode, offset: [0, 0], visualRotation: 0, visualScale: 100 }
+        original: {
+          preset: a.preset, width: a.width, height: a.height, radius: a.radius,
+          stroke: a.stroke, opacity: a.opacity, color: a.color.slice(0), mode: a.mode,
+          offset: [a.offset[0], a.offset[1]], visualRotation: a.visualRotation, visualScale: a.visualScale
+        }
       });
     }
-    return Promise.resolve({ ok: true, summary: "Preview mode - open this panel inside After Effects to run " + action + ".", selection: "Preview mode: After Effects is not connected." });
+    if (action === "applyAppearance" || action === "commitAppearance") {
+      return mockOk({ summary: mockApplyAppearance(payload.options) });
+    }
+    if (action === "parent" || action === "jointPads" || action === "attachment" || action === "tag" || action === "replace") {
+      return mockOk({ summary: "Preview mode — " + action + " applied (mock)" });
+    }
+    return mockOk({ summary: "Preview mode — " + action + " (mock)" });
   }
 
   /* --------------------------------------------------------------------------
@@ -633,19 +741,33 @@
     updatePreviewColor();
   }
 
+  function defaultDimsForPreset(key) {
+    if (key === "roundedRect") return { width: 100, height: 60, linked: false };
+    return { width: DEFAULT_SIZE, height: DEFAULT_SIZE, linked: true };
+  }
+
   function setPreset(key) {
-    var previous = state.preset;
-    state.preset = key;
-    if (key === "roundedRect") {
-      state.dimensionsLinked = false;
-      state.width = 100;
-      state.height = 60;
-      state.radius = 14;
-    } else if (previous === "roundedRect") {
-      state.dimensionsLinked = true;
-      state.width = DEFAULT_SIZE;
-      state.height = DEFAULT_SIZE;
+    if (key === state.preset) {
+      renderPresets();
+      return;
     }
+    if (state.preset) {
+      state.presetDims[state.preset] = { width: state.width, height: state.height, linked: state.dimensionsLinked };
+    }
+    state.preset = key;
+    var dims = state.presetDims[key];
+    if (!dims) {
+      /* First use of this shape: Rounded Rect starts as a wide rectangle,
+         every other shape inherits the size currently in the panel. */
+      dims = key === "roundedRect"
+        ? defaultDimsForPreset(key)
+        : { width: state.width, height: state.height, linked: state.dimensionsLinked };
+      state.presetDims[key] = dims;
+    }
+    state.width = clamp(dims.width, 1, 200);
+    state.height = clamp(dims.height, 1, 200);
+    state.dimensionsLinked = !!dims.linked;
+    if (key === "roundedRect") state.radius = DEFAULT_RADIUS;
     renderPresets();
     renderSliders();
     saveSettings();
@@ -779,6 +901,13 @@
   var saveInFlight = false;
   var savePending = false;
 
+  function currentPresetDims() {
+    var map = {};
+    Object.keys(state.presetDims).forEach(function (key) { map[key] = state.presetDims[key]; });
+    if (state.preset) map[state.preset] = { width: state.width, height: state.height, linked: state.dimensionsLinked };
+    return map;
+  }
+
   function settingsPayload() {
     return {
       preset: state.preset,
@@ -786,6 +915,7 @@
       width: state.width,
       height: state.height,
       dimensionsLinked: state.dimensionsLinked,
+      presetDims: formatPresetDims(currentPresetDims()),
       stroke: state.stroke,
       opacity: state.opacity,
       namingName: state.namingName,
@@ -1269,15 +1399,39 @@
      Modals
      -------------------------------------------------------------------------- */
   var lastFocus = null;
+  var FOCUSABLE_SELECTOR = 'button:not([disabled]):not([hidden]), [href], input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+  function visibleFocusable(root) {
+    return $$(FOCUSABLE_SELECTOR, root).filter(function (el) {
+      if (el.hidden) return false;
+      if (el.closest && el.closest("[hidden]")) return false;
+      return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length);
+    });
+  }
+
+  function anyModalOpen() {
+    return $$(".overlay").some(function (overlay) { return !overlay.hidden; });
+  }
 
   function openOverlay(id) {
     hideTooltip();
     lastFocus = document.activeElement;
-    $(id).hidden = false;
+    var overlay = $(id);
+    overlay.hidden = false;
+    var modal = overlay.querySelector(".modal") || overlay;
+    var primary = modal.querySelector(".modal-actions .btn.primary");
+    var target = primary || visibleFocusable(modal)[0] || modal;
+    if (target === modal && !modal.hasAttribute("tabindex")) modal.setAttribute("tabindex", "-1");
+    setTimeout(function () {
+      if (overlay.hidden) return;
+      try { target.focus(); } catch (err) {}
+    }, 0);
   }
   function closeOverlay(id) {
     $(id).hidden = true;
-    if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (err) {} }
+    var focusBack = lastFocus;
+    lastFocus = null;
+    if (focusBack && focusBack.focus) { try { focusBack.focus(); } catch (err) {} }
   }
 
   var toastTimer = null;
@@ -1891,6 +2045,11 @@
       applyMods(false, false, false);
     });
 
+    $("shortcutsBtn").addEventListener("click", function () {
+      if (busy || anyModalOpen()) return;
+      openOverlay("shortcutsOverlay");
+    });
+    $("shortcutsDoneBtn").addEventListener("click", function () { closeOverlay("shortcutsOverlay"); });
     $("themeBtn").addEventListener("click", function () {
       renderThemeGrid();
       renderSoftwareInfo();
@@ -1999,12 +2158,55 @@
     });
 
     document.addEventListener("keydown", function (e) {
-      if (e.key !== "Escape") return;
-      if (!$("appearanceOverlay").hidden) { closeAppearance(true, false); return; }
-      if (!$("colorOverlay").hidden) { closeColorModal(false); return; }
-      if (!$("namingOverlay").hidden) { closeNaming(false); return; }
-      if (!$("messageOverlay").hidden) { closeOverlay("messageOverlay"); return; }
-      if (!$("themeOverlay").hidden) { closeOverlay("themeOverlay"); }
+      if (e.key === "Escape") {
+        if (!$("appearanceOverlay").hidden) { closeAppearance(true, false); return; }
+        if (!$("colorOverlay").hidden) { closeColorModal(false); return; }
+        if (!$("namingOverlay").hidden) { closeNaming(false); return; }
+        if (!$("messageOverlay").hidden) { closeOverlay("messageOverlay"); return; }
+        if (!$("shortcutsOverlay").hidden) { closeOverlay("shortcutsOverlay"); return; }
+        if (!$("themeOverlay").hidden) { closeOverlay("themeOverlay"); }
+        return;
+      }
+      if (e.key === "Tab") {
+        var openOverlayEl = $$(".overlay").filter(function (overlay) { return !overlay.hidden; }).pop();
+        if (!openOverlayEl) return;
+        var items = visibleFocusable(openOverlayEl);
+        if (!items.length) { e.preventDefault(); return; }
+        var first = items[0], last = items[items.length - 1], active = document.activeElement;
+        if (e.shiftKey) {
+          if (active === first || !openOverlayEl.contains(active)) { e.preventDefault(); last.focus(); }
+        } else if (active === last || !openOverlayEl.contains(active)) {
+          e.preventDefault();
+          first.focus();
+        }
+        return;
+      }
+      if (e.defaultPrevented) return;
+      var target = e.target;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      if (anyModalOpen() || busy || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "?") {
+        e.preventDefault();
+        openOverlay("shortcutsOverlay");
+        return;
+      }
+      var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (key === "c") {
+        e.preventDefault();
+        run("createControllers", { state: state }, { perLayer: e.shiftKey, noParent: false });
+      } else if (key === "e") {
+        e.preventDefault();
+        run("extract", { state: state }, { remove: false });
+      } else if (key === "i") {
+        e.preventDefault();
+        run("switchSolver", {}, { direction: "toIK", matchOnly: e.shiftKey });
+      } else if (key === "f") {
+        e.preventDefault();
+        run("switchSolver", {}, { direction: "toFK", matchOnly: e.shiftKey });
+      } else if (key === "m") {
+        e.preventDefault();
+        run("match", { state: state }, { fullRecipe: e.shiftKey });
+      }
     });
   }
 
@@ -2012,8 +2214,11 @@
      Reset
      -------------------------------------------------------------------------- */
   function resetControllerSettings() {
-    state.width = DEFAULT_SIZE;
-    state.height = DEFAULT_SIZE;
+    var dims = defaultDimsForPreset(state.preset);
+    state.presetDims = {};
+    state.presetDims[state.preset] = dims;
+    state.width = dims.width;
+    state.height = dims.height;
     state.stroke = DEFAULT_STROKE;
     state.opacity = DEFAULT_OPACITY;
     state.radius = DEFAULT_RADIUS;
@@ -2021,7 +2226,7 @@
     state.offsetY = 0;
     state.visualRotation = 0;
     state.visualScale = 100;
-    state.dimensionsLinked = true;
+    state.dimensionsLinked = dims.linked;
     renderSliders();
     renderPresets();
     saveSettings();
@@ -2032,6 +2237,7 @@
     state.color = DEFAULT_COLOR.slice(0);
     state.mode = "fill";
     state.preset = "circle";
+    state.presetDims = { circle: defaultDimsForPreset("circle") };
     state.dimensionsLinked = true;
     state.width = DEFAULT_SIZE;
     state.height = DEFAULT_SIZE;
@@ -2058,6 +2264,7 @@
     state.preset = s.preset && window.CF_PREVIEWS[s.preset] ? s.preset : "circle";
     state.color = (s.color && s.color.length >= 3) ? [num(s.color[0], DEFAULT_COLOR[0]), num(s.color[1], DEFAULT_COLOR[1]), num(s.color[2], DEFAULT_COLOR[2])] : DEFAULT_COLOR.slice(0);
     state.recentColors = parseRecentColors(s.recentColors);
+    state.presetDims = parsePresetDims(s.presetDims);
     state.mode = (s.mode === "fill" || s.mode === "stroke") ? s.mode : "stroke";
     var bootWidth = clamp(num(s.width, num(s.size, DEFAULT_SIZE)), 1, 200);
     var bootHeight = clamp(num(s.height, bootWidth), 1, 200);
@@ -2071,6 +2278,7 @@
     state.theme = normalizeThemeName(s.theme);
     if (s.dimensionsLinked === undefined || s.dimensionsLinked === null) state.dimensionsLinked = Math.abs(bootWidth - bootHeight) < 0.01;
     else state.dimensionsLinked = s.dimensionsLinked === true || s.dimensionsLinked === "1" || s.dimensionsLinked === 1;
+    state.presetDims[state.preset] = { width: state.width, height: state.height, linked: state.dimensionsLinked };
   }
 
   function boot() {
