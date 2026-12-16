@@ -10,7 +10,7 @@ const BUILD_NAME = 'ControlFreaky_CEP_DEV';
 const FIXED = ['CSXS/manifest.xml','index.html','css/styles.css','js/CSInterface.js','js/config.js','js/main.js','js/shapes.js','js/paint-icons.js','jsx/host.jsx','docs/BUILD_NOTES.txt','docs/HANDOVER.md','docs/TEST_MATRIX.md'];
 function sha(data) { return crypto.createHash('sha256').update(data).digest('hex'); }
 function filesIn(rel) { return fs.readdirSync(path.join(ROOT,rel)).filter((n)=>fs.statSync(path.join(ROOT,rel,n)).isFile()).sort().map((n)=>rel+'/'+n); }
-function devManifest() { return fs.readFileSync(path.join(ROOT,'CSXS','manifest.xml'),'utf8').replace(/ExtensionBundleId="com\.controlfreaky\.cep"/g,'ExtensionBundleId="com.controlfreaky.cep.dev"').replace(/com\.controlfreaky\.cep\.panel/g,'com.controlfreaky.cep.dev.panel').replace(/ExtensionBundleName="Control Freaky"/g,'ExtensionBundleName="Control Freaky Dev"').replace(/&lt;Menu&gt;Control Freaky&lt;\/Menu&gt;/g,'&lt;Menu&gt;Control Freaky Dev&lt;/Menu&gt;'); }
+function devManifest() { return fs.readFileSync(path.join(ROOT,'CSXS','manifest.xml'),'utf8').replace(/ExtensionBundleId="com\.controlfreaky\.cep"/g,'ExtensionBundleId="com.controlfreaky.cep.dev"').replace(/com\.controlfreaky\.cep\.panel/g,'com.controlfreaky.cep.dev.panel').replace(/ExtensionBundleName="Control Freaky"/g,'ExtensionBundleName="Control Freaky Dev"').replace(/<Menu>Control Freaky<\/Menu>/g,'<Menu>Control Freaky Dev</Menu>'); }
 function destination() {
   if (process.platform==='win32') return path.join(process.env.APPDATA || path.join(os.homedir(),'AppData','Roaming'),'Adobe','CEP','extensions',BUILD_NAME);
   if (process.platform==='darwin') return path.join(os.homedir(),'Library','Application Support','Adobe','CEP','extensions',BUILD_NAME);
