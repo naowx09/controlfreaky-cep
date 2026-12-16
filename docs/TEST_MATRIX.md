@@ -243,7 +243,7 @@ REGRESSION CONTRACT
 | IK controls | PASS | PASS | Blend, bend, stretch, lengths work |
 | FK controls | PASS | PASS | Three angle controls and Flip Art work |
 | Persistence | PASS | PASS | Effect and values survive save/reopen |
-| Control Freaky integrated rig | Pending | Pending | Fresh rig builds after UPDATED bundle integration |
+| Control Freaky integrated rig | PASS | PASS | Fresh rig builds after UPDATED bundle integration |
 
 ## Attachment v1 embedded preset compatibility
 | Test | AE 26 | AE 27 | Pass condition |
@@ -251,15 +251,15 @@ REGRESSION CONTRACT
 | Apply without XML | PASS | PASS | Attachment appears |
 | All three controls | PASS | PASS | Location, Auto Rotate, Follow End Rotation work |
 | Save/reopen | PASS | PASS | Effect persists |
-| Integrated Stretch IK | Pending | Pending | Fresh Control Freaky Dev rig completes |
+| Integrated Stretch IK | PASS | PASS | Fresh Control Freaky Dev rig completes |
 
 
-## CEP shared drag-field compatibility
-- [PENDING RUNTIME] Controller Width, Height, Stroke and Opacity drag left/right in AE 26 and AE 27.
-- [PENDING RUNTIME] Edit Appearance Width, Height, Radius, Stroke, Opacity, Offset X/Y, Rotation and Scale drag left/right.
-- [PENDING RUNTIME] Drag can begin over label, fill or displayed value region.
-- [PENDING RUNTIME] Drag continues outside field and stops on mouseup outside.
-- [PENDING RUNTIME] Window blur ends active drag without leaving `.dragging` state.
-- [PENDING RUNTIME] Right-click and double-click direct value editing still work.
-- [PENDING RUNTIME] Keyboard arrows, Home/End and Page Up/Down still work.
-- [PENDING RUNTIME] Linked Controller Width/Height and linked Appearance Width/Height remain synchronized.
+## CEP shared drag-field compatibility (validated for 1.1.4 in AE 26 and AE 27)
+- [PASS] Controller Width, Height, Stroke and Opacity drag left/right in AE 26 and AE 27.
+- [PASS] Edit Appearance Width, Height, Radius, Stroke, Opacity, Offset X/Y, Rotation and Scale drag left/right.
+- [PASS] Drag can begin over label, fill or displayed value region.
+- [PASS] Drag continues outside field and stops on mouseup outside.
+- [PASS] Window blur ends active drag without leaving `.dragging` state.
+- [PASS] Right-click and double-click direct value editing still work.
+- [PASS] Keyboard arrows, Home/End and Page Up/Down still work.
+- [PASS] Linked Controller Width/Height and linked Appearance Width/Height remain synchronized.

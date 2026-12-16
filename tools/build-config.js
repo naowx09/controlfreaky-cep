@@ -30,6 +30,7 @@ const config = {
   version: version,
   repo: repo,
   updateUrl: updateUrl,
+  testUpdateUrl: updateUrl ? updateUrl.replace(/updates\.json$/i, 'test/updates.json') : '',
   releasesUrl: releasesUrl,
   dev: false
 };

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version to advertise in updates.json
+        description: Version to advertise on the development test channel
         required: true
         default: '9.9.9'
       release_url:
@@ -12,7 +12,7 @@ on:
         required: false
         default: 'https://github.com/naowx09/controlfreaky-cep/releases/latest'
       restore:
-        description: Restore the real 1.1.0 manifest instead of a test version
+        description: Make the development test channel mirror the real release again
         type: boolean
         default: false
 
@@ -40,12 +40,13 @@ jobs:
             https://github.com/naowx09/controlfreaky-cep/releases/latest/download/updates.json \
             -o baseline-updates.json
 
-      - name: Build the test manifest
+      - name: Keep production updates.json real and build the development test channel
         env:
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_RELEASE_URL: ${{ inputs.release_url }}
           INPUT_RESTORE: ${{ inputs.restore }}
         run: |
+          cp baseline-updates.json pages/updates.json
           node - <<'NODE'
           const fs = require('fs');
           const base = JSON.parse(fs.readFileSync('baseline-updates.json', 'utf8'));
@@ -54,10 +55,12 @@ jobs:
             version: process.env.INPUT_VERSION || '9.9.9',
             releaseUrl: process.env.INPUT_RELEASE_URL || base.releaseUrl,
             published: new Date().toISOString(),
-            notes: 'Temporary update-banner test. Run this workflow again with restore=true to publish the latest real manifest.'
+            notes: 'Temporary development-channel update test. Production users are not affected; run this workflow again with restore=true to clear it.'
           });
-          fs.writeFileSync('pages/updates.json', JSON.stringify(data, null, 2) + '\n');
-          console.log('Published version:', data.version);
+          fs.mkdirSync('pages/test', { recursive: true });
+          fs.writeFileSync('pages/test/updates.json', JSON.stringify(data, null, 2) + '\n');
+          console.log('Production channel: real release manifest');
+          console.log('Development test channel version:', data.version);
           NODE
 
       - name: Configure Pages

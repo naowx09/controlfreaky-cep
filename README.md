@@ -37,7 +37,7 @@ If the extension doesn't appear straight away, restart After Effects.
 
 ## Requirements
 
-- After Effects 2020 or newer (AEFT 17.0+, CEP/CSXS 9+)
+- After Effects 2025 or newer (AEFT 25.0+, CEP/CSXS 12+); validated on After Effects 2026 and 2027
 - Windows or macOS (signed package for each platform)
 - No extra runtime or package installation is required
 

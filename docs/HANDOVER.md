@@ -252,5 +252,13 @@ After changing `icons/replace_light.png` or `replace_dark.png`, run
 The builder embeds everything under `fonts/`; keep the font licenses there.
 
 
-## 1.1.4 release candidate
-Prepared from `28e4ec46ba67e2b730b36eb3d122fbc86ea83df3`. Apply the release-preparation bundle, run Dev regression, commit/push the release preparation, then tag `v1.1.4`. The tag workflow is the authority for signed ZXP assets and GitHub Pages update metadata.
+## 1.1.4 release
+Released from `v1.1.4` on 10 December 2026. Git tag `v1.1.4` and GitHub Actions are the authority for signed ZXP assets and GitHub Pages update metadata.
+
+## Current development baseline
+- Supported host floor raised to After Effects 2025 / CEP 12 (AEFT 25.0+), matching the declared CSS baseline; validated hosts remain AE 2026 and AE 2027.
+- `npm run build` and `npm run test` (dev install) both stamp the version from `package.json` / the tag, so development builds no longer report a stale version.
+- Development builds check the Pages test channel `test/updates.json`; the production `updates.json` is never modified by the update-banner test workflow.
+- Settings persist Width, Height and the Width/Height link state alongside the existing keys.
+- Controller Width/Height, link state, theme, preset, mode, colour, stroke, opacity and naming round-trip through After Effects app settings.
+- Panel shows a busy state while host operations run and pauses status/key polling while hidden.

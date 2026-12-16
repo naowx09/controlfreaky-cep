@@ -166,7 +166,6 @@
   var HAS_CEP = cs.isInAdobeApplication();
   var busy = false;
   var polling = false;
-  var saving = false;
 
   /* --------------------------------------------------------------------------
      Host bridge
@@ -305,13 +304,11 @@
     try { window.open(url, "_blank"); } catch (e2) {}
   }
 
-  function fetchUpdateManifest() {
-    var cfg = window.CF_CONFIG || {};
-    if (!cfg.updateUrl) return Promise.reject(new Error("Update check is not configured."));
+  function fetchManifestUrl(url) {
     var controller = null, timer = null;
     try { controller = new AbortController(); } catch (e) {}
     if (controller) timer = setTimeout(function () { controller.abort(); }, 5000);
-    return fetch(cfg.updateUrl, { cache: "no-store", signal: controller ? controller.signal : undefined })
+    return fetch(url, { cache: "no-store", signal: controller ? controller.signal : undefined })
       .then(function (response) {
         if (!response.ok) throw new Error("HTTP " + response.status);
         return response.json();
@@ -324,6 +321,20 @@
         if (timer) clearTimeout(timer);
         throw err;
       });
+  }
+
+  function fetchUpdateManifest() {
+    var cfg = window.CF_CONFIG || {};
+    if (!cfg.updateUrl) return Promise.reject(new Error("Update check is not configured."));
+    /* Development builds read the separate test channel so a test banner
+       never has to touch the production updates.json users see. */
+    if (cfg.dev === true && cfg.testUpdateUrl) {
+      return fetchManifestUrl(cfg.testUpdateUrl).catch(function () {
+        if (cfg.testUpdateUrl === cfg.updateUrl) throw new Error("Update check failed.");
+        return fetchManifestUrl(cfg.updateUrl);
+      });
+    }
+    return fetchManifestUrl(cfg.updateUrl);
   }
 
   function checkForUpdates(localVersion) {
@@ -723,12 +734,17 @@
   /* --------------------------------------------------------------------------
      Settings persistence
      -------------------------------------------------------------------------- */
-  var saveSettings = debounce(function () {
-    if (saving) return;
-    saving = true;
-    var payload = {
+  var saveTimer = null;
+  var saveInFlight = false;
+  var savePending = false;
+
+  function settingsPayload() {
+    return {
       preset: state.preset,
       size: state.width,
+      width: state.width,
+      height: state.height,
+      dimensionsLinked: state.dimensionsLinked,
       stroke: state.stroke,
       opacity: state.opacity,
       namingName: state.namingName,
@@ -739,8 +755,26 @@
       color: state.color,
       theme: state.theme
     };
-    callHost("saveSettings", payload).catch(function () {}).then(function () { saving = false; });
-  }, 250);
+  }
+
+  function flushSettings() {
+    if (saveInFlight) { savePending = true; return; }
+    saveInFlight = true;
+    callHost("saveSettings", settingsPayload()).catch(function () {}).then(function () {
+      saveInFlight = false;
+      if (savePending) {
+        savePending = false;
+        saveTimer = setTimeout(function () { saveTimer = null; flushSettings(); }, 0);
+      }
+    });
+  }
+
+  function saveSettings() {
+    savePending = true;
+    if (saveInFlight) return;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function () { saveTimer = null; flushSettings(); }, 250);
+  }
 
   /* --------------------------------------------------------------------------
      Operation helpers
@@ -748,6 +782,7 @@
   function setBusy(value) {
     busy = value;
     document.body.classList.toggle("busy", value);
+    document.body.setAttribute("aria-busy", value ? "true" : "false");
     if (value) setStatus("Working...");
   }
 
@@ -794,7 +829,7 @@
   }
 
   function refreshSelection() {
-    if (!HAS_CEP || busy || polling) return;
+    if (!HAS_CEP || busy || polling || document.hidden) return;
     polling = true;
     callHost("status").then(function (res) {
       polling = false;
@@ -848,7 +883,7 @@
   }
 
   function pollKeyState() {
-    if (!pointerInside || keyPolling || busy) return;
+    if (!pointerInside || keyPolling || busy || document.hidden) return;
     keyPolling = true;
     callHost("keyState").then(function (res) {
       keyPolling = false;
@@ -1105,10 +1140,6 @@
   /* --------------------------------------------------------------------------
      Rig click handling
      -------------------------------------------------------------------------- */
-  function confirmAction(message) {
-    try { return window.confirm(message); } catch (err) { return false; }
-  }
-
   function handleRigClick(id, e) {
     var mods = readMods(e);
     if (id === "rigcreate") return handleRigCreate(mods);
@@ -1733,15 +1764,18 @@
     state.preset = s.preset && window.CF_PREVIEWS[s.preset] ? s.preset : "circle";
     state.color = (s.color && s.color.length >= 3) ? [num(s.color[0], DEFAULT_COLOR[0]), num(s.color[1], DEFAULT_COLOR[1]), num(s.color[2], DEFAULT_COLOR[2])] : DEFAULT_COLOR.slice(0);
     state.mode = (s.mode === "fill" || s.mode === "stroke") ? s.mode : "stroke";
-    state.width = clamp(num(s.size, DEFAULT_SIZE), 1, 200);
-    state.height = state.width;
+    var bootWidth = clamp(num(s.width, num(s.size, DEFAULT_SIZE)), 1, 200);
+    var bootHeight = clamp(num(s.height, bootWidth), 1, 200);
+    state.width = bootWidth;
+    state.height = bootHeight;
     state.stroke = clamp(num(s.stroke, DEFAULT_STROKE), 0, 50);
     state.opacity = clamp(num(s.opacity, DEFAULT_OPACITY), 1, 100);
     state.namingName = s.namingName || "name";
     state.sideMode = s.sideMode || "Auto";
     state.limbMode = s.limbMode || "Auto";
     state.theme = normalizeThemeName(s.theme);
-    state.dimensionsLinked = true;
+    if (s.dimensionsLinked === undefined || s.dimensionsLinked === null) state.dimensionsLinked = Math.abs(bootWidth - bootHeight) < 0.01;
+    else state.dimensionsLinked = s.dimensionsLinked === true || s.dimensionsLinked === "1" || s.dimensionsLinked === 1;
   }
 
   function boot() {

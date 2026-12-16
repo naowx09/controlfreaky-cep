@@ -119,11 +119,23 @@
         var preset = loadSetting("preset", "circle");
         if (preset === "camera") preset = "roundedRect";
         if (!presets()[preset]) preset = "circle";
+        var savedSize = settingsCurrent ? loadSetting("size", DEFAULT_SIZE) : DEFAULT_SIZE;
+        var hasDims = settingsCurrent && loadSetting("width", "") !== "" && loadSetting("height", "") !== "";
+        var width = hasDims ? loadSetting("width", savedSize) : savedSize;
+        var height = hasDims ? loadSetting("height", savedSize) : savedSize;
+        if (!hasDims && settingsCurrent && preset === "roundedRect") {
+            width = "100";
+            height = "60";
+        }
+        var linkedSetting = settingsCurrent ? loadSetting("dimensionsLinked", "") : "";
+        var linked = linkedSetting === "" ? (parseFloat(width) === parseFloat(height)) : (linkedSetting === "1" || linkedSetting === "true");
         var state = {
             preset: preset,
             color: colorFromSetting(loadSetting("color", ""), DEFAULT_COLOR.slice(0)),
             mode: loadMode(),
-            size: settingsCurrent ? loadSetting("size", DEFAULT_SIZE) : DEFAULT_SIZE,
+            size: width,
+            width: width,
+            height: height,
             stroke: settingsCurrent ? loadSetting("stroke", DEFAULT_STROKE) : DEFAULT_STROKE,
             opacity: settingsCurrent ? loadSetting("opacity", DEFAULT_OPACITY) : DEFAULT_OPACITY,
             radius: "14",
@@ -131,22 +143,22 @@
             sideMode: loadSetting("sideMode", "Auto"),
             limbMode: loadSetting("limbMode", "Auto"),
             theme: loadSetting("theme", "Graphite"),
-            dimensionsLinked: true,
+            dimensionsLinked: linked,
             offsetX: "0", offsetY: "0", visualRotation: "0", visualScale: "100"
         };
         saveSetting("settingsVersion", SETTINGS_VERSION);
         CF_STATE.preset = state.preset;
         CF_STATE.color = state.color;
         CF_STATE.mode = state.mode;
-        return { state: state, version: "1.1.3", selection: cfSelectionSummary() };
+        return { state: state, version: "1.1.4", selection: cfSelectionSummary() };
     }
 
     function cfSaveSettings(p) {
-        var keys = ["preset", "size", "stroke", "opacity", "namingName", "sideMode", "limbMode", "mode", "fill", "color", "theme"];
+        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "stroke", "opacity", "namingName", "sideMode", "limbMode", "mode", "fill", "color", "theme"];
         var i, key, value;
         for (i = 0; i < keys.length; i++) {
             key = keys[i];
-            if (p[key] !== undefined && p[key] !== null) saveSetting(key, p[key]);
+            if (p[key] !== undefined && p[key] !== null) saveSetting(key, p[key] === true ? "1" : (p[key] === false ? "0" : p[key]));
         }
         if (p.color && p.color.length >= 3) saveSetting("color", colorToSetting(p.color));
         if (p.mode) saveSetting("fill", p.mode === MODE_FILL ? "1" : "0");
