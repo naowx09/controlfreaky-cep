@@ -2,7 +2,7 @@
 
 ## Summary
 
-CONTROL FREAKY 1.1.4 is an After Effects CEP panel that preserves the original
+CONTROL FREAKY 1.2.0 is an After Effects CEP panel that preserves the original
 ScriptUI panel's rigging engine and workflows. The interface is rebuilt in
 HTML/CSS/JavaScript. The ExtendScript engine is unchanged apart from a thin
 CEP API layer, collected alert messages, JSON support, and optional dialog
@@ -263,6 +263,9 @@ The builder embeds everything under `fonts/`; keep the font licenses there.
 - Top-aligned modals: `#colorOverlay` (COLOR, roomy and compact) and `#themeOverlay` (SETTINGS) use `align-items: flex-start; padding-top: 48px` with adjusted max-height so they sit near the top like the panel content. Other modals stay centred.
 - Borderless icon buttons: header settings and the Edit Appearance reset icon have transparent background/borders, hover fill and keyboard focus ring. The header shortcut `?` button, shortcut sheet modal and global C/E/I/F/M/? shortcuts were removed.
 - A clean browser-preview copy of the current panel is regenerated at `docs/previews/compact-ui-mockup.html` (gitignored, local only).
+
+## 1.2.0 release
+Release preparation for v1.2.0 from `main`; changelog in `RELEASE_NOTES.md`. Minimum host is After Effects 2025 / CEP 12; users on AE 2020–2024 remain on 1.1.4. Git tag `v1.2.0` and GitHub Actions are the authority for signed ZXP assets and GitHub Pages update metadata.
 
 ## 1.1.4 release
 Released from `v1.1.4` on 10 December 2026. Git tag `v1.1.4` and GitHub Actions are the authority for signed ZXP assets and GitHub Pages update metadata.
