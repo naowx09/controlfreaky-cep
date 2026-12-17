@@ -48,7 +48,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
-body { overflow-y: auto; overflow-x: hidden; }
+body { overflow: hidden; }
 
 button, input, select { font-family: inherit; }
 
@@ -60,11 +60,24 @@ button { -webkit-tap-highlight-color: transparent; }
 ::-webkit-scrollbar-thumb:hover { background: var(--hover); }
 
 .app {
-  min-height: 100%;
+  height: 100vh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.app-content {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
+  padding: 10px 10px 8px;
   max-width: 920px;
   margin: 0 auto;
 }
@@ -142,6 +155,17 @@ button { -webkit-tap-highlight-color: transparent; }
 .icon-btn:hover { background: var(--hover); border-color: var(--accent); color: var(--text); }
 .icon-btn:active { transform: translateY(1px); }
 
+.top-actions .icon-btn,
+.modal-head-actions .icon-btn {
+  background: transparent;
+  border-color: transparent;
+  color: var(--soft);
+}
+.top-actions .icon-btn:hover,
+.modal-head-actions .icon-btn:hover { background: var(--hover); border-color: transparent; color: var(--text); }
+.top-actions .icon-btn:focus-visible,
+.modal-head-actions .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
 /* ---------------- Update banner ---------------- */
 .update-banner {
   display: flex;
@@ -188,21 +212,36 @@ button { -webkit-tap-highlight-color: transparent; }
 
 /* ---------------- Workspace ---------------- */
 .workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
-  grid-template-areas:
-    "shape controller"
-    "colors rig"
-    "naming rig";
+  display: flex;
+  align-items: flex-start;
   gap: 8px;
-  align-items: start;
 }
 
-.shape-panel { grid-area: shape; }
-.controller-panel { grid-area: controller; }
-.colors-panel { grid-area: colors; }
-.naming-panel { grid-area: naming; }
-.rig-panel { grid-area: rig; align-self: stretch; }
+.workspace-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace-col.col-left { flex: 1.16 1 0; }
+.workspace-col.col-right { flex: 1 1 0; }
+
+.shape-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.workspace.single { flex-direction: column; align-items: stretch; }
+.workspace.single .workspace-col { display: contents; }
+.workspace.single .shape-row { display: contents; }
+.workspace.single .shape-panel { order: 1; }
+.workspace.single .controller-panel { order: 2; }
+.workspace.single .colors-panel { order: 3; }
+.workspace.single .naming-panel { order: 4; }
+.workspace.single .rig-panel { order: 5; }
 
 .panel {
   background: var(--section);
@@ -681,12 +720,120 @@ button { -webkit-tap-highlight-color: transparent; }
   color: var(--soft);
 }
 
+.app > .statusbar {
+  flex: 0 0 auto;
+  padding: 7px 12px 8px;
+  background: var(--panel);
+}
+
 .status-text {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.footer-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.col-toggle {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  flex: 0 0 auto;
+  background: var(--input);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.col-btn {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.col-btn svg { width: 14px; height: 14px; display: block; }
+.col-btn:hover { background: var(--hover); color: var(--text); }
+.col-btn.active { background: var(--accent); color: var(--on-accent); }
+.col-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.mode-btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--input);
+  color: var(--soft);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .7px;
+  cursor: pointer;
+}
+.mode-btn:hover { background: var(--hover); color: var(--text); }
+.mode-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.mode-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.mode-btn svg { width: 15px; height: 15px; display: block; }
+.mode-btn.compact-btn {
+  width: 30px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scale-control {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  color: var(--soft);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .8px;
+}
+.scale-label { user-select: none; }
+.scale-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 82px;
+  height: 4px;
+  margin: 0;
+  border-radius: 99px;
+  background: var(--track);
+  outline: none;
+  cursor: pointer;
+}
+.scale-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--panel);
+  box-sizing: border-box;
+}
+.scale-slider:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.scale-value {
+  min-width: 34px;
+  text-align: right;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------------- Busy state ---------------- */
@@ -944,61 +1091,6 @@ body.busy .statusbar::before {
   font-size: 11px;
 }
 
-/* ---------------- Shortcuts modal ---------------- */
-.shortcut-btn {
-  font-family: inherit;
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1;
-}
-
-.shortcuts-modal { width: min(520px, 100%); }
-
-.shortcut-grid {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-bottom: 8px;
-}
-
-.shortcut-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 12px;
-  color: var(--text);
-}
-
-.shortcut-keys {
-  flex: 0 0 132px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-
-.shortcut-row > span:last-child { flex: 1; min-width: 0; }
-
-kbd {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 22px;
-  height: 22px;
-  padding: 0 6px;
-  border: 1px solid var(--border);
-  border-radius: 5px;
-  background: var(--control);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.shortcuts-note { margin: 10px 0 0; }
-
 /* ---------------- Color picker modal ---------------- */
 .color-modal { width: min(390px, 100%); }
 
@@ -1182,18 +1274,482 @@ kbd {
 
 .toast[hidden] { display: none; }
 
-/* ---------------- Responsive ---------------- */
-@media (max-width: 520px) {
-  .workspace {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "shape"
-      "controller"
-      "colors"
-      "naming"
-      "rig";
-  }
-  .rig-panel { align-self: auto; }
-  .brand-copy h1 { font-size: 18px; letter-spacing: .6px; }
-  .action-pad { grid-template-columns: 1fr; }
+/* ---------------- Compact layout ---------------- */
+.shape-picker { display: none; }
+.current-swatch {
+  display: none;
+  width: 34px;
+  height: 22px;
+  padding: 0;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.app-content.compact { padding: 6px 7px 6px; gap: 5px; }
+.app-content.compact .topbar { padding: 0 1px 6px; gap: 6px; }
+.app-content.compact .logo { width: 26px; height: 26px; border-radius: 7px; }
+.app-content.compact .logo svg { width: 19px; height: 19px; }
+.app-content.compact .brand-copy h1 { font-size: 16px; letter-spacing: .5px; }
+.app-content.compact .brand-copy p { display: none; }
+.app-content.compact .top-actions .icon-btn { width: 28px; height: 28px; }
+
+.app-content.compact .workspace,
+.app-content.compact .workspace-col,
+.app-content.compact .shape-row { gap: 5px; }
+.app-content.compact .workspace { align-items: stretch; }
+.app-content.compact .panel { padding: 6px 7px 7px; border-radius: 6px; }
+.app-content.compact .workspace .panel-title { display: none; }
+.app-content.compact .panel-head { margin-bottom: 4px; }
+.app-content.compact .hint,
+.app-content.compact #rigHint { display: none; }
+
+/* Shape segment: picker tile left, FILL/STROKE stacked right, both full height. */
+.app-content.compact .shape-row { flex-direction: row; align-items: stretch; }
+.app-content.compact .shape-row .shape-panel { flex: 1 1 auto; min-width: 0; }
+.app-content.compact .shape-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-rows: minmax(26px, 1fr) minmax(26px, 1fr);
+  column-gap: 5px;
+  row-gap: 4px;
+  align-items: stretch;
+  align-content: stretch;
+}
+.app-content.compact .shape-picker {
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--control);
+  overflow: hidden;
+}
+.app-content.compact .shape-picker:hover { border-color: var(--accent); }
+.app-content.compact .shape-panel .preset-grid { display: none; }
+.app-content.compact .shape-panel.open .preset-grid {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-row: 3;
+  margin-top: 1px;
+}
+.shape-chevron {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+.shape-chevron.prev { left: 0; }
+.shape-chevron.next { right: 0; }
+.shape-chevron svg { width: 15px; height: 15px; display: block; }
+.shape-chevron:hover { background: var(--hover); color: var(--text); }
+.shape-chevron:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.shape-current {
+  width: 100%;
+  height: 100%;
+  padding: 0 28px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shape-current svg { width: 24px; height: 24px; display: block; overflow: visible; }
+.shape-current .shape-fill { fill: var(--preview, var(--accent)); }
+.shape-current .shape-stroke {
+  fill: none;
+  stroke: var(--preview, var(--accent));
+  stroke-width: 4.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.shape-current:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.app-content.compact .shape-panel .mode-row {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 0;
+}
+.app-content.compact .shape-panel .mode-row button { flex: 1 1 0; height: auto; min-height: 26px; }
+.app-content.compact .preset-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; }
+.app-content.compact .preset-btn { height: 34px; padding: 3px; }
+
+/* Compact COLOR tile beside the shape selector; click the tile to edit. */
+.app-content.compact .colors-panel {
+  flex: 0 0 50px;
+  padding: 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: 6px;
+}
+.app-content.compact .colors-panel .panel-head,
+.app-content.compact .color-row .swatch,
+.app-content.compact .colors-panel .eyedropper { display: none; }
+.app-content.compact .colors-panel .color-row {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  gap: 0;
+  flex-wrap: nowrap;
+}
+.app-content.compact .current-swatch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+}
+.app-content.compact .current-swatch:hover { border: 0; }
+.app-content.compact .current-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Compact CONTROLLER: W/H on one row with the link on the seam, Str/O next. */
+.app-content.compact .controller-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 6px;
+  row-gap: 4px;
+}
+.app-content.compact .controller-panel .drag-pair {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+}
+.app-content.compact .drag-row + .drag-row,
+.app-content.compact .drag-pair + .drag-row { margin-top: 4px; }
+.app-content.compact .controller-panel .drag-pair .drag-row + .drag-row { margin-top: 0; }
+.app-content.compact .controller-panel .drag-pair .pair-link { left: 50%; top: 50%; }
+.app-content.compact .controller-panel > .drag-row { margin-top: 0; }
+.app-content.compact .controller-panel .mini-actions { grid-column: 1 / -1; margin-top: 1px; gap: 5px; }
+.app-content.compact .drag-field { height: 26px; }
+.app-content.compact .drag-label { left: 7px; }
+.app-content.compact .drag-value { right: 7px; font-size: 13px; }
+.app-content.compact .btn.small { min-height: 26px; }
+
+/* Compact NAMING: single line under the shape row. */
+.app-content.compact .naming-panel { display: flex; align-items: center; }
+.app-content.compact .naming-row {
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr) 52px 58px;
+  gap: 4px;
+}
+.app-content.compact .text,
+.app-content.compact .select { height: 22px; }
+
+/* Compact RIG: all eight tools in one row. */
+.app-content.compact .rig-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.app-content.compact .rig-btn { height: 38px; }
+.app-content.compact .rig-btn img { width: 24px; height: 24px; }
+.app-content.compact .rig-overlay .paint-icon { width: 24px; height: 24px; }
+
+.app-content.compact .action-pad { gap: 6px; padding: 1px 1px 0; }
+.app-content.compact .create-btn,
+.app-content.compact .extract-btn { min-height: 36px; font-size: 13px; }
+
+/* Stretch the shorter left column in compact 2-column so both end level. */
+.app-content.compact .col-left > .shape-row,
+.app-content.compact .col-left > .panel { flex: 1 1 auto; }
+.app-content.compact .workspace.single .col-left > .shape-row,
+.app-content.compact .workspace.single .col-left > .panel { flex: 0 0 auto; }
+.app-content.compact .workspace.single .shape-row {
+  display: flex;
+  flex-direction: row;
+  gap: 5px;
+  order: 1;
+}
+.app-content.compact .workspace.single .controller-panel { order: 2; }
+.app-content.compact .workspace.single .naming-panel { order: 3; }
+.app-content.compact .workspace.single .rig-panel { order: 4; }
+
+/* ---------------- Compact layout v2, popovers and top-aligned modals ---------------- */
+
+/* Shape popup palette (undimmed, fixed under cursor) */
+.shape-popover {
+  position: fixed;
+  z-index: 95;
+  padding: 6px;
+  background: var(--section);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.shape-popover[hidden] { display: none; }
+#shapePopoverGrid {
+  display: grid;
+  grid-template-columns: repeat(4, 38px);
+  gap: 4px;
+}
+.shape-pop-tile {
+  width: 38px;
+  height: 38px;
+  padding: 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--control);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.shape-pop-tile svg { width: 100%; height: 100%; display: block; overflow: visible; transform: scale(var(--preview-scale, 1)); }
+.shape-pop-tile .shape-fill { fill: var(--preview, var(--accent)); }
+.shape-pop-tile .shape-stroke {
+  fill: none;
+  stroke: var(--preview, var(--accent));
+  stroke-width: 4.2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.shape-pop-tile:hover { border-color: var(--accent); background: var(--hover); }
+.shape-pop-tile.active { border-color: var(--accent); background: var(--selected); }
+.shape-pop-tile.drag-hover { border-color: var(--accent); background: var(--hover); outline: 2px solid var(--accent); outline-offset: 1px; }
+.shape-pop-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Compact: no inline collapsible grid; popup replaces it */
+.app-content.compact .shape-row .preset-grid { display: none !important; }
+
+/* Compact: combined shape card sits on .shape-row; inner panels dissolve */
+.app-content.compact .shape-row {
+  background: var(--section);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 7px 7px;
+  min-width: 0;
+  align-items: stretch;
+}
+.app-content.compact .shape-row .shape-panel,
+.app-content.compact .shape-row .colors-panel {
+  display: contents;
+}
+.app-content.compact .shape-row #shapePicker { height: 100%; }
+
+/* Compact 2-column: paired top cards, then full-width naming and rig rows */
+.app-content.compact .workspace:not(.single) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.16fr) minmax(0, 1fr);
+  grid-template-areas:
+    "shape controller"
+    "naming naming"
+    "rig rig";
+  align-items: stretch;
+  gap: 5px;
+}
+.app-content.compact .workspace:not(.single) .workspace-col { display: contents; }
+.app-content.compact .workspace:not(.single) .shape-row {
+  grid-area: shape;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.78fr);
+  grid-template-rows: minmax(0, 1fr) 26px 26px;
+  column-gap: 5px;
+  row-gap: 4px;
+}
+.app-content.compact .workspace:not(.single) .controller-panel { grid-area: controller; }
+.app-content.compact .workspace:not(.single) .naming-panel { grid-area: naming; }
+.app-content.compact .workspace:not(.single) .rig-panel { grid-area: rig; }
+.app-content.compact .workspace:not(.single) .shape-row #shapePicker {
+  grid-column: 1;
+  grid-row: 1;
+}
+.app-content.compact .workspace:not(.single) .shape-row .color-row {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  width: auto;
+  height: auto;
+  padding: 0;
+  gap: 0;
+  flex-wrap: nowrap;
+}
+.app-content.compact .workspace:not(.single) .shape-row .current-swatch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.app-content.compact .workspace:not(.single) .shape-row .mode-row { display: contents; }
+.app-content.compact .workspace:not(.single) .shape-row .mode-row button {
+  width: 100%;
+  height: 26px;
+  min-height: 0;
+  flex: none;
+}
+.app-content.compact .workspace:not(.single) .shape-row .mode-row button:nth-child(1) { grid-column: 1 / -1; grid-row: 2; }
+.app-content.compact .workspace:not(.single) .shape-row .mode-row button:nth-child(2) { grid-column: 1 / -1; grid-row: 3; }
+
+/* Compact single-column: wide shape card = picker | stacked fill/stroke | colour tile */
+.app-content.compact .workspace.single .shape-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr) minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  gap: 4px 5px;
+}
+.app-content.compact .workspace.single .shape-row #shapePicker {
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 56px;
+}
+.app-content.compact .workspace.single .shape-row .mode-row {
+  grid-column: 2;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 0;
+}
+.app-content.compact .workspace.single .shape-row .mode-row button {
+  flex: 1 1 0;
+  width: 100%;
+  height: auto;
+  min-height: 26px;
+}
+.app-content.compact .workspace.single .shape-row .color-row {
+  grid-column: 3;
+  grid-row: 1;
+  display: flex;
+  width: auto;
+  height: auto;
+  padding: 0;
+  gap: 0;
+  flex-wrap: nowrap;
+}
+.app-content.compact .workspace.single .shape-row .current-swatch {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+/* Compact CONTROLLER (both column modes): single stack, MATCH / RESET stacked */
+.app-content.compact .controller-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.app-content.compact .controller-panel .drag-pair {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  grid-column: auto;
+}
+.app-content.compact .controller-panel .drag-pair .drag-row + .drag-row { margin-top: 0; }
+.app-content.compact .controller-panel .drag-pair .pair-link { left: 50%; top: 50%; }
+.app-content.compact .controller-panel > .drag-row { margin-top: 0; }
+.app-content.compact .controller-panel .mini-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  grid-column: auto;
+}
+.app-content.compact .controller-panel .mini-actions .btn {
+  width: 100%;
+  min-height: 26px;
+}
+
+/* Compact RIG: 4 x 2 larger icons in both column modes */
+.app-content.compact .rig-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.app-content.compact .rig-btn { height: 42px; }
+.app-content.compact .rig-btn img { width: 26px; height: 26px; }
+.app-content.compact .rig-overlay .paint-icon { width: 26px; height: 26px; }
+
+/* Compact actions: stacked full-width CREATE / EXTRACT */
+.app-content.compact .action-pad {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 0;
+}
+.app-content.compact .create-btn,
+.app-content.compact .extract-btn {
+  width: 100%;
+  min-height: 36px;
+  font-size: 13px;
+}
+
+/* Bigger controller-shape preview inside the compact picker tile */
+.app-content.compact .shape-current svg { width: 44px; height: 44px; }
+.app-content.compact .workspace:not(.single) .shape-current svg { width: 56px; height: 56px; }
+
+/* Top-align the COLOR modal (both roomy and compact custom editing) */
+#colorOverlay,
+#themeOverlay {
+  align-items: flex-start;
+  padding-top: 48px;
+}
+#colorOverlay .color-modal,
+#themeOverlay .theme-modal { max-height: calc(100vh - 66px); }
+
+/* Quick color swatch popover (compact colour tile) */
+.color-popover {
+  position: fixed;
+  z-index: 95;
+  padding: 6px;
+  background: var(--section);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.color-popover[hidden] { display: none; }
+.color-pop-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 32px);
+  gap: 5px;
+}
+.color-pop-tile {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--control);
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.color-pop-tile:hover { border-color: var(--text); }
+.color-pop-tile.active { outline: 2px solid var(--accent); outline-offset: 1px; }
+.color-pop-tile.drag-hover { border-color: var(--text); outline: 2px solid var(--accent); outline-offset: 1px; }
+.color-pop-tile.custom {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--soft);
+  background: var(--input);
+  border-style: dashed;
+}
+.color-pop-tile.custom svg { width: 15px; height: 15px; display: block; }
+.color-pop-section {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.color-pop-section[hidden] { display: none; }
+.color-pop-label {
+  margin-bottom: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--soft);
 }

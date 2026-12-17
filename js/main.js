@@ -222,7 +222,10 @@
     sideMode: "Auto",
     limbMode: "Auto",
     theme: "Graphite",
-    dimensionsLinked: true
+    dimensionsLinked: true,
+    uiScale: 100,
+    uiColumns: 2,
+    uiCompact: false
   };
 
   var cs = new CSInterface();
@@ -296,7 +299,8 @@
           namingName: state.namingName, sideMode: state.sideMode, limbMode: state.limbMode,
           recentColors: formatRecentColors(state.recentColors),
           presetDims: formatPresetDims(currentPresetDims()),
-          theme: state.theme, dimensionsLinked: state.dimensionsLinked
+          theme: state.theme, dimensionsLinked: state.dimensionsLinked,
+          uiScale: state.uiScale, uiColumns: state.uiColumns, uiCompact: state.uiCompact
         }
       });
     }
@@ -701,11 +705,15 @@
      Rendering
      -------------------------------------------------------------------------- */
   function updateHex() {
-    $("hexLabel").textContent = toHex(state.color);
+    var hex = toHex(state.color);
+    $("hexLabel").textContent = hex;
+    $("currentSwatchBtn").style.background = hex;
+    $("currentSwatchBtn").setAttribute("aria-label", "Current color " + hex);
   }
 
   function updatePreviewColor() {
     $("presetGrid").style.setProperty("--preview", rgb01(state.color));
+    $("shapePicker").style.setProperty("--preview", rgb01(state.color));
     $$(".swatch").forEach(function (btn) {
       var c = btn.getAttribute("data-color").split(",").map(parseFloat);
       btn.classList.toggle("active", sameColor(state.color, c));
@@ -739,6 +747,296 @@
       grid.appendChild(btn);
     });
     updatePreviewColor();
+    syncShapePicker();
+  }
+
+  function syncShapePicker() {
+    var current = $("shapeCurrentBtn");
+    if (!current) return;
+    var active = document.querySelector("#presetGrid .preset-btn.active");
+    current.innerHTML = "";
+    if (!active) return;
+    var svg = active.querySelector("svg");
+    if (svg) current.appendChild(svg.cloneNode(true));
+    var preset = active.getAttribute("data-preset") || state.preset;
+    var preview = window.CF_PREVIEWS && window.CF_PREVIEWS[preset];
+    var name = preview && preview.defaultName ? preview.defaultName : preset;
+    current.setAttribute("data-preset", preset);
+    current.setAttribute("data-tip", "Shape: " + name + " — click to choose another");
+    current.setAttribute("aria-label", "Current shape: " + name + ". Click to choose another.");
+  }
+
+  function stepPreset(dir) {
+    var keys = PRESET_KEYS.filter(function (key) { return window.CF_PREVIEWS && window.CF_PREVIEWS[key]; });
+    if (!keys.length) return;
+    var idx = keys.indexOf(state.preset);
+    if (idx < 0) idx = 0;
+    closeShapePopover();
+    setPreset(keys[(idx + dir + keys.length) % keys.length]);
+  }
+
+  /* ---- Popovers: shape palette + quick colors ---- */
+  var shapePopover = null;
+  var colorPopover = null;
+
+  function positionPopover(pop, x, y, anchorRect) {
+    var w = pop.offsetWidth, h = pop.offsetHeight;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var left = anchorRect ? anchorRect.left + anchorRect.width / 2 - w / 2 : x - w / 2;
+    var top = anchorRect ? anchorRect.bottom + 8 : y + 10;
+    left = Math.max(8, Math.min(left, vw - w - 8));
+    if (top + h > vh - 8) top = anchorRect ? anchorRect.top - h - 8 : y - h - 10;
+    top = Math.max(8, Math.min(top, vh - h - 8));
+    pop.style.left = Math.round(left) + "px";
+    pop.style.top = Math.round(top) + "px";
+  }
+
+  function createPopover(controller) {
+    var el = controller.pop;
+    var state = { open: false, pointerDown: false, moved: false, pressX: 0, pressY: 0 };
+
+    function tiles() { return $$(controller.tileSelector, el); }
+
+    function tileAt(x, y) {
+      var list = tiles();
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i].getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return list[i];
+      }
+      return null;
+    }
+
+    function clearHover() {
+      tiles().forEach(function (tile) { tile.classList.remove("drag-hover"); });
+    }
+
+    function openAt(x, y, anchorRect) {
+      controller.build();
+      el.hidden = false;
+      state.open = true;
+      state.moved = false;
+      positionPopover(el, x, y, anchorRect);
+    }
+
+    function close() {
+      document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mouseup", onUp, true);
+      window.removeEventListener("blur", onBlur);
+      state.open = false;
+      state.pointerDown = false;
+      clearHover();
+      el.hidden = true;
+    }
+
+    function onMove(e) {
+      if (!state.pointerDown) return;
+      var dx = e.clientX - state.pressX, dy = e.clientY - state.pressY;
+      if (dx * dx + dy * dy > 16) state.moved = true;
+      var tile = tileAt(e.clientX, e.clientY);
+      clearHover();
+      if (tile) tile.classList.add("drag-hover");
+      if (state.moved) e.preventDefault();
+    }
+
+    function onUp(e) {
+      if (!state.pointerDown) return;
+      state.pointerDown = false;
+      document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mouseup", onUp, true);
+      window.removeEventListener("blur", onBlur);
+      if (!state.moved) return;
+      var tile = tileAt(e.clientX, e.clientY);
+      clearHover();
+      if (tile) controller.activate(tile);
+      else close();
+    }
+
+    function onBlur() {
+      if (!state.pointerDown) return;
+      document.removeEventListener("mousemove", onMove, true);
+      document.removeEventListener("mouseup", onUp, true);
+      window.removeEventListener("blur", onBlur);
+      state.pointerDown = false;
+    }
+
+    function start(e) {
+      e.preventDefault();
+      state.pointerDown = true;
+      state.moved = false;
+      state.pressX = e.clientX;
+      state.pressY = e.clientY;
+      openAt(e.clientX, e.clientY, null);
+      document.addEventListener("mousemove", onMove, true);
+      document.addEventListener("mouseup", onUp, true);
+      window.addEventListener("blur", onBlur);
+    }
+
+    function keyboardOpen(anchorRect) {
+      if (state.open) { close(); return; }
+      openAt(null, null, anchorRect);
+      var first = el.querySelector(controller.tileSelector + ".active") || el.querySelector(controller.tileSelector);
+      if (first) { try { first.focus(); } catch (err) {} }
+    }
+
+    document.addEventListener("mousedown", function (e) {
+      if (!state.open || state.pointerDown) return;
+      if (el.contains(e.target)) return;
+      var trigger = controller.trigger;
+      if (trigger && (e.target === trigger || trigger.contains(e.target))) return;
+      close();
+    }, true);
+
+    document.addEventListener("keydown", function (e) {
+      if (!state.open || e.key !== "Escape") return;
+      e.stopPropagation();
+      close();
+    }, true);
+
+    return {
+      start: start,
+      close: close,
+      keyboardOpen: keyboardOpen,
+      isOpen: function () { return state.open; },
+      anchor: function () {
+        return controller.trigger ? controller.trigger.getBoundingClientRect() : null;
+      }
+    };
+  }
+
+  function buildShapePopoverTiles() {
+    var grid = $("shapePopoverGrid");
+    grid.innerHTML = "";
+    $$("#presetGrid .preset-btn").forEach(function (src) {
+      var key = src.getAttribute("data-preset");
+      var tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "shape-pop-tile" + (src.classList.contains("active") ? " active" : "");
+      tile.setAttribute("data-preset", key);
+      var preview = window.CF_PREVIEWS && window.CF_PREVIEWS[key];
+      tile.setAttribute("aria-label", (preview && preview.defaultName) || key);
+      tile.innerHTML = src.innerHTML;
+      var scale = src.style.getPropertyValue("--preview-scale");
+      if (scale) tile.style.setProperty("--preview-scale", scale);
+      tile.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      tile.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        chooseShape(key);
+      });
+      grid.appendChild(tile);
+    });
+    var previewVar = getComputedStyle($("shapePicker")).getPropertyValue("--preview");
+    if (previewVar) $("shapePopover").style.setProperty("--preview", previewVar.trim());
+  }
+
+  function closeShapePopover() {
+    if (shapePopover) shapePopover.close();
+  }
+
+  function chooseShape(key) {
+    closeShapePopover();
+    setPreset(key);
+  }
+
+  function wireShapePopover() {
+    var btn = $("shapeCurrentBtn");
+    shapePopover = createPopover({
+      pop: $("shapePopover"),
+      tileSelector: ".shape-pop-tile",
+      trigger: btn,
+      build: buildShapePopoverTiles,
+      activate: function (tile) { chooseShape(tile.getAttribute("data-preset")); }
+    });
+    btn.addEventListener("mousedown", function (e) {
+      if (e.button !== 0) return;
+      if (shapePopover.isOpen()) { shapePopover.close(); return; }
+      shapePopover.start(e);
+    });
+    btn.addEventListener("click", function (e) {
+      if (e.detail !== 0) return;
+      shapePopover.keyboardOpen(btn.getBoundingClientRect());
+    });
+  }
+
+  function buildColorPopoverTiles() {
+    var palGrid = $("colorPopGrid");
+    palGrid.innerHTML = "";
+    COLOR_SWATCHES.forEach(function (sw) {
+      var tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "color-pop-tile" + (sameColor(state.color, sw.color) ? " active" : "");
+      tile.setAttribute("data-kind", "palette");
+      tile.setAttribute("aria-label", sw.name);
+      tile.style.background = rgb01(sw.color);
+      tile._pick = function () {
+        closeColorPopover();
+        setColor(sw.color.slice(0));
+      };
+      palGrid.appendChild(tile);
+    });
+    var custom = document.createElement("button");
+    custom.type = "button";
+    custom.className = "color-pop-tile custom";
+    custom.setAttribute("data-kind", "custom");
+    custom.setAttribute("aria-label", "Custom color");
+    custom.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20l4-1 9-9a2.8 2.8 0 0 0-4-4l-9 9-1 5z"/><path d="M13 6l5 5"/></svg>';
+    custom._pick = function () { closeColorPopover(); openColorModal(); };
+    palGrid.appendChild(custom);
+
+    var recentGrid = $("colorPopRecentGrid");
+    recentGrid.innerHTML = "";
+    state.recentColors.forEach(function (color) {
+      var tile = document.createElement("button");
+      tile.type = "button";
+      tile.className = "color-pop-tile" + (sameColor(state.color, color) ? " active" : "");
+      tile.setAttribute("data-kind", "recent");
+      tile.setAttribute("aria-label", "Recent color " + toHex(color));
+      tile.style.background = rgb01(color);
+      tile._pick = function () {
+        closeColorPopover();
+        setColor(color.slice(0));
+        rememberRecentColor(color);
+        saveSettings();
+      };
+      recentGrid.appendChild(tile);
+    });
+    $("colorPopRecentWrap").hidden = !recentGrid.children.length;
+    $$("#colorPopover .color-pop-tile").forEach(function (tile) {
+      tile.addEventListener("mousedown", function (e) { e.preventDefault(); });
+      tile.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (tile._pick) tile._pick();
+      });
+    });
+  }
+
+  function activateColorPopTile(tile) {
+    if (tile && tile._pick) tile._pick();
+  }
+
+  function closeColorPopover() {
+    if (colorPopover) colorPopover.close();
+  }
+
+  function wireColorPopover() {
+    var btn = $("currentSwatchBtn");
+    colorPopover = createPopover({
+      pop: $("colorPopover"),
+      tileSelector: ".color-pop-tile",
+      trigger: btn,
+      build: buildColorPopoverTiles,
+      activate: activateColorPopTile
+    });
+    btn.addEventListener("mousedown", function (e) {
+      if (e.button !== 0 || !state.uiCompact) return;
+      if (colorPopover.isOpen()) { colorPopover.close(); return; }
+      colorPopover.start(e);
+    });
+    btn.addEventListener("click", function (e) {
+      if (e.detail !== 0 || !state.uiCompact) return;
+      colorPopover.keyboardOpen(btn.getBoundingClientRect());
+    });
   }
 
   function defaultDimsForPreset(key) {
@@ -882,6 +1180,34 @@
     updateSolverHighlight(mode);
   }
 
+  function applyUiLayout() {
+    var content = $("appContent");
+    var workspace = document.querySelector(".workspace");
+    if (!content || !workspace) return;
+    var scale = clamp(Math.round(num(state.uiScale, 100)), 55, 100);
+    state.uiScale = scale;
+    var compact = state.uiCompact === true;
+    var single = state.uiColumns === 1;
+    /* Compact single-column renders larger internally so its height matches
+       roomy single-column at the same SIZE value; compact two-column already
+       fills a proportionate height naturally. */
+    var zoomFactor = (compact && single) ? 1.7 : 1;
+    content.style.zoom = String(Math.round((scale / 100) * zoomFactor * 1000) / 1000);
+    content.classList.toggle("compact", compact);
+    workspace.classList.toggle("single", single);
+    $("colTwoBtn").classList.toggle("active", !single);
+    $("colOneBtn").classList.toggle("active", single);
+    $("colTwoBtn").setAttribute("aria-pressed", single ? "false" : "true");
+    $("colOneBtn").setAttribute("aria-pressed", single ? "true" : "false");
+    $("compactToggleBtn").classList.toggle("active", compact);
+    $("compactToggleBtn").setAttribute("aria-pressed", compact ? "true" : "false");
+    $("uiScaleSlider").value = String(scale);
+    $("uiScaleValue").textContent = scale + "%";
+    applyDragLabels(compact);
+    updateModifierLabels();
+    refreshTooltip();
+  }
+
   function renderAll() {
     applyTheme(state.theme, false);
     renderPresets();
@@ -892,6 +1218,7 @@
     renderRig();
     updateHex();
     updateModifierLabels();
+    applyUiLayout();
   }
 
   /* --------------------------------------------------------------------------
@@ -925,7 +1252,10 @@
       fill: state.mode === "fill" ? "1" : "0",
       color: state.color,
       recentColors: formatRecentColors(state.recentColors),
-      theme: state.theme
+      theme: state.theme,
+      uiScale: state.uiScale,
+      uiColumns: state.uiColumns,
+      uiCompact: state.uiCompact
     };
   }
 
@@ -1075,10 +1405,11 @@
   }
 
   function updateModifierLabels() {
-    $("createBtn").textContent = MODS.shift && MODS.alt ? "CREATE EACH UNPARENTED" : MODS.shift ? "CREATE FOR EACH" : MODS.alt ? "CREATE UNPARENTED" : "CREATE CONTROLLERS";
+    var compact = state.uiCompact === true;
+    $("createBtn").textContent = compact ? "CREATE" : (MODS.shift && MODS.alt ? "CREATE EACH UNPARENTED" : MODS.shift ? "CREATE FOR EACH" : MODS.alt ? "CREATE UNPARENTED" : "CREATE CONTROLLERS");
     $("matchBtn").textContent = MODS.shift ? "MATCH ALL" : "MATCH";
     $("resetBtn").textContent = MODS.shift ? "RESET ALL" : "RESET";
-    $("extractBtn").textContent = MODS.alt ? "REMOVE EXTRACTION" : "EXTRACT CONTROLS";
+    $("extractBtn").textContent = compact ? "EXTRACT" : (MODS.alt ? "REMOVE EXTRACTION" : "EXTRACT CONTROLS");
     updateRigIcons();
   }
 
@@ -1101,6 +1432,15 @@
      Drag fields
      -------------------------------------------------------------------------- */
   var DRAGS = {};
+  var SHORT_DRAG_LABELS = { widthDrag: "W", heightDrag: "H", strokeDrag: "Str", opacityDrag: "O" };
+
+  function applyDragLabels(compact) {
+    Object.keys(DRAGS).forEach(function (key) {
+      var c = DRAGS[key];
+      if (!c || !c.labelEl) return;
+      c.labelEl.textContent = compact ? c.shortLabel : c.fullLabel;
+    });
+  }
 
   function dragRound(c, value) {
     var p = Math.pow(10, c.decimals);
@@ -1208,6 +1548,9 @@
     c.valueEl = el.querySelector(".drag-value");
     var labelEl = el.querySelector(".drag-label");
     labelEl.textContent = c.label;
+    c.labelEl = labelEl;
+    c.fullLabel = c.label;
+    c.shortLabel = SHORT_DRAG_LABELS[id] || c.label;
     el.setAttribute("aria-label", c.label);
     DRAGS[id] = c;
 
@@ -2045,11 +2388,22 @@
       applyMods(false, false, false);
     });
 
-    $("shortcutsBtn").addEventListener("click", function () {
-      if (busy || anyModalOpen()) return;
-      openOverlay("shortcutsOverlay");
+    wireShapePopover();
+    $("shapePrevBtn").addEventListener("click", function () { stepPreset(-1); });
+    $("shapeNextBtn").addEventListener("click", function () { stepPreset(1); });
+
+    $("colTwoBtn").addEventListener("click", function () { state.uiColumns = 2; applyUiLayout(); saveSettings(); });
+    $("colOneBtn").addEventListener("click", function () { state.uiColumns = 1; applyUiLayout(); saveSettings(); });
+    $("compactToggleBtn").addEventListener("click", function () { state.uiCompact = !state.uiCompact; applyUiLayout(); saveSettings(); });
+    $("uiScaleSlider").addEventListener("input", function () {
+      state.uiScale = parseInt($("uiScaleSlider").value, 10) || 100;
+      applyUiLayout();
+      saveSettings();
     });
-    $("shortcutsDoneBtn").addEventListener("click", function () { closeOverlay("shortcutsOverlay"); });
+    function resetUiScale() { state.uiScale = 100; applyUiLayout(); saveSettings(); }
+    $("uiScaleSlider").addEventListener("dblclick", resetUiScale);
+    $("uiScaleValue").addEventListener("dblclick", resetUiScale);
+
     $("themeBtn").addEventListener("click", function () {
       renderThemeGrid();
       renderSoftwareInfo();
@@ -2090,6 +2444,7 @@
     });
 
     bindColorModal();
+    wireColorPopover();
     $("pickerBtn").addEventListener("click", openColorModal);
     $("hexLabel").addEventListener("click", openColorModal);
 
@@ -2163,7 +2518,6 @@
         if (!$("colorOverlay").hidden) { closeColorModal(false); return; }
         if (!$("namingOverlay").hidden) { closeNaming(false); return; }
         if (!$("messageOverlay").hidden) { closeOverlay("messageOverlay"); return; }
-        if (!$("shortcutsOverlay").hidden) { closeOverlay("shortcutsOverlay"); return; }
         if (!$("themeOverlay").hidden) { closeOverlay("themeOverlay"); }
         return;
       }
@@ -2180,32 +2534,6 @@
           first.focus();
         }
         return;
-      }
-      if (e.defaultPrevented) return;
-      var target = e.target;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
-      if (anyModalOpen() || busy || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === "?") {
-        e.preventDefault();
-        openOverlay("shortcutsOverlay");
-        return;
-      }
-      var key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-      if (key === "c") {
-        e.preventDefault();
-        run("createControllers", { state: state }, { perLayer: e.shiftKey, noParent: false });
-      } else if (key === "e") {
-        e.preventDefault();
-        run("extract", { state: state }, { remove: false });
-      } else if (key === "i") {
-        e.preventDefault();
-        run("switchSolver", {}, { direction: "toIK", matchOnly: e.shiftKey });
-      } else if (key === "f") {
-        e.preventDefault();
-        run("switchSolver", {}, { direction: "toFK", matchOnly: e.shiftKey });
-      } else if (key === "m") {
-        e.preventDefault();
-        run("match", { state: state }, { fullRecipe: e.shiftKey });
       }
     });
   }
@@ -2279,6 +2607,9 @@
     if (s.dimensionsLinked === undefined || s.dimensionsLinked === null) state.dimensionsLinked = Math.abs(bootWidth - bootHeight) < 0.01;
     else state.dimensionsLinked = s.dimensionsLinked === true || s.dimensionsLinked === "1" || s.dimensionsLinked === 1;
     state.presetDims[state.preset] = { width: state.width, height: state.height, linked: state.dimensionsLinked };
+    state.uiScale = clamp(Math.round(num(s.uiScale, 100)), 55, 100);
+    state.uiColumns = String(s.uiColumns) === "1" ? 1 : 2;
+    state.uiCompact = s.uiCompact === true || s.uiCompact === "1" || s.uiCompact === 1;
   }
 
   function boot() {
@@ -2288,6 +2619,7 @@
         applyBootstrapState(res.state);
         renderAll();
         updateHex();
+        applyUiLayout();
         setStatus(res.selection || "");
         if (res.ikBlend !== undefined) setIkBlend(res.ikBlend);
         appVersion = res.version || (window.CF_CONFIG && window.CF_CONFIG.version) || "";

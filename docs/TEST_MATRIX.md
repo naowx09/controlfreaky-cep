@@ -254,12 +254,26 @@ REGRESSION CONTRACT
 | Integrated Stretch IK | PASS | PASS | Fresh Control Freaky Dev rig completes |
 
 
+## Layout controls and compact layout (pending runtime validation in AE)
+
+| Test | Expected |
+|---|---|
+| Fixed footer | Status bar stays pinned at the bottom while the area above scrolls; footer controls stay full size at every zoom |
+| Size slider | 55–100%, step 1; smooth zoom with no layout jumps; double-click slider or readout resets to 100%; persists across panel reopen/AE restart |
+| Column toggle | 2/1 buttons switch layout immediately and persist; no automatic switch at narrow width; roomy single-column order is SHAPE → CONTROLLER → COLORS → NAMING → RIG |
+| Compact toggle | Shrink icon toggles roomy/compact with accent active state and persists; drag fields show W/H/Str/O labels in compact and full names in roomy |
+| Compact two-column | Top row: combined SHAPE card (picker + colour tile, stacked FILL/STROKE) beside stacked CONTROLLER card; below: full-width NAMING, full-width 4×2 RIG, stacked CREATE / EXTRACT. Content height is roughly 90% of roomy at the same SIZE |
+| Compact single-column | Wide shape card (picker | stacked FILL/STROKE | colour tile), stacked controller, naming, 4×2 RIG, stacked CREATE / EXTRACT. Height matches roomy single-column at 100/83/70/55% SIZE; no horizontal overflow at the 520 px minimum panel width |
+| Shape picker tile | Chevrons cycle shapes without opening the palette; picker icon press opens the undimmed 4×3 palette under the cursor; plain click keeps it open for click-select; press-drag-release selects the hovered tile on release and cancels when released outside; clicking the icon again, clicking outside or Esc closes; larger preview icon fills the tile |
+| Colour tile + quick popover | Compact colour tile opens the undimmed 3-column popover (8 palette colours, custom tile, RECENT when present); click-select and press-drag-release apply palette colours; recents restore and move to the front; custom tile opens the full COLOR modal |
+| Top-aligned modals | COLOR modal opens near the top (48 px) in both roomy and compact; SETTINGS modal does the same; other modals stay centred |
+| Borderless icons | Header settings icon and Edit Appearance reset icon have no border/background at rest and fill on hover |
+| Regression | Roomy layout at 100%, 2 columns matches the previous panel; colour modal, appearance editor and rig actions still work; no shortcut button/sheet remains and C/E/I/F/M keys do nothing outside inputs |
+
 ## B4 UI polish (pending runtime validation)
 
 | Test | Expected |
 |---|---|
-| Shortcut sheet | Header `?` button and `?` key open SHORTCUTS; Esc, ×, GOT IT and backdrop close it |
-| Shortcuts | C, E, I, F, M and Shift+M trigger the same host actions as the buttons; ignored while typing, busy or with a modal open |
 | Preset memory | Size set on one shape returns when switching back; Rounded Rect keeps its own rectangle proportions; RESET restores shape defaults |
 | Modal focus | Opening a modal moves focus inside; Tab/Shift+Tab cycle inside it; closing returns focus to the opener |
 | Screen reader status | Toasts and update status expose `role="status"` live regions |

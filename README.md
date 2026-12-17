@@ -11,7 +11,7 @@ It keeps the original Control Freaky rigging engine in a clean HTML panel, so yo
 - **RIG tools** — create controllers, build rigs and extract controls from existing artwork.
 - **Appearance editing** — adjust shapes, fill, stroke, colours, controller width, height, stroke and opacity; match or replace shapes on existing artwork.
 - **Tool hints and modifiers** — hover a tool for a quick hint, and hold Shift, Alt or Ctrl for alternate actions.
-- **Shortcuts** — press `?` or the header `?` button for the keyboard, drag-field and modifier cheat-sheet.
+- **Layout controls** — a fixed footer holds a 2/1 column switch, a Compact layout toggle and a 55–100% Size slider (double-click the slider or readout to reset to 100%). Compact mode swaps the shape grid for a chevron picker whose icon opens a floating shape palette (click or press-drag-release to choose), turns COLORS into a clickable colour tile with a quick swatch popover, stacks the controller fields with W/H/Str/O labels and MATCH/RESET, keeps naming on one line, lays the eight RIG tools in a 4×2 grid and turns the main actions into stacked CREATE / EXTRACT buttons. Compact single-column renders larger so its height lines up with roomy.
 - **Six soft themes** — Graphite, Midnight Blue, Plum, Light Parchment, Slate and Sage.
 - **In-panel updates** — a compact banner lets you know when a newer version is available.
 

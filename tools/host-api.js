@@ -145,6 +145,9 @@
             recentColors: loadSetting("recentColors", ""),
             presetDims: loadSetting("presetDims", ""),
             theme: loadSetting("theme", "Graphite"),
+            uiScale: loadSetting("uiScale", "100"),
+            uiColumns: loadSetting("uiColumns", "2"),
+            uiCompact: loadSetting("uiCompact", "0"),
             dimensionsLinked: linked,
             offsetX: "0", offsetY: "0", visualRotation: "0", visualScale: "100"
         };
@@ -156,7 +159,7 @@
     }
 
     function cfSaveSettings(p) {
-        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "mode", "fill", "color", "theme"];
+        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiColumns", "uiCompact", "mode", "fill", "color"];
         var i, key, value;
         for (i = 0; i < keys.length; i++) {
             key = keys[i];

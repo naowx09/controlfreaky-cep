@@ -8,6 +8,8 @@
 </head>
 <body>
   <div id="app" class="app">
+    <div class="app-scroll">
+      <div id="appContent" class="app-content">
     <header class="topbar">
       <div class="brand">
         <div class="logo" aria-hidden="true">
@@ -27,7 +29,6 @@
         </div>
       </div>
       <div class="top-actions">
-        <button id="shortcutsBtn" class="icon-btn shortcut-btn" type="button" data-tip="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
         <button id="themeBtn" class="icon-btn" type="button" data-tip="Theme settings" aria-label="Theme settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
             <path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/>
@@ -48,15 +49,56 @@
     </div>
 
     <main class="workspace">
-      <section class="panel shape-panel">
+      <div class="workspace-col col-left">
+        <div class="shape-row">
+      <section id="shapePanel" class="panel shape-panel">
         <div class="panel-title">SHAPE</div>
+        <div id="shapePicker" class="shape-picker">
+          <button id="shapePrevBtn" class="shape-chevron prev" type="button" aria-label="Previous shape" data-tip="Previous shape">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+          </button>
+          <button id="shapeCurrentBtn" class="shape-current" type="button" aria-label="Current shape" data-tip="Choose a shape"></button>
+          <button id="shapeNextBtn" class="shape-chevron next" type="button" aria-label="Next shape" data-tip="Next shape">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </button>
+        </div>
         <div id="presetGrid" class="preset-grid" role="group" aria-label="Controller shapes"></div>
         <div id="modeRow" class="mode-row" role="group" aria-label="Paint mode">
           <button type="button" data-mode="fill">FILL</button>
           <button type="button" data-mode="stroke">STROKE</button>
         </div>
       </section>
+      <section class="panel colors-panel">
+        <div class="panel-head">
+          <div class="panel-title">COLORS</div>
+          <button id="hexLabel" class="hex" type="button" data-tip="Click to edit the color">#28D7F4</button>
+        </div>
+        <div class="color-row">
+          <button id="currentSwatchBtn" class="current-swatch" type="button" data-tip="Current color — click to edit" aria-label="Current color"></button>
+          <div id="swatchRow" class="swatch-row"></div>
+          <button id="pickerBtn" class="eyedropper" type="button" data-tip="Pick a custom color" aria-label="Pick a custom color">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 9-9a2.8 2.8 0 0 0-4-4l-9 9-1 5z"/><path d="M13 6l5 5"/></svg>
+          </button>
+        </div>
+      </section>
+        </div>
 
+      <section class="panel naming-panel">
+        <div class="panel-title">NAMING</div>
+        <div class="naming-row">
+          <input id="nameField" class="text" type="text" value="name" data-tip="Controller names always begin with CTRL_. Leave name to use automatic source naming, or type a custom rig name.">
+          <select id="sideDropdown" class="select" data-tip="Auto detects and restructures standalone _L, _R or _C tokens. None preserves the raw name.">
+            <option>Auto</option><option>None</option><option>L</option><option>R</option><option>C</option>
+          </select>
+          <select id="limbDropdown" class="select" data-tip="Auto reads token-aware limb words from the selected IK chain.">
+            <option>Auto</option><option>None</option><option>Arm</option><option>Leg</option><option>Tail</option>
+          </select>
+        </div>
+        <div class="hint">CTRL_ prefix is automatic</div>
+      </section>
+      </div>
+
+      <div class="workspace-col col-right">
       <section class="panel controller-panel">
         <div class="panel-title">CONTROLLER</div>
         <div class="drag-pair">
@@ -82,38 +124,12 @@
         </div>
       </section>
 
-      <section class="panel colors-panel">
-        <div class="panel-head">
-          <div class="panel-title">COLORS</div>
-          <button id="hexLabel" class="hex" type="button" data-tip="Click to edit the color">#28D7F4</button>
-        </div>
-        <div class="color-row">
-          <div id="swatchRow" class="swatch-row"></div>
-          <button id="pickerBtn" class="eyedropper" type="button" data-tip="Pick a custom color" aria-label="Pick a custom color">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20l4-1 9-9a2.8 2.8 0 0 0-4-4l-9 9-1 5z"/><path d="M13 6l5 5"/></svg>
-          </button>
-        </div>
-      </section>
-
-      <section class="panel naming-panel">
-        <div class="panel-title">NAMING</div>
-        <div class="naming-row">
-          <input id="nameField" class="text" type="text" value="name" data-tip="Controller names always begin with CTRL_. Leave name to use automatic source naming, or type a custom rig name.">
-          <select id="sideDropdown" class="select" data-tip="Auto detects and restructures standalone _L, _R or _C tokens. None preserves the raw name.">
-            <option>Auto</option><option>None</option><option>L</option><option>R</option><option>C</option>
-          </select>
-          <select id="limbDropdown" class="select" data-tip="Auto reads token-aware limb words from the selected IK chain.">
-            <option>Auto</option><option>None</option><option>Arm</option><option>Leg</option><option>Tail</option>
-          </select>
-        </div>
-        <div class="hint">CTRL_ prefix is automatic</div>
-      </section>
-
       <section class="panel rig-panel">
         <div class="panel-title">RIG</div>
         <div id="rigGrid" class="rig-grid"></div>
         <div id="rigHint" class="hint rig-hint">Hover a tool for actions.</div>
       </section>
+      </div>
     </main>
 
     <section class="action-pad">
@@ -121,8 +137,29 @@
       <button id="extractBtn" class="btn extract-btn" type="button" data-tip="Click: Extract controls from the selected character precomp&#10;ALT + Click: Remove the selected extraction">EXTRACT CONTROLS</button>
     </section>
 
+      </div>
+    </div>
+
     <footer class="statusbar">
       <span id="statusText" class="status-text">No composition selected.</span>
+      <div class="footer-controls">
+        <div class="col-toggle" role="group" aria-label="Panel columns">
+          <button id="colTwoBtn" class="col-btn active" type="button" aria-label="Two columns" aria-pressed="true" data-tip="Two columns">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2" width="5.5" height="12" rx="1.3"/><rect x="9" y="2" width="5.5" height="12" rx="1.3"/></svg>
+          </button>
+          <button id="colOneBtn" class="col-btn" type="button" aria-label="Single column" aria-pressed="false" data-tip="Single column">
+            <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2" width="13" height="5" rx="1.3"/><rect x="1.5" y="9" width="13" height="5" rx="1.3"/></svg>
+          </button>
+        </div>
+        <button id="compactToggleBtn" class="mode-btn compact-btn" type="button" aria-label="Compact layout" aria-pressed="false" data-tip="Compact layout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+        <div class="scale-control">
+          <span class="scale-label">SIZE</span>
+          <input id="uiScaleSlider" class="scale-slider" type="range" min="55" max="100" step="1" value="100" aria-label="Panel scale" data-tip="Panel scale — double-click to reset to 100%">
+          <span id="uiScaleValue" class="scale-value">100%</span>
+        </div>
+      </div>
     </footer>
   </div>
 
@@ -262,47 +299,6 @@
     </div>
   </div>
 
-  <!-- ===================== Shortcuts modal ===================== -->
-  <div id="shortcutsOverlay" class="overlay" hidden>
-    <div class="modal shortcuts-modal" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle">
-      <div class="modal-head">
-        <h2 id="shortcutsTitle">SHORTCUTS</h2>
-        <button class="x-btn" type="button" data-close="shortcutsOverlay" data-tip="Close" aria-label="Close shortcuts">×</button>
-      </div>
-      <div class="modal-body">
-        <div class="panel-title inner-title">KEYBOARD</div>
-        <div class="shortcut-grid">
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>C</kbd></span><span>Create controllers</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>E</kbd></span><span>Extract controls</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>I</kbd></span><span>Work in IK</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>F</kbd></span><span>Work in FK</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>M</kbd></span><span>Match controller settings</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd><kbd>M</kbd></span><span>Match complete visual recipe</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>?</kbd></span><span>Open this shortcut sheet</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Esc</kbd></span><span>Close a modal or cancel an edit</span></div>
-        </div>
-        <div class="panel-title inner-title">DRAG FIELDS</div>
-        <div class="shortcut-grid">
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Drag</kbd><kbd>Click</kbd></span><span>Set a value</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Right-click</kbd><kbd>Double-click</kbd></span><span>Type an exact value</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></span><span>Step by 1 (Shift steps by 10)</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Page Up</kbd><kbd>Page Down</kbd></span><span>Step by 10</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Home</kbd><kbd>End</kbd></span><span>Jump to minimum or maximum</span></div>
-        </div>
-        <div class="panel-title inner-title">MODIFIER CLICKS</div>
-        <div class="shortcut-grid">
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd></span><span>Alternate tool action (chain layers, duplicate limb, match only, and more)</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Alt</kbd></span><span>Remove or untag variant of the tool</span></div>
-          <div class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd><kbd>Cmd</kbd></span><span>Recolor controllers with APPEARANCE</span></div>
-        </div>
-        <p class="software-note shortcuts-note">Hover any tool or button to see its exact click, Shift and Alt actions in the tooltip.</p>
-      </div>
-      <div class="modal-actions">
-        <button id="shortcutsDoneBtn" class="btn primary" type="button">GOT IT</button>
-      </div>
-    </div>
-  </div>
-
   <!-- ===================== Color picker modal ===================== -->
   <div id="colorOverlay" class="overlay" hidden>
     <div class="modal color-modal" role="dialog" aria-modal="true" aria-labelledby="colorTitle">
@@ -343,6 +339,20 @@
         <button id="colorCancelBtn" class="btn" type="button">CANCEL</button>
         <button id="colorDoneBtn" class="btn primary" type="button">DONE</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ===================== Shape palette popover ===================== -->
+  <div id="shapePopover" class="shape-popover" role="dialog" aria-label="Choose a shape" hidden>
+    <div id="shapePopoverGrid" class="shape-pop-grid"></div>
+  </div>
+
+  <!-- ===================== Quick color popover ===================== -->
+  <div id="colorPopover" class="color-popover" role="dialog" aria-label="Quick colors" hidden>
+    <div id="colorPopGrid" class="color-pop-grid"></div>
+    <div id="colorPopRecentWrap" class="color-pop-section" hidden>
+      <div class="color-pop-label">RECENT</div>
+      <div id="colorPopRecentGrid" class="color-pop-grid"></div>
     </div>
   </div>
 
