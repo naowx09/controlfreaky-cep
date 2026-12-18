@@ -11,8 +11,9 @@ It keeps the original Control Freaky rigging engine in a clean HTML panel, so yo
 - **RIG tools** — create controllers, build rigs and extract controls from existing artwork.
 - **Appearance editing** — adjust shapes, fill, stroke, colours, controller width, height, stroke and opacity; match or replace shapes on existing artwork.
 - **Tool hints and modifiers** — hover a tool for a quick hint, and hold Shift, Alt or Ctrl for alternate actions.
-- **Layout controls** — a fixed footer holds a 2/1 column switch, a Compact layout toggle and a 55–100% Size slider (double-click the slider or readout to reset to 100%). Compact mode swaps the shape grid for a chevron picker whose icon opens a floating shape palette (click or press-drag-release to choose), turns COLORS into a clickable colour tile with a quick swatch popover, stacks the controller fields with W/H/Str/O labels and MATCH/RESET, keeps naming on one line, lays the eight RIG tools in a 4×2 grid and turns the main actions into stacked CREATE / EXTRACT buttons. Compact single-column renders larger so its height lines up with roomy.
-- **Six soft themes** — Graphite, Midnight Blue, Plum, Light Parchment, Slate and Sage.
+- **Suite pages** — tabs `1 · 2 · 3` in the header switch between Rigging, Utility and Animate. Utility hosts Anchor & Align (9-point anchored grid + layer alignment + New Null that parents selection at its anchor center), Shape (stroke caps/joins, fill/stroke and Shape↔Mask conversion — Ctrl/Cmd converts masks back to shapes — Explode/Merge), Project (including True Comp Duplicator; Quick Renamer planned) and System scripts; Animate hosts Springy (Overshoot, Bounce, Loop, Wiggle, Squash — each opens parameter controls and adds a grouped Springy pseudo-effect plus expression; Alt+click a Springy tool, or use REMOVE in its modal, to remove it again), Timing, Keys & Ease and Special effects scripts, plus an interactive Curvy curve preview. Pages 2/3 use a fixed icon grid that switches to icon-left/label-right on wide panels, a footer labels toggle, and the shared SIZE slider.
+- **Layout controls** — a fixed footer holds the Compact layout toggle and a 55–160% Size slider (double-click the slider or readout to reset to 100%). Columns are automatic: the workspace uses two columns when its effective width (after SIZE zoom) is wide enough and stacks to one column when narrow, in both roomy and compact modes. 100% SIZE renders 15% larger than the previous baseline, and panel 1 (Rigging) renders at 85% of the suite pages at the same SIZE value, with panel 1 headings and naming fields bumped slightly so typography stays matched across all three tabs. A collapsed **Advanced** section in Settings offers Earlier / Balanced / Later for when Panel 1 switches to one column (applies to both roomy and compact). A **Columns** button beside Compact cycles Auto → One column → Two columns → Auto; manual One/Two override responsive switching. Palette swatches stay on one row: they shrink gently and then scroll horizontally with arrows only when needed, with the customized-colour eyedropper pinned at the right. The slim fixed header sits outside the zoomed content (so SIZE never scales it), uses Coptic Eyes Latin `Control Freaky` on page 1 and `Freaky Controls` on pages 2/3, and stacks to two small lines before hiding only at very narrow widths. Compact keeps the same header and remembers its state when switching tabs; it changes only the control layout: shape-only picker card with overlaid mode and eyedropper chips (the mode chip toggles Fill/Stroke in the current colour; the eyedropper chip opens the quick swatch popover; single-column grows the picker to 150 px with a 72 px preview), compact controller fields with W/H/Str/O labels and MATCH/RESET, one-line naming, 4×2 RIG grid and stacked CREATE / EXTRACT buttons.
+- **Two themes** — choose from the **Theme** dropdown in Settings (with a live palette strip): **Graphite** (the original soft dark panel) and **Dark Fantasy** (neutral deep-grey overhaul with warm-grey text, MedievalSharp display headings, double frames, ornate modal corners, retro-vibrant category colours and a two-tone sentence-case wordmark). The pink logo stays the same in every theme; older saved theme names fall back to Graphite.
 - **In-panel updates** — a compact banner lets you know when a newer version is available.
 
 ## Install
@@ -50,13 +51,13 @@ Older releases remain available on the [Releases page](https://github.com/naowx0
 
 ## Credits
 
-- **Fonts:** Baloo 2 and McLaren, both under the SIL Open Font License. Their license files are in `fonts/`.
+- **Fonts:** Baloo 2, McLaren and MedievalSharp, all under the SIL Open Font License. Their license files are in `fonts/`.
 
 ## Development
 
 The panel is a CEP extension built with plain HTML, CSS and JavaScript. The rigging engine lives in `source/ControlFreaky.jsx`; the panel UI is in `index.html`, `css/` and `js/`.
 
-- `npm run build` — stamp version, rebuild host/config/previews and stage the production extension in `dist/`
+- `npm run build` — stamp version, regenerate Springy presets, rebuild host/config/previews and stage the production extension in `dist/`
 - `npm run test` — build and install **Control Freaky Dev** for local testing
 - `docs/HANDOVER.md` — engine and host bridge notes
 - `docs/TEST_MATRIX.md` — test matrix

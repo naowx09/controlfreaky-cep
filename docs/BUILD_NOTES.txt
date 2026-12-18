@@ -363,3 +363,109 @@ Baseline: 28e4ec46ba67e2b730b36eb3d122fbc86ea83df3
 - Updated release notes for AE 2026 compatibility and CEP slider drag fixes.
 - Added maintenance/release cycle and release checklist.
 - Signing, tag publication, GitHub Actions and production ZXP installation remain pending.
+
+---
+Build: Springy (Animate page)
+Date: 17 December 2026
+
+Changes:
+- Added five active Springy tools (Overshoot, Bounce, Loop, Wiggle, Squash) with parameter modals and Override/Cancel flow.
+- Added Control Freaky pseudo-effect presets in `pseudo-effects/` and generator `tools/build-springy-presets.js`.
+- Added host actions `springyInspect` / `springyApply` in `tools/springy-host.js`; expressions read grouped Effect Controls.
+- Included Springy JS and preset assets in package/dev/Windows builder outputs and documented tests.
+
+Validation:
+- Node host mock tests, preset integrity checks and headless Brave modal tests passed.
+- Pending: After Effects runtime verification of generated `.ffx` presets and expression evaluation.
+
+---
+Build: Springy modal polish and removal
+Date: 18 December 2026
+
+Changes:
+- Replaced the boxed Springy target field with a quiet two-line context header
+  (property name + muted layer name above a divider).
+- Replaced native selects with full-width segmented controls (Loop Mode,
+  Wiggle Axis, Squash Direction) and native checkboxes with themed toggle
+  switches (Loop In, Jagged).
+- Added host action `springyRemove` and UI entry points: Alt+click any Springy
+  tile (modifier preview shows Remove Springy with a trash icon) or the REMOVE
+  link in the Springy modal when a Springy control already exists. Removes the
+  `// CF Springy` expression and the unused Springy pseudo-effect in one undo
+  group; unrelated expressions are refused.
+
+Validation:
+- JavaScript syntax checks passed for modified panel and host sources.
+- After Effects runtime validation is pending (restart AE after installing the
+  updated Dev build).
+
+---
+Build: Dark Fantasy theme, settings dropdown, sentence-case wordmark and SIZE 55-160%
+Date: 18 December 2026
+
+Changes:
+- Replaced the retired themes with two options: Graphite (unchanged) and a new
+  Dark Fantasy theme (neutral deep-grey palette, warm-grey text, taupe-grey
+  frames, MedievalSharp display headings/buttons inside the theme only, ornate
+  modal corners, retro-vibrant category colours, two-tone sentence-case
+  wordmark, wine EXTRACT button). The pink logo keeps its original colour in
+  every theme.
+- Settings > Appearance is now a Theme dropdown with a live 5-swatch palette
+  strip (theme cards removed; no font dropdown).
+- Header wordmark is sentence case in Coptic Eyes Latin: "Control Freaky" and
+  "Freaky Controls". Old saved theme names fall back to Graphite.
+- Bundled MedievalSharp-latin.woff2 plus its OFL license in fonts/.
+- SIZE slider range extended from 55-100% to 55-160% (step 1) and widened from
+  82 px to 100 px; 100% keeps its existing zoom (1.15), double-click still
+  resets to 100%.
+
+Validation:
+- JavaScript syntax checks passed; browser preview checks passed for live
+  theme switching, Graphite preservation, pink logo, sentence-case wordmark,
+  MedievalSharp scoping, SIZE 160% zoom and no horizontal overflow at 520 px.
+- After Effects runtime validation is pending (restart AE after installing the
+  updated Dev build).
+
+---
+Build: Panel balance (page 1 at 85% of suite pages)
+Date: 18 December 2026
+
+Changes:
+- Added a fixed 0.85 visual scale factor for panel 1 (Rigging); panels 2/3 keep
+  zoom (SIZE / 100) x 1.15. At SIZE 100% page 1 zoom is 0.9775 while pages 2/3
+  remain 1.15. Shared SIZE slider, range 55-160% and double-click reset are
+  unchanged.
+- Column calculation and tab-switch layout refreshes use the page-adjusted zoom.
+- Typography balance scoped to page 1: panel titles 12 px (Dark Fantasy 14.5 px)
+  to match suite section headings; naming text/select inputs 11 -> 12 px.
+
+Validation:
+- JavaScript syntax checks passed; browser preview checks passed for page zoom
+  on tab switch, 100%/160%/55% values, narrow-width column/overflow checks and
+  font-size values. After Effects runtime validation is pending.
+
+---
+Build: Compact shape-only card with corner chips
+Date: 18 December 2026
+
+Changes:
+- Compact SHAPE card is now shape-only: the picker owns the card in both compact
+  column modes; FILL/STROKE buttons and the large colour tile are removed from
+  compact. Roomy view is unchanged.
+- Added two overlaid 32 px chips top-right inside the picker: #modeChip (fill
+  disc / stroke ring in the current colour; click toggles Fill/Stroke and
+  updates preview + tooltip) and #currentSwatchBtn as an eyedropper icon in
+  theme text colour (click opens the quick colour popover / COLOR modal).
+- syncCompactSwatch() moves the swatch into #shapePicker in compact and back to
+  .color-row in roomy.
+- Preview enlarged to 72 px in both compact layouts. Two-column picker fills the
+  card (~176 px) with next-chevron hit area trimmed clear of the chips.
+  Single-column picker min-height 150 px (~161 px card) with chips ordered
+  before the next chevron (mode, colour, then chevron; 6 px gaps, no overlap).
+
+Validation:
+- JavaScript syntax checks passed; browser preview checks passed for roomy/
+  compact switching, chip geometry and overlap, mode chip toggle + preview sync,
+  colour popover and shape popover opening, and single-column order/gaps.
+- After Effects runtime validation is pending (restart AE after installing the
+  updated Dev build).

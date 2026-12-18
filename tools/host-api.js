@@ -8,8 +8,8 @@
     var CF_ALERTS = [];
     var currentPreset = "circle"; /* used by applyAppearanceToSelected */
 
-    function cfAlert(message, title) {
-        CF_ALERTS.push({ message: String(message == null ? "" : message), title: String(title || TOOL) });
+    function cfAlert(message, title, details) {
+        CF_ALERTS.push({ message: String(message == null ? "" : message), title: String(title || TOOL), details: details ? String(details) : "" });
     }
 
     function cfJson(value) { return JSON.stringify(value); }
@@ -148,6 +148,8 @@
             uiScale: loadSetting("uiScale", "100"),
             uiColumns: loadSetting("uiColumns", "2"),
             uiCompact: loadSetting("uiCompact", "0"),
+            uiColumnMode: loadSetting("uiColumnMode", "balanced"),
+            uiColumnLayout: loadSetting("uiColumnLayout", "auto"),
             dimensionsLinked: linked,
             offsetX: "0", offsetY: "0", visualRotation: "0", visualScale: "100"
         };
@@ -159,7 +161,7 @@
     }
 
     function cfSaveSettings(p) {
-        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiColumns", "uiCompact", "mode", "fill", "color"];
+        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiColumns", "uiCompact", "uiColumnMode", "uiColumnLayout", "mode", "fill", "color"];
         var i, key, value;
         for (i = 0; i < keys.length; i++) {
             key = keys[i];
@@ -413,6 +415,13 @@
                 case "getAppearance": data = cfAppearanceInfo(); break;
                 case "applyAppearance": data = cfApplyAppearance(p); break;
                 case "commitAppearance": data = cfCommitAppearance(p); break;
+                case "suiteRun": data = cfSuiteRun(p); break;
+                case "anchorPoint": data = cfAnchorPoint(p); break;
+                case "butthead": data = cfButthead(p); break;
+                case "newNull": data = cfNewNull(p); break;
+                case "springyInspect": data = cfSpringyInspect(p); break;
+                case "springyApply": data = cfSpringyApply(p); break;
+                case "springyRemove": data = cfSpringyRemove(p); break;
                 default: throw new Error("Unknown CONTROL FREAKY action: " + action);
             }
             if (data.ok === false) {
@@ -430,6 +439,7 @@
             return cfJson({
                 ok: false,
                 error: String(err && err.message ? err.message : err),
+                details: typeof cfSuiteErrorDetails === "function" ? cfSuiteErrorDetails(err) : "",
                 alerts: CF_ALERTS,
                 selection: cfSelectionSummary()
             });

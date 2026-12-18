@@ -16,7 +16,7 @@ function copy(rel, filter) {
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 
-for (const rel of ['CSXS', 'css', 'js', 'jsx', 'icons', 'fonts']) copy(rel);
+for (const rel of ['CSXS', 'css', 'js', 'jsx', 'icons', 'fonts', 'pseudo-effects']) copy(rel);
 copy('docs', (src) => {
   const rel = path.relative(ROOT, src).replace(/\\/g, '/');
   if (rel.indexOf('docs/previews') === 0) return false;

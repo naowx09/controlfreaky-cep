@@ -117,44 +117,29 @@
 
   var THEMES = {
     "Graphite": {
+      id: "graphite",
       panel: themeColor("#26272a"), section: themeColor("#2e3034"), control: themeColor("#373a3f"),
       hover: themeColor("#41454b"), border: themeColor("#4a4e55"), text: themeColor("#e9e7e2"),
       soft: themeColor("#a6a8ad"), accent: themeColor("#8fa7c4"), selected: themeColor("#6d839e"),
-      input: themeColor("#1e2023"), track: themeColor("#3a3f46"), primary: themeColor("#5f748c")
+      input: themeColor("#1e2023"), track: themeColor("#3a3f46"), primary: themeColor("#5f748c"),
+      solver: themeColor("#43c6d8")
     },
-    "Midnight Blue": {
-      panel: themeColor("#1b2230"), section: themeColor("#232b3c"), control: themeColor("#2c364a"),
-      hover: themeColor("#354158"), border: themeColor("#3d4a63"), text: themeColor("#e3e8f2"),
-      soft: themeColor("#9aa7bd"), accent: themeColor("#8aa6d6"), selected: themeColor("#647fa8"),
-      input: themeColor("#161b26"), track: themeColor("#303a50"), primary: themeColor("#4f6a92")
-    },
-    "Plum": {
-      panel: themeColor("#241f29"), section: themeColor("#2c2633"), control: themeColor("#352e3d"),
-      hover: themeColor("#403749"), border: themeColor("#4b4056"), text: themeColor("#ece4f0"),
-      soft: themeColor("#b3a3bd"), accent: themeColor("#b98ac8"), selected: themeColor("#865f95"),
-      input: themeColor("#1b171f"), track: themeColor("#40374a"), primary: themeColor("#6b4a78")
-    },
-    "Light Parchment": {
-      panel: themeColor("#efe8dc"), section: themeColor("#f5efe5"), control: themeColor("#faf6ee"),
-      hover: themeColor("#fffaf2"), border: themeColor("#cdc1af"), text: themeColor("#3a342c"),
-      soft: themeColor("#7a7062"), accent: themeColor("#b07a55"), selected: themeColor("#c79a78"),
-      input: themeColor("#fffdf8"), track: themeColor("#d9cdbb"), primary: themeColor("#9a6846")
-    },
-    "Slate": {
-      panel: themeColor("#e4e8ed"), section: themeColor("#ebeff4"), control: themeColor("#f2f5f8"),
-      hover: themeColor("#f8fbfd"), border: themeColor("#bfc7d1"), text: themeColor("#2f3742"),
-      soft: themeColor("#6d7783"), accent: themeColor("#6f88a8"), selected: themeColor("#9fb2c8"),
-      input: themeColor("#f9fbfd"), track: themeColor("#cfd7e1"), primary: themeColor("#5b7595")
-    },
-    "Sage": {
-      panel: themeColor("#cfd8d0"), section: themeColor("#d8e0d7"), control: themeColor("#e1e8df"),
-      hover: themeColor("#e9efe8"), border: themeColor("#aab7ac"), text: themeColor("#2b352d"),
-      soft: themeColor("#5d6960"), accent: themeColor("#5f8068"), selected: themeColor("#8fac95"),
-      input: themeColor("#f2f6f1"), track: themeColor("#bfcbc1"), primary: themeColor("#4f6d57")
+    "Dark Fantasy": {
+      id: "dark-fantasy",
+      panel: themeColor("#191818"), section: themeColor("#252323"), control: themeColor("#302d2c"),
+      hover: themeColor("#3d3a38"), border: themeColor("#66605b"), text: themeColor("#d3c6b8"),
+      soft: themeColor("#a39a91"), accent: themeColor("#b3a391"), selected: themeColor("#5a5048"),
+      input: themeColor("#121111"), track: themeColor("#383433"), primary: themeColor("#7d4640"),
+      solver: themeColor("#3f9f88")
     }
   };
   var THEME_NAMES = Object.keys(THEMES);
-  var THEME_MIGRATIONS = { "Warm Graphite": "Graphite", "Espresso": "Plum", "Terminal": "Sage" };
+  /* Retired theme names (and the pre-1.0.7 names) fall back to Graphite. */
+  var THEME_MIGRATIONS = {
+    "Warm Graphite": "Graphite", "Espresso": "Graphite", "Terminal": "Graphite",
+    "Midnight Blue": "Graphite", "Plum": "Graphite", "Light Parchment": "Graphite",
+    "Slate": "Graphite", "Sage": "Graphite"
+  };
 
   function normalizeThemeName(name) {
     if (THEMES[name]) return name;
@@ -224,8 +209,9 @@
     theme: "Graphite",
     dimensionsLinked: true,
     uiScale: 100,
-    uiColumns: 2,
-    uiCompact: false
+    uiCompact: false,
+    uiColumnMode: "balanced",
+    uiColumnLayout: "auto"
   };
 
   var cs = new CSInterface();
@@ -265,6 +251,7 @@
     preset: "circle", width: 35, height: 35, radius: 14, stroke: 3, opacity: 75,
     color: DEFAULT_COLOR.slice(0), mode: "stroke", offset: [0, 0], visualRotation: 0, visualScale: 100
   };
+  var mockSpringy = {};
 
   function mockOk(data) {
     data = data || {};
@@ -300,7 +287,7 @@
           recentColors: formatRecentColors(state.recentColors),
           presetDims: formatPresetDims(currentPresetDims()),
           theme: state.theme, dimensionsLinked: state.dimensionsLinked,
-          uiScale: state.uiScale, uiColumns: state.uiColumns, uiCompact: state.uiCompact
+          uiScale: state.uiScale, uiCompact: state.uiCompact, uiColumnMode: state.uiColumnMode, uiColumnLayout: state.uiColumnLayout
         }
       });
     }
@@ -349,6 +336,44 @@
         summary: extra.fullRecipe ? "Matched complete controller appearance (mock)" : "Matched controller settings (mock)"
       });
     }
+    if (action === "springyInspect") {
+      var springyProp = payload.tool === "squash" ? "Scale" : "Position";
+      var springyExisting = mockSpringy[payload.tool] || { kind: "none", tool: "" };
+      return mockOk({
+        target: {
+          layerName: "Preview controller",
+          propertyName: springyProp,
+          propertyLabel: springyProp + " \u00b7 Preview controller",
+          numKeys: 2
+        },
+        existing: springyExisting
+      });
+    }
+    if (action === "springyApply") {
+      if (mockSpringy[payload.tool] && payload.override !== true) {
+        return mockOk({ needsOverride: true, existing: mockSpringy[payload.tool] });
+      }
+      mockSpringy[payload.tool] = { kind: "springy", tool: payload.tool || "" };
+      return mockOk({ summary: "" });
+    }
+    if (action === "springyRemove") {
+      var removeKey = "";
+      if (mockSpringy[payload.tool]) removeKey = payload.tool;
+      else {
+        for (var mockTool in mockSpringy) {
+          if (Object.prototype.hasOwnProperty.call(mockSpringy, mockTool)) { removeKey = mockTool; break; }
+        }
+      }
+      if (!removeKey) {
+        return Promise.resolve({
+          ok: false,
+          error: "This property has no Springy control to remove.",
+          selection: MOCK_SELECTION
+        });
+      }
+      delete mockSpringy[removeKey];
+      return mockOk({ summary: "Springy removed" });
+    }
     if (action === "getAppearance") {
       var a = mockAppearance;
       return mockOk({
@@ -394,10 +419,12 @@
     root.setProperty("--input", rgb01(t.input));
     root.setProperty("--track", rgb01(t.track));
     root.setProperty("--primary", rgb01(t.primary));
+    root.setProperty("--solver", rgb01(t.solver || THEMES.Graphite.solver));
     root.setProperty("--on-accent", rgb01(t.input));
-    document.body.style.background = rgb01(t.panel);
+    /* Theme-scoped CSS (ornaments, display font, retro colours) keys off this. */
+    document.body.setAttribute("data-cf-theme", t.id || "graphite");
     updateRigIcons();
-    updateThemeCards();
+    updateThemeUi();
     if (persist !== false) saveSettings();
   }
 
@@ -709,6 +736,7 @@
     $("hexLabel").textContent = hex;
     $("currentSwatchBtn").style.background = hex;
     $("currentSwatchBtn").setAttribute("aria-label", "Current color " + hex);
+    $("currentSwatchBtn").setAttribute("data-tip", "Current color " + hex + " \u2014 click to choose");
   }
 
   function updatePreviewColor() {
@@ -1071,10 +1099,25 @@
     saveSettings();
   }
 
+  function updateModeChip() {
+    var chip = $("modeChip");
+    if (!chip) return;
+    var isFill = state.mode === "fill";
+    var next = isFill ? "Stroke" : "Fill";
+    /* The circle inherits the chosen colour from --preview on #shapePicker. */
+    chip.innerHTML = isFill
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" fill="currentColor" stroke="none"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5.8" fill="none" stroke="currentColor" stroke-width="2.6"/></svg>';
+    var tip = "Paint mode: " + (isFill ? "Fill" : "Stroke") + " \u2014 click to switch to " + next;
+    chip.setAttribute("data-tip", tip);
+    chip.setAttribute("aria-label", tip);
+  }
+
   function renderModes() {
     $$("#modeRow button").forEach(function (btn) {
       btn.classList.toggle("active", btn.getAttribute("data-mode") === state.mode);
     });
+    updateModeChip();
   }
 
   function setMode(mode) {
@@ -1098,6 +1141,7 @@
       btn.addEventListener("click", function () { setColor(sw.color.slice(0)); });
       row.appendChild(btn);
     });
+    updateSwatchScroll();
     updatePreviewColor();
   }
 
@@ -1180,27 +1224,257 @@
     updateSolverHighlight(mode);
   }
 
+  /* --------------------------------------------------------------------------
+     Responsive layout
+     -------------------------------------------------------------------------- */
+  var UI_BASE_ZOOM = 1.15;          /* 100% SIZE is 15% larger than the old baseline */
+  var PAGE1_ZOOM_FACTOR = 0.85;     /* Panel 1 (Rigging) sits at 85% of the suite pages at the same SIZE */
+  var ROOMY_COLUMN_THRESHOLDS = { early: 680, balanced: 560, later: 420 };
+  var COMPACT_COLUMN_THRESHOLDS = { early: 430, balanced: 340, later: 260 };
+  var APP_CONTENT_MAX_WIDTH = 920;
+  var APP_CONTENT_SIDE_PADDING = 20;
+  var responsiveFrame = null;
+  var headerPage = 1;
+  var BRAND_WORDS = {
+    1: ["Control", "Freaky"],
+    2: ["Freaky", "Controls"],
+    3: ["Freaky", "Controls"]
+  };
+
+  function normalizeColumnMode(value) {
+    return (value === "early" || value === "later") ? value : "balanced";
+  }
+
+  function normalizeColumnLayout(value) {
+    return (value === "one" || value === "two") ? value : "auto";
+  }
+
+  function roomyColumnThreshold() {
+    return ROOMY_COLUMN_THRESHOLDS[state.uiColumnMode] || ROOMY_COLUMN_THRESHOLDS.balanced;
+  }
+
+  function compactColumnThreshold() {
+    return COMPACT_COLUMN_THRESHOLDS[state.uiColumnMode] || COMPACT_COLUMN_THRESHOLDS.balanced;
+  }
+
+  var COLUMN_GLYPHS = {
+    auto: '<span class="col-cycle-letter">A</span>',
+    one: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2" width="13" height="5" rx="1.3"/><rect x="1.5" y="9" width="13" height="5" rx="1.3"/></svg>',
+    two: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2" width="5.5" height="12" rx="1.3"/><rect x="9" y="2" width="5.5" height="12" rx="1.3"/></svg>'
+  };
+
+  function columnCycleTip(mode) {
+    if (mode === "one") return "Columns: One column \u2014 click for two columns";
+    if (mode === "two") return "Columns: Two columns \u2014 click for Auto";
+    return "Columns: Auto \u2014 click for one column";
+  }
+
+  function updateColumnCycleButton() {
+    var btn = $("columnCycleBtn");
+    if (!btn) return;
+    var mode = normalizeColumnLayout(state.uiColumnLayout);
+    var glyph = $("columnCycleGlyph");
+    if (glyph) glyph.innerHTML = COLUMN_GLYPHS[mode] || COLUMN_GLYPHS.auto;
+    btn.classList.toggle("is-auto", mode === "auto");
+    btn.classList.toggle("active", mode !== "auto");
+    btn.setAttribute("aria-pressed", mode !== "auto" ? "true" : "false");
+    var tip = columnCycleTip(mode);
+    btn.setAttribute("data-tip", tip);
+    btn.setAttribute("aria-label", tip);
+  }
+
+  function uiZoomForScale(scale) {
+    return Math.round((scale / 100) * UI_BASE_ZOOM * 1000) / 1000;
+  }
+
+  function pageZoomFactor() {
+    var page = document.body ? document.body.getAttribute("data-cf-page") : "1";
+    return (page === "2" || page === "3") ? 1 : PAGE1_ZOOM_FACTOR;
+  }
+
+  function effectiveZoomForScale(scale) {
+    return Math.round(uiZoomForScale(scale) * pageZoomFactor() * 10000) / 10000;
+  }
+
+  function effectiveWorkspaceWidth() {
+    var scroll = document.querySelector(".app-scroll");
+    if (!scroll) return 0;
+    var scale = clamp(Math.round(num(state.uiScale, 100)), 55, 160);
+    var zoom = Math.max(0.01, effectiveZoomForScale(scale));
+    var panelWidth = scroll.clientWidth || document.documentElement.clientWidth || window.innerWidth || 0;
+    var logicalWidth = panelWidth / zoom;
+    if (logicalWidth > APP_CONTENT_MAX_WIDTH) logicalWidth = APP_CONTENT_MAX_WIDTH;
+    return Math.max(0, logicalWidth - APP_CONTENT_SIDE_PADDING);
+  }
+
+  function updateLayoutColumns() {
+    var content = $("appContent");
+    var workspace = document.querySelector(".workspace");
+    if (!content || !workspace) return;
+    var mode = normalizeColumnLayout(state.uiColumnLayout);
+    var single;
+    if (mode === "one") {
+      single = true;
+    } else if (mode === "two") {
+      single = false;
+    } else {
+      var compact = state.uiCompact === true;
+      var breakpoint = compact ? compactColumnThreshold() : roomyColumnThreshold();
+      single = effectiveWorkspaceWidth() < breakpoint;
+    }
+    workspace.classList.toggle("single", single);
+    content.setAttribute("data-columns", single ? "1" : "2");
+  }
+
+  function setHeaderPage(page) {
+    var n = (page === 2 || page === 3) ? page : 1;
+    headerPage = n;
+    var words = BRAND_WORDS[n] || BRAND_WORDS[1];
+    var label = words.join(" ");
+    var h1 = $("brandWordmark");
+    if (h1 && h1.getAttribute("aria-label") !== label) {
+      h1.innerHTML = "";
+      words.forEach(function (word) {
+        var span = document.createElement("span");
+        span.className = "brand-word";
+        span.textContent = word;
+        h1.appendChild(span);
+      });
+      h1.setAttribute("aria-label", label);
+    }
+    updateHeaderFit();
+  }
+
+  function updateHeaderFit() {
+    var topbar = document.querySelector(".topbar");
+    if (!topbar) return;
+    var logo = topbar.querySelector(".logo");
+    var brand = topbar.querySelector(".brand");
+    var copy = topbar.querySelector(".brand-copy");
+    var wordmark = topbar.querySelector(".brand-wordmark");
+    var actions = topbar.querySelector(".top-actions");
+    if (!logo || !brand || !copy || !wordmark || !actions) return;
+    /* Three states: normal single line, stacked two lines at a smaller size,
+       then hidden below the smallest threshold. The header is unscaled and
+       identical in roomy and compact, so measurements stay stable. */
+    topbar.classList.remove("brand-stacked", "brand-hidden");
+    var topStyle = window.getComputedStyle(topbar);
+    var brandStyle = window.getComputedStyle(brand);
+    var topGap = parseFloat(topStyle.columnGap || topStyle.gap) || 0;
+    var brandGap = parseFloat(brandStyle.columnGap || brandStyle.gap) || 0;
+    var sidePad = (parseFloat(topStyle.paddingLeft) || 0) + (parseFloat(topStyle.paddingRight) || 0);
+    var available = topbar.clientWidth - sidePad;
+    function neededWidth() {
+      return logo.offsetWidth + brandGap + wordmark.scrollWidth + topGap + actions.offsetWidth;
+    }
+    if (neededWidth() <= available + 0.5) return;
+    topbar.classList.add("brand-stacked");
+    if (neededWidth() <= available + 0.5) return;
+    topbar.classList.remove("brand-stacked");
+    topbar.classList.add("brand-hidden");
+  }
+
+  function updateSwatchScroll() {
+    var row = $("swatchRow");
+    var prev = $("swatchPrevBtn");
+    var next = $("swatchNextBtn");
+    var strip = document.querySelector(".swatch-strip");
+    if (!row || !prev || !next || !strip) return;
+    if (strip.offsetParent === null) {
+      prev.hidden = true;
+      next.hidden = true;
+      return;
+    }
+    var fullWidth = strip.clientWidth;
+    var count = row.children.length;
+    var rowStyle = window.getComputedStyle(row);
+    var gap = parseFloat(rowStyle.columnGap || rowStyle.gap || "0") || 0;
+    var sw = count ? row.children[0] : null;
+    var swStyle = sw ? window.getComputedStyle(sw) : null;
+    var minW = swStyle ? (parseFloat(swStyle.minWidth) || parseFloat(swStyle.width) || 26) : 26;
+    var minContent = count * minW + Math.max(0, count - 1) * gap;
+    var overflow = count > 0 && minContent > fullWidth + 1;
+    prev.hidden = !overflow;
+    next.hidden = !overflow;
+    if (!overflow) {
+      row.scrollLeft = 0;
+      return;
+    }
+    updateSwatchArrows();
+  }
+
+  function updateSwatchArrows() {
+    var row = $("swatchRow"), prev = $("swatchPrevBtn"), next = $("swatchNextBtn");
+    if (!row || !prev || !next || prev.hidden) return;
+    var max = Math.max(0, row.scrollWidth - row.clientWidth);
+    prev.disabled = row.scrollLeft <= 1;
+    next.disabled = row.scrollLeft >= max - 1;
+  }
+
+  function scrollSwatches(dir) {
+    var row = $("swatchRow");
+    if (!row) return;
+    var step = Math.max(50, Math.round(row.clientWidth * 0.65));
+    if (row.scrollBy) {
+      try { row.scrollBy({ left: dir * step, behavior: "smooth" }); return; } catch (e) {}
+    }
+    row.scrollLeft += dir * step;
+  }
+
+  function refreshResponsiveLayout() {
+    var content = $("appContent");
+    if (content) {
+      var scale = clamp(Math.round(num(state.uiScale, 100)), 55, 160);
+      content.style.zoom = String(effectiveZoomForScale(scale));
+    }
+    updateLayoutColumns();
+    updateHeaderFit();
+    updateSwatchScroll();
+  }
+
+  function scheduleResponsiveLayout() {
+    if (responsiveFrame !== null) return;
+    responsiveFrame = window.requestAnimationFrame(function () {
+      responsiveFrame = null;
+      refreshResponsiveLayout();
+    });
+  }
+
+  /* Compact shape card: the colour swatch chip lives inside #shapePicker;
+     moving back to the colour row restores the roomy layout. */
+  function syncCompactSwatch() {
+    var content = $("appContent");
+    var btn = $("currentSwatchBtn");
+    var picker = $("shapePicker");
+    var home = document.querySelector(".colors-panel .color-row");
+    var strip = document.querySelector(".colors-panel .swatch-strip");
+    if (!content || !btn || !picker || !home) return;
+    if (content.classList.contains("compact")) {
+      if (btn.parentNode !== picker) picker.appendChild(btn);
+    } else if (btn.parentNode !== home) {
+      if (strip && strip.parentNode === home) home.insertBefore(btn, strip);
+      else home.appendChild(btn);
+    }
+  }
+
   function applyUiLayout() {
     var content = $("appContent");
     var workspace = document.querySelector(".workspace");
     if (!content || !workspace) return;
-    var scale = clamp(Math.round(num(state.uiScale, 100)), 55, 100);
+    var scale = clamp(Math.round(num(state.uiScale, 100)), 55, 160);
     state.uiScale = scale;
     var compact = state.uiCompact === true;
-    var single = state.uiColumns === 1;
-    /* Compact single-column renders larger internally so its height matches
-       roomy single-column at the same SIZE value; compact two-column already
-       fills a proportionate height naturally. */
-    var zoomFactor = (compact && single) ? 1.7 : 1;
-    content.style.zoom = String(Math.round((scale / 100) * zoomFactor * 1000) / 1000);
+    content.style.zoom = String(effectiveZoomForScale(scale));
     content.classList.toggle("compact", compact);
-    workspace.classList.toggle("single", single);
-    $("colTwoBtn").classList.toggle("active", !single);
-    $("colOneBtn").classList.toggle("active", single);
-    $("colTwoBtn").setAttribute("aria-pressed", single ? "false" : "true");
-    $("colOneBtn").setAttribute("aria-pressed", single ? "true" : "false");
+    syncCompactSwatch();
+    updateLayoutColumns();
+    updateHeaderFit();
+    updateColumnCycleButton();
+    updateSwatchScroll();
     $("compactToggleBtn").classList.toggle("active", compact);
     $("compactToggleBtn").setAttribute("aria-pressed", compact ? "true" : "false");
+    var colSelect = $("columnModeSelect");
+    if (colSelect) colSelect.value = state.uiColumnMode;
     $("uiScaleSlider").value = String(scale);
     $("uiScaleValue").textContent = scale + "%";
     applyDragLabels(compact);
@@ -1254,8 +1528,9 @@
       recentColors: formatRecentColors(state.recentColors),
       theme: state.theme,
       uiScale: state.uiScale,
-      uiColumns: state.uiColumns,
-      uiCompact: state.uiCompact
+      uiCompact: state.uiCompact,
+      uiColumnMode: state.uiColumnMode,
+      uiColumnLayout: state.uiColumnLayout
     };
   }
 
@@ -1295,13 +1570,20 @@
     }
     if (res.ok === false) {
       var text = res.error || "The operation could not be completed.";
-      if (res.alerts && res.alerts.length) text = res.alerts.map(function (a) { return a.message; }).join("\n\n");
-      if (!silent) showMessage("CONTROL FREAKY", text);
+      var detail = res.details || "";
+      if (res.alerts && res.alerts.length) {
+        text = res.alerts.map(function (a) { return a.message; }).join("\n\n");
+        detail = res.alerts.map(function (a) { return a.details || ""; }).filter(function (d) { return !!d; }).join("\n\n");
+      }
+      if (!silent) showMessage((res.alerts && res.alerts[0] && res.alerts[0].title) || "CONTROL FREAKY", text, detail);
       if (res.selection) setStatus(res.selection);
       return false;
     }
     if (res.alerts && res.alerts.length) {
-      if (!silent) showMessage(res.alerts[0].title || "CONTROL FREAKY", res.alerts.map(function (a) { return a.message; }).join("\n\n"));
+      if (!silent) {
+        var okDetail = res.alerts.map(function (a) { return a.details || ""; }).filter(function (d) { return !!d; }).join("\n\n");
+        showMessage(res.alerts[0].title || "CONTROL FREAKY", res.alerts.map(function (a) { return a.message; }).join("\n\n"), okDetail);
+      }
     } else if (res.summary && !silent) {
       toast(res.summary);
     }
@@ -1377,6 +1659,9 @@
     if (MODS.shift === shift && MODS.alt === alt && MODS.ctrl === ctrl) return;
     MODS.shift = shift; MODS.alt = alt; MODS.ctrl = ctrl;
     updateModifierLabels();
+    try {
+      document.dispatchEvent(new CustomEvent("cfmods", { detail: { shift: shift, alt: alt, ctrl: ctrl } }));
+    } catch (e) {}
   }
 
   function modsFromEvent(e) {
@@ -1454,13 +1739,17 @@
 
   function updateDragVisual(c) {
     var pct = clamp((c.value - c.min) / (c.max - c.min), 0, 1) * 100;
-    if (c.min < 0 && c.max > 0) {
-      var zero = clamp((0 - c.min) / (c.max - c.min), 0, 1) * 100;
-      c.fill.style.left = Math.min(zero, pct) + "%";
-      c.fill.style.width = Math.abs(pct - zero) + "%";
-    } else {
-      c.fill.style.left = "0%";
-      c.fill.style.width = pct + "%";
+    if (c.visualStyle === "indicator" && c.indicator) {
+      c.indicator.style.left = pct + "%";
+    } else if (c.fill) {
+      if (c.min < 0 && c.max > 0) {
+        var zero = clamp((0 - c.min) / (c.max - c.min), 0, 1) * 100;
+        c.fill.style.left = Math.min(zero, pct) + "%";
+        c.fill.style.width = Math.abs(pct - zero) + "%";
+      } else {
+        c.fill.style.left = "0%";
+        c.fill.style.width = pct + "%";
+      }
     }
     c.valueEl.innerHTML = "";
     var number = document.createElement("span");
@@ -1540,11 +1829,17 @@
       label: el.getAttribute("data-label") || "",
       value: num(options.initial, 0),
       onChange: options.onChange || function () {},
+      visualStyle: el.getAttribute("data-style") === "indicator" ? "indicator" : "fill",
       dragging: false,
       editing: false
     };
-    el.innerHTML = '<span class="drag-fill"></span><span class="drag-label"></span><span class="drag-value"></span>';
-    c.fill = el.querySelector(".drag-fill");
+    if (c.visualStyle === "indicator") {
+      el.innerHTML = '<span class="drag-indicator-layer"><span class="drag-center"></span><span class="drag-indicator"></span></span><span class="drag-label"></span><span class="drag-value"></span>';
+      c.indicator = el.querySelector(".drag-indicator");
+    } else {
+      el.innerHTML = '<span class="drag-fill"></span><span class="drag-label"></span><span class="drag-value"></span>';
+      c.fill = el.querySelector(".drag-fill");
+    }
     c.valueEl = el.querySelector(".drag-value");
     var labelEl = el.querySelector(".drag-label");
     labelEl.textContent = c.label;
@@ -1781,14 +2076,36 @@
   function toast(text) {
     var el = $("toast");
     el.textContent = text;
+    var bar = document.querySelector(".topbar");
+    var top = 46;
+    if (bar) {
+      var rect = bar.getBoundingClientRect();
+      if (rect.bottom) top = Math.max(8, Math.round(rect.bottom + 6));
+    }
+    el.style.top = top + "px";
     el.hidden = false;
     if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.hidden = true; }, 3800);
+    toastTimer = setTimeout(function () { el.hidden = true; }, 2400);
   }
 
-  function showMessage(title, body) {
+  function showMessage(title, body, details) {
     $("messageTitle").textContent = title || "CONTROL FREAKY";
     $("messageBody").textContent = body || "";
+    var wrap = $("messageDetailsWrap");
+    var box = $("messageDetails");
+    var pre = $("messageDetailsText");
+    if (wrap && box && pre) {
+      var detailText = details == null ? "" : String(details);
+      if (detailText) {
+        pre.textContent = detailText;
+        box.open = false;
+        wrap.hidden = false;
+      } else {
+        pre.textContent = "";
+        box.open = false;
+        wrap.hidden = true;
+      }
+    }
     openOverlay("messageOverlay");
     $("messageOk").focus();
   }
@@ -1868,6 +2185,9 @@
     });
     document.addEventListener("focusout", hideTooltip);
     document.addEventListener("mousedown", hideTooltip);
+    document.addEventListener("cfrefresh-tip", function (e) {
+      if (tipTarget && e.detail && e.detail.target === tipTarget) refreshTooltip();
+    });
     window.addEventListener("blur", hideTooltip);
   }
 
@@ -2327,35 +2647,31 @@
   }
 
   /* ---- Theme modal ---- */
-  function updateThemeCards() {
-    $$(".theme-card").forEach(function (card) {
-      card.classList.toggle("active", card.getAttribute("data-theme") === state.theme);
-    });
+  function renderThemeSelect() {
+    var select = $("themeSelect");
+    if (!select) return;
+    if (!select.options.length) {
+      THEME_NAMES.forEach(function (name) {
+        var opt = document.createElement("option");
+        opt.value = name;
+        opt.textContent = name;
+        select.appendChild(opt);
+      });
+    }
+    updateThemeUi();
   }
 
-  function renderThemeGrid() {
-    var grid = $("themeGrid");
-    grid.innerHTML = "";
-    THEME_NAMES.forEach(function (name) {
-      var t = THEMES[name];
-      var card = document.createElement("button");
-      card.type = "button";
-      card.className = "theme-card" + (name === state.theme ? " active" : "");
-      card.setAttribute("data-theme", name);
-      var title = document.createElement("div");
-      title.className = "theme-name";
-      title.textContent = name;
-      var sw = document.createElement("div");
-      sw.className = "theme-swatches";
-      [t.panel, t.section, t.control, t.accent, t.text].forEach(function (c) {
-        var i = document.createElement("i");
-        i.style.background = rgb01(c);
-        sw.appendChild(i);
-      });
-      card.appendChild(title);
-      card.appendChild(sw);
-      card.addEventListener("click", function () { applyTheme(name); });
-      grid.appendChild(card);
+  function updateThemeUi() {
+    var select = $("themeSelect");
+    if (select && select.value !== state.theme) select.value = state.theme;
+    var wrap = $("themeSwatches");
+    if (!wrap) return;
+    var t = THEMES[state.theme] || THEMES["Graphite"];
+    wrap.innerHTML = "";
+    [t.panel, t.section, t.control, t.accent, t.text].forEach(function (c) {
+      var i = document.createElement("i");
+      i.style.background = rgb01(c);
+      wrap.appendChild(i);
     });
   }
 
@@ -2392,9 +2708,35 @@
     $("shapePrevBtn").addEventListener("click", function () { stepPreset(-1); });
     $("shapeNextBtn").addEventListener("click", function () { stepPreset(1); });
 
-    $("colTwoBtn").addEventListener("click", function () { state.uiColumns = 2; applyUiLayout(); saveSettings(); });
-    $("colOneBtn").addEventListener("click", function () { state.uiColumns = 1; applyUiLayout(); saveSettings(); });
     $("compactToggleBtn").addEventListener("click", function () { state.uiCompact = !state.uiCompact; applyUiLayout(); saveSettings(); });
+    $("columnCycleBtn").addEventListener("click", function () {
+      var mode = normalizeColumnLayout(state.uiColumnLayout);
+      state.uiColumnLayout = mode === "auto" ? "one" : (mode === "one" ? "two" : "auto");
+      updateLayoutColumns();
+      updateColumnCycleButton();
+      updateSwatchScroll();
+      saveSettings();
+    });
+    $("columnModeSelect").addEventListener("change", function () {
+      state.uiColumnMode = normalizeColumnMode(this.value);
+      updateLayoutColumns();
+      saveSettings();
+    });
+    window.addEventListener("resize", scheduleResponsiveLayout);
+    if (window.ResizeObserver) {
+      try {
+        var scrollEl = document.querySelector(".app-scroll");
+        var topbarEl = document.querySelector(".topbar");
+        if (scrollEl) {
+          var layoutObserver = new window.ResizeObserver(scheduleResponsiveLayout);
+          layoutObserver.observe(scrollEl);
+          if (topbarEl) layoutObserver.observe(topbarEl);
+        }
+      } catch (roErr) {}
+    }
+    if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
+      try { document.fonts.ready.then(scheduleResponsiveLayout); } catch (fontErr) {}
+    }
     $("uiScaleSlider").addEventListener("input", function () {
       state.uiScale = parseInt($("uiScaleSlider").value, 10) || 100;
       applyUiLayout();
@@ -2404,9 +2746,12 @@
     $("uiScaleSlider").addEventListener("dblclick", resetUiScale);
     $("uiScaleValue").addEventListener("dblclick", resetUiScale);
 
+    renderThemeSelect();
+    $("themeSelect").addEventListener("change", function () { applyTheme($("themeSelect").value); });
     $("themeBtn").addEventListener("click", function () {
-      renderThemeGrid();
+      renderThemeSelect();
       renderSoftwareInfo();
+      $("columnModeSelect").value = state.uiColumnMode;
       openOverlay("themeOverlay");
     });
     $("themeCloseBtn").addEventListener("click", function () { closeOverlay("themeOverlay"); });
@@ -2422,6 +2767,14 @@
     $$("#modeRow button").forEach(function (btn) {
       btn.addEventListener("click", function () { setMode(btn.getAttribute("data-mode")); });
     });
+    var modeChipBtn = $("modeChip");
+    if (modeChipBtn) {
+      modeChipBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        setMode(state.mode === "fill" ? "stroke" : "fill");
+      });
+    }
 
     $("linkBtn").addEventListener("click", function () {
       state.dimensionsLinked = !state.dimensionsLinked;
@@ -2447,6 +2800,9 @@
     wireColorPopover();
     $("pickerBtn").addEventListener("click", openColorModal);
     $("hexLabel").addEventListener("click", openColorModal);
+    $("swatchPrevBtn").addEventListener("click", function () { scrollSwatches(-1); });
+    $("swatchNextBtn").addEventListener("click", function () { scrollSwatches(1); });
+    $("swatchRow").addEventListener("scroll", updateSwatchArrows);
 
     $("nameField").addEventListener("input", function () {
       state.namingName = trim($("nameField").value) || "name";
@@ -2508,6 +2864,8 @@
         if (overlay.id === "appearanceOverlay") closeAppearance(true, false);
         else if (overlay.id === "namingOverlay") closeNaming(false);
         else if (overlay.id === "colorOverlay") closeColorModal(false);
+        else if (overlay.id === "springyOverlay" && window.CF_SPRINGY) window.CF_SPRINGY.cancelModal();
+        else if (overlay.id === "springyOverrideOverlay" && window.CF_SPRINGY) window.CF_SPRINGY.cancelOverride();
         else closeOverlay(overlay.id);
       });
     });
@@ -2518,6 +2876,16 @@
         if (!$("colorOverlay").hidden) { closeColorModal(false); return; }
         if (!$("namingOverlay").hidden) { closeNaming(false); return; }
         if (!$("messageOverlay").hidden) { closeOverlay("messageOverlay"); return; }
+        if (!$("springyOverrideOverlay").hidden) {
+          if (window.CF_SPRINGY) window.CF_SPRINGY.cancelOverride();
+          else closeOverlay("springyOverrideOverlay");
+          return;
+        }
+        if (!$("springyOverlay").hidden) {
+          if (window.CF_SPRINGY) window.CF_SPRINGY.cancelModal();
+          else closeOverlay("springyOverlay");
+          return;
+        }
         if (!$("themeOverlay").hidden) { closeOverlay("themeOverlay"); }
         return;
       }
@@ -2607,9 +2975,10 @@
     if (s.dimensionsLinked === undefined || s.dimensionsLinked === null) state.dimensionsLinked = Math.abs(bootWidth - bootHeight) < 0.01;
     else state.dimensionsLinked = s.dimensionsLinked === true || s.dimensionsLinked === "1" || s.dimensionsLinked === 1;
     state.presetDims[state.preset] = { width: state.width, height: state.height, linked: state.dimensionsLinked };
-    state.uiScale = clamp(Math.round(num(s.uiScale, 100)), 55, 100);
-    state.uiColumns = String(s.uiColumns) === "1" ? 1 : 2;
+    state.uiScale = clamp(Math.round(num(s.uiScale, 100)), 55, 160);
     state.uiCompact = s.uiCompact === true || s.uiCompact === "1" || s.uiCompact === 1;
+    state.uiColumnMode = normalizeColumnMode(s.uiColumnMode);
+    state.uiColumnLayout = normalizeColumnLayout(s.uiColumnLayout);
   }
 
   function boot() {
@@ -2635,6 +3004,27 @@
     setInterval(refreshSelection, 1600);
     window.addEventListener("focus", refreshSelection);
   }
+
+  function getExtensionPath() {
+    if (!HAS_CEP) return "";
+    try {
+      var p = cs.getSystemPath(SystemPath.EXTENSION);
+      return p ? String(p) : "";
+    } catch (err) {
+      return "";
+    }
+  }
+
+  /* Minimal bridge for the suite pages module (js/suite.js). */
+  window.CF_BRIDGE = {
+    callHost: callHost,
+    toast: toast,
+    showMessage: showMessage,
+    setHeaderPage: setHeaderPage,
+    refreshLayout: refreshResponsiveLayout,
+    getExtensionPath: getExtensionPath,
+    getMods: function () { return { shift: MODS.shift, alt: MODS.alt, ctrl: MODS.ctrl }; }
+  };
 
   document.addEventListener("DOMContentLoaded", function () {
     wireEvents();

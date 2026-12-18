@@ -254,21 +254,117 @@ REGRESSION CONTRACT
 | Integrated Stretch IK | PASS | PASS | Fresh Control Freaky Dev rig completes |
 
 
-## Layout controls and compact layout (pending runtime validation in AE)
+## Layout controls and compact layout (current build user-confirmed in AE on Windows, 18 Dec 2026; earlier granular rows retained for regression)
 
 | Test | Expected |
 |---|---|
 | Fixed footer | Status bar stays pinned at the bottom while the area above scrolls; footer controls stay full size at every zoom |
-| Size slider | 55–100%, step 1; smooth zoom with no layout jumps; double-click slider or readout resets to 100%; persists across panel reopen/AE restart |
-| Column toggle | 2/1 buttons switch layout immediately and persist; no automatic switch at narrow width; roomy single-column order is SHAPE → CONTROLLER → COLORS → NAMING → RIG |
-| Compact toggle | Shrink icon toggles roomy/compact with accent active state and persists; drag fields show W/H/Str/O labels in compact and full names in roomy |
-| Compact two-column | Top row: combined SHAPE card (picker + colour tile, stacked FILL/STROKE) beside stacked CONTROLLER card; below: full-width NAMING, full-width 4×2 RIG, stacked CREATE / EXTRACT. Content height is roughly 90% of roomy at the same SIZE |
-| Compact single-column | Wide shape card (picker | stacked FILL/STROKE | colour tile), stacked controller, naming, 4×2 RIG, stacked CREATE / EXTRACT. Height matches roomy single-column at 100/83/70/55% SIZE; no horizontal overflow at the 520 px minimum panel width |
-| Shape picker tile | Chevrons cycle shapes without opening the palette; picker icon press opens the undimmed 4×3 palette under the cursor; plain click keeps it open for click-select; press-drag-release selects the hovered tile on release and cancels when released outside; clicking the icon again, clicking outside or Esc closes; larger preview icon fills the tile |
-| Colour tile + quick popover | Compact colour tile opens the undimmed 3-column popover (8 palette colours, custom tile, RECENT when present); click-select and press-drag-release apply palette colours; recents restore and move to the front; custom tile opens the full COLOR modal |
+| Size slider | 55–160%, step 1, slider 100 px wide; 100% renders 15% larger than the previous baseline (`SIZE/100 × 1.15`) and 160% renders 1.84× zoom; smooth zoom with no layout jumps; double-click slider or readout resets to 100%; persists across panel reopen/AE restart; no horizontal overflow at 520 px panel width up to 160% |
+| Responsive columns | Workspace Auto uses two columns at ≥680/560/420 px effective width for Earlier/Balanced/Later in roomy and ≥430/340/260 px in compact; one column below; Balanced switches to single before the 8-swatch row wraps; SIZE down widens effective width and can switch to two columns; roomy single order is SHAPE → CONTROLLER → COLORS → NAMING → RIG |
+| Column cycle button | `#columnCycleBtn` left of Compact cycles Auto → One column → Two columns → Auto; simple `A` glyph in Auto, column glyphs in One/Two; tooltip/aria reflect state; manual One/Two get active accent and override width/SIZE; persists as `uiColumnLayout`; hidden on pages 2/3; compact follows same preset and manual overrides |
+| Swatch strip | Colour swatches stay on one row and shrink toward 22 px; when still too narrow both arrows appear and left/right scroll works with end-disable states; arrows hide when widened/compact; eyedropper stays pinned right; no vertical wrap |
+| Compact toggle | Shrink icon toggles roomy/compact with accent active state and persists; drag fields show W/H/Str/O labels in compact and full names in roomy; header/logo/wordmark/tabs and outer padding are identical to roomy and zoom does not change between modes; compact state survives switching to pages 2/3 and back |
+| Header | Slim fixed unscaled header outside the zoomed content (~39 px; SIZE changes never resize it); no subtitle; Coptic Eyes Latin sentence-case wordmark `Control Freaky` on page 1, `Freaky Controls` on pages 2/3; wordmark steps single-line → stacked two small lines (same header height) → hidden only at very narrow widths, with logo + tabs/Settings always visible |
+| Compact two-column | Top row: shape-only SHAPE card (picker with overlaid 32 px mode + eyedropper chips, 72 px preview) beside stacked CONTROLLER card; below: full-width NAMING, full-width 4×2 RIG, stacked CREATE / EXTRACT. Content height is roughly 90% of roomy at the same SIZE |
+| Compact single-column | Triggered automatically below 340 px effective width; full-width shape showcase card (150 px picker, 72 px preview, chips before the › chevron), stacked controller, naming, 4×2 RIG, stacked CREATE / EXTRACT; same zoom as compact two-column (no 1.7× boost) |
+| Shape picker tile | Chevrons cycle shapes without opening the palette; picker icon press opens the undimmed 4×3 palette under the cursor; plain click keeps it open for click-select; press-drag-release selects the hovered tile on release and cancels when released outside; clicking the icon again, clicking outside or Esc closes; larger preview icon fills the tile; mode chip shows Fill disc / Stroke ring in the current colour and toggles Fill ↔ Stroke; eyedropper chip opens the quick colour popover |
+| Colour chip + quick popover | Compact eyedropper chip inside the picker opens the undimmed 3-column popover (8 palette colours, custom tile, RECENT when present); click-select and press-drag-release apply palette colours; recents restore and move to the front; custom tile opens the full COLOR modal |
+| Appearance transform handles | In Edit Appearance, Offset X, Offset Y and Rotation show the boxed drag field with a bold vertical scrub line and subtle zero tick (no background fill); line moves as dragged and values type-edit as before; Scale keeps the filled drag bar; appearance preview/apply/restore work |
 | Top-aligned modals | COLOR modal opens near the top (48 px) in both roomy and compact; SETTINGS modal does the same; other modals stay centred |
+| Settings modal | Compact 390 px layout with one Theme dropdown + 5-swatch palette strip and Version + Check for Updates on one row; Advanced `<details>` collapsed by default; expanding shows one Column switch dropdown (Earlier / Balanced / Later), no numbers/helper text; changes update layout and persist across restart |
 | Borderless icons | Header settings icon and Edit Appearance reset icon have no border/background at rest and fill on hover |
 | Regression | Roomy layout at 100%, 2 columns matches the previous panel; colour modal, appearance editor and rig actions still work; no shortcut button/sheet remains and C/E/I/F/M keys do nothing outside inputs |
+
+## Build A - suite pages (pending runtime validation in AE)
+
+| Test | Expected |
+|---|---|
+| Tabs | Header 1/2/3 tabs switch Rigging, Utility, Animate; pages 2/3 hide workspace/actions and compact toggle but preserve compact/roomy state on return to page 1; header wordmark swaps to `FREAKY CONTROLS` on pages 2/3 |
+| Footer pages 2/3 | Only status, labels toggle and SIZE show; labels toggle hides tile labels, grows icons 24->32 px and persists; tiles have tight padding, 24 px icons/10.5 px labels, and switch to icon-left/label-right horizontally at 720 px width |
+| Anchored | 9 blended dots, hover-only highlight; click moves only the anchor point — artwork stays visually fixed on shape/precomp layers (unparented, rotated/scaled, parented) via 2D transform-chain anchor target + parent-space Position write; no persistent highlight; undo restores; at narrow widths the anchored card remains square and fully inside its track with no overlap from alignment buttons |
+| Butthead | Layout is one row Butt / Projecting / Round caps, Trim Paths + End Arrows below; click sets stroke cap; Shift sets miter/bevel/round join; undo restores |
+| Align grid | Top row Align Left/Center H/Align Right/Center in Comp (square + centered crosshair), bottom row Align Top/Center V/Align Bottom/New Null; scripts align without moving artwork |
+| New Null | With layers selected: green-labelled null created at average comp-space anchor; unparented selections keep null unparented; parented selections form P → Null → layer (null parented to the selected layer's original parent) and rely on AE's parent-offset calculation so artwork stays fixed even under rotated/scaled parents; nothing selected: null at comp center; no alerts on success |
+| Shape↔Mask | Click converts selected shape layer/group shapes (paths, rects, ellipses, polystars) to masks without selecting inner path row; Ctrl/Cmd (mask selected) opens Mask to Shapes Pro; Ctrl/Cmd preview shows alternate icon/label + key badge |
+| True Comp / Quick Renamer | True Comp Duplicator is active and duplicates comp hierarchy; Quick Renamer is SOON placeholder and only toasts Planned |
+| Script buttons | Every active Utility/Animate tile runs its imported script/menu command in AE; success stays silent (no alert/toast); errors open friendly modal with collapsed Technical details (original error + line); no stray top-level vars break later actions |
+| Springy tiles | Overshoot, Bounce, Loop, Wiggle and Squash are active (no SOON badge) and open their parameter modal after host selection validation |
+| Modifier previews | Holding Shift/Alt/Ctrl/Cmd visually swaps eligible tiles to alternate icon/label with key badge (caps joins, fill/stroke swap, Mask→Shape, unparent, matte, precomp, extend, fade markers); +5s Duration shows the Motion Dock 5s icon normally and the Motion Dock 10s icon with label +10s Duration while Ctrl/Cmd is held; releasing restores; clicks route modifiers |
+| Purge | Runs All Memory & Disk Cache command (with its confirmation) |
+| Curvy preview | Handles drag, presets apply, + saves a custom curve with generated icon; labelled SOON (preview only in this build) |
+| Planned tiles | SOON tiles toast Planned and execute nothing |
+| Toast | Top-center pill below header, pointer-events none, auto-hides; never blocks labels toggle or footer controls |
+| Regression | Page 1 rigging tools, compact/footer, modals and popovers work; tabs, labels toggle, Curvy and New Null icon (`square-dashed-plus`) intact; browser preview exercises all pages with mock host |
+
+## Springy (user-confirmed live in AE on macOS and Windows)
+
+| Test | Expected |
+|---|---|
+| Tiles | SPRINGY shows five active tiles (Overshoot, Bounce, Loop, Wiggle, Squash) with no SOON badge; clicks in browser preview show mock target and existing state |
+| Selection rules | No comp, no property, multiple selected properties, locked layer, non-numeric/color property, Springy control property and non-expression-capable property are rejected with the panel message modal and no Springy modal; Overshoot/Bounce/Loop require ≥2 keys; Wiggle works without keys; Squash requires Scale selected and Position moving (≥2 keys or expression) |
+| Modal | Context header reads property name on the first line and muted layer name on the second; numeric controls are filled drag fields with drag/keyboard/edit support; segmented choices and toggle switches update values; defaults match schema (Overshoot 50/50/2.5; Bounce 60/50; Loop Cycle/Loop In off; Wiggle 30/2/0 Off/Both/Jagged off; Squash 50/Follow); Cancel/×/Escape/backdrop close without changing the property; Escape inside edit cancels only the edit |
+| Existing helper | Selecting a property with any existing expression/control opens the modal with `This property already has an existing control.`; Apply opens the themed Override/Cancel prompt; Cancel returns to the modal with values intact; Override replaces the old Springy expression/control or external expression and leaves unrelated effects alone |
+| Apply / pseudo-effects | Apply adds the tool's Control Freaky pseudo-effect preset (`pseudo-effects/springy-*.ffx`, matchName `Pseudo/CFSpringy*`) through `layer.applyPreset()`; Effect Controls shows group `Springy - <Tool>` with the expected controls and starting values; expression starts with `// CF Springy <tool>` and evaluates with no error; controls let the user retune the motion in Effect Controls |
+| Reapply / switch tools | Reapplying the same tool reuses its effect and updates values; applying another Springy tool replaces the expression and removes the old Springy effect only when no other property on the layer uses it; selection is restored after apply |
+| Errors / busy | Failed inspect/apply shows the panel message modal with collapsed technical details; while apply runs, Apply reads `APPLYING…` and fields/buttons are disabled; Cancel/Escape are ignored while busy; one undo restores the previous property expression/effect state |
+| Browser preview | `js/springy.js` modal, drag fields, popups/checkboxes, existing helper, Override/Cancel flow, Escape/backdrop, busy state, errors and focus return pass headless Brave UI checks without console errors |
+| Live AE | User-confirmed working on macOS (Springy applied presets, grouped Effect Controls appeared, expression playback worked) and on Windows in Control Freaky Dev (18 Dec 2026) |
+
+## Springy modal polish + removal (user-confirmed live in After Effects on Windows, 18 Dec 2026)
+
+| Test | Expected |
+|---|---|
+| Context header | Springy modal shows the property name as the bold first line and the layer name as the muted second line above a thin divider; no bordered field box remains; long names truncate with ellipsis; missing layer name hides the second line |
+| Segmented choices | Loop Mode shows Cycle / Ping-pong / Offset / Continue in one full-width segmented row; Wiggle Axis shows Both / X / Y; Squash Direction shows Follow / Vertical; uppercase label sits above the track; click, Tab and arrow keys change selection; active segment uses accent fill; legible in Graphite and Dark Fantasy |
+| Toggle switches | Loop In and Jagged render as themed flat switches (off = input track + soft knob, on = accent track + on-accent knob); whole row toggles; Space toggles when focused; focus ring visible |
+| Regression defaults | Loop Mode defaults to Cycle, Loop In off; Wiggle Axis defaults to Both, Jagged off; Squash Direction defaults to Follow; applying each tool still writes the same values to Effect Controls |
+| Existing helper | Opening a Springy modal on a property with a Springy control shows the helper text and a REMOVE link; opening on a non-Springy expression shows the helper text without REMOVE |
+| Modal REMOVE | Pressing REMOVE clears the expression and removes the unused Springy effect, closes the modal and shows the `Springy removed` toast; while working the link and actions are disabled |
+| Alt+click tile | Holding Alt/⌥ visually swaps every Springy tile to `Remove Springy` with an Alt/⌥ badge and trash icon; releasing restores icon/label/tooltip; Alt+clicking any tile removes the selected property's Springy control (even if another tool applied it) |
+| Removal scope | Removing one property's Springy expression keeps the Springy effect when another property on the same layer still uses it; removes the effect when no property uses it; never touches an unrelated user expression (shows message modal instead); no Springy control on the property shows the message modal |
+| Undo | One Ctrl/Cmd+Z after removal restores both the expression and the Springy effect |
+| Browser preview | Mock host supports `springyRemove`; Alt+click and modal REMOVE work in `index.html` without console errors |
+
+## Compact shape-only card + corner chips (user-confirmed live in After Effects on Windows, 18 Dec 2026)
+
+| Test | Expected |
+|---|---|
+| Shape-only card | In compact view the SHAPE card contains only the shape picker; no FILL / STROKE buttons and no large colour tile remain; `#modeRow` and `.colors-panel` are hidden; roomy view keeps preset grid, FILL / STROKE row, swatch strip, eyedropper and hex untouched |
+| Corner chips | Two identical 32 × 32 px chips overlay the picker top-right: mode chip left (`right: 44px`) and eyedropper colour chip right (`right: 6px`), 6 px gap; circular corners, 1 px border, input background, 18 px icons |
+| Mode chip | Circle inherits the selected colour; solid disc = Fill, ring = Stroke; hovering shows `Paint mode: … — click to switch to …`; clicking toggles Fill ↔ Stroke, updates the shape preview (fill/stroke paths) and keeps the roomy FILL / STROKE buttons in sync |
+| Colour chip | Eyedropper icon in theme text/white (not tinted by the selected colour); clicking opens the quick colour popover anchored to the chip; custom tile opens COLOR modal; picking palette/recent updates shape preview and mode chip colour; tooltip reads `Current color #RRGGBB — click to choose` |
+| Two-column layout | Picker stretches to the card height (~176 px at 540 px panel), 72 px preview centred, chips overlaid top-right; the `>` chevron keeps its position but its hit area is trimmed to a centred 44 px band so it never overlaps the chips |
+| Single-column layout | Picker min-height 150 px (~147 px rendered at 100% page zoom) with 72 px preview; order left → right is `[mode chip] [colour chip] ›` (colours right 32 px, mode right 70 px, chevron right 0) with 6 px gaps and no overlap; card height ~161 px, balanced with the controller card |
+| Switching modes | Toggling Compact off returns `#currentSwatchBtn` to `.color-row` before `.swatch-strip`, hides the mode chip and restores roomy layout; toggling back on moves it into the picker again; colour/popover/state remain in sync |
+| Regression | Shape chevrons, shape popover open/click-select/drag-release, Ctrl/Cmd recolour, COLOR modal, panel themes (Graphite + Dark Fantasy), page 1 zoom 85% and SIZE range all still behave; browser preview has no console errors |
+
+## Dark Fantasy theme, sentence-case wordmark and SIZE 55–160% (user-confirmed live in After Effects on Windows, 18 Dec 2026)
+
+| Test | Expected |
+|---|---|
+| Theme dropdown | Settings → Appearance shows one Theme row with dropdown (Graphite, Dark Fantasy) + 5-swatch palette strip; selecting a theme applies it live and persists as `theme`; no theme card grid and no display-font dropdown exist |
+| Graphite untouched | Selecting Graphite restores the original palette, fonts (Baloo 2 / McLaren / Coptic Eyes for headings + wordmark), flat theme and controls; logo stays pink |
+| Dark Fantasy look | Body has `data-cf-theme="dark-fantasy"`: neutral grey background (#191818) with subtle texture, panels #252323, controls #302d2c, grey-taupe frames, warm-grey text #d3c6b8, MedievalSharp headings/buttons, double outlines on panels, ornate pixel-corner modals with diamond divider, wine EXTRACT / grey-taupe CREATE |
+| Category colours | Dark Fantasy suite pages keep distinct retro-vibrant colours: blue #4a93c4 (Anchor & Align / Curvy / Keys & Ease), orange #d18a4c (Shape), rose #cf6f96 (Project / Timing), red #c0504a (System), brass #d4b35a (Springy), violet #a07fd6 (Special Effects); solver accent green-teal #3f9f88 |
+| Display font scope | MedievalSharp applies only inside Dark Fantasy (panel titles, modal headings, suite headings, buttons, Theme row label); wordmark stays Coptic Eyes Latin; body copy stays Baloo 2; Graphite never uses MedievalSharp |
+| Wordmark | Header reads `Control Freaky` on page 1 and `Freaky Controls` on pages 2/3 in every theme; Dark Fantasy colours it two-tone (#c8b7a6 + #e0d8cf), Graphite keeps its normal text colour |
+| Logo | The rose logo keeps its original pink (#ff5f8f, border rgba(255,95,143,.38)) in both Graphite and Dark Fantasy — switching themes never changes it |
+| Migration | Saved old theme names (Midnight Blue, Plum, Light Parchment, Slate, Sage, Warm Graphite, Espresso, Terminal) load as Graphite without error |
+| Font bundle | `fonts/MedievalSharp-latin.woff2` + `OFL-MedievalSharp.txt` are embedded in Dev/builder output (fonts count 7) and the heading font renders in CEP |
+| SIZE range | Slider min 55 / max 160 / step 1; setting 160% shows `160%` and zoom 1.84; 100% shows zoom 1.15 exactly as before; double-click slider or readout resets to 100% and persists |
+| High zoom layout | At 520 px panel width, 160% falls to a single column with vertical scrolling and no horizontal overflow; header/footer stay full size; modals/popovers remain usable; returning to 100% restores two-column Auto when width allows |
+| Browser preview | `index.html` preview shows the dropdown, live switching, pink logo in both themes, sentence-case wordmark, SIZE 160% and no console errors |
+
+## Panel balance — page 1 at 85% of suite pages (user-confirmed live in After Effects on Windows, 18 Dec 2026)
+
+| Test | Expected |
+|---|---|
+| Page 1 zoom | At SIZE 100%, page 1 `#appContent.style.zoom` is `0.9775` (85% of pages 2/3's `1.15`); panels 2/3 stay `1.15`; header, footer and modals are unscaled |
+| Shared slider | SIZE slider still runs 55–160% with one shared value and label across all three tabs; 160% gives page 1 zoom `1.564` and pages 2/3 `1.84`; 55% gives page 1 `0.5381` and pages 2/3 `0.633`; double-click still resets to 100% |
+| Tab switching | Switching 1 → 2 → 3 → 1 updates `#appContent` zoom immediately (no slider change), columns re-evaluate on page 1, and returning to page 1 restores its 85% factor |
+| Columns | With Auto columns on page 1 at SIZE 100%, a panel around 600 px wide can use two columns (page 1 effective width is larger at 85%); at 520 px it stays one column; manual One/Two overrides still win; no horizontal overflow at 520 px from 55% to 160% |
+| Typography balance | Page 1 panel titles read visually level with suite section headings in both themes: Graphite `.panel-title` 12 px (vs suite heading 10 px × 1.15 zoom); Dark Fantasy `.panel-title` 14.5 px (vs suite heading 12.5 px × 1.15); naming `.text`/`.select` are 12 px; drag labels/values/hints stay legible; modals/other pages keep their existing sizes |
+| Regression | Page 2/3 layouts unchanged at every SIZE value; Graphite/Dark Fantasy switching, Springy modals, drawers and popovers still behave; browser preview has no console errors |
 
 ## B4 UI polish (pending runtime validation)
 

@@ -12,7 +12,7 @@ const FIXED = [
   'css/styles.css',
   'js/CSInterface.js',
   'js/config.js',
-  'js/main.js',
+  'js/main.js','js/suite.js','js/springy.js',
   'js/shapes.js',
   'js/paint-icons.js',
   'jsx/host.jsx',
@@ -43,6 +43,8 @@ const fonts = walk('fonts').sort();
 fonts.forEach(function (file) { files.push(file); });
 const icons = walk('icons').sort();
 icons.forEach(function (file) { files.push(file); });
+const presets = walk('pseudo-effects').sort();
+presets.forEach(function (file) { files.push(file); });
 
 const contents = {};
 files.forEach(function (rel) {
@@ -152,6 +154,7 @@ fs.writeFileSync(ps1, '\ufeff' + script, 'utf8');
 console.log('Embedded files:', files.length);
 console.log('Fonts:', fonts.length);
 console.log('Icons:', icons.length);
+console.log('Springy presets:', presets.length);
 console.log('Builder size:', fs.statSync(txt).size, 'bytes');
 console.log('Wrote', txt);
 console.log('Wrote', ps1);
