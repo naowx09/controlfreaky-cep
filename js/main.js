@@ -158,31 +158,43 @@
   ];
   var DEFAULT_COLOR = [0.157, 0.843, 0.957];
   var DEFAULT_SIZE = 35, DEFAULT_STROKE = 3, DEFAULT_OPACITY = 75, DEFAULT_RADIUS = 14;
+  var PRESET_DIMS_MIGRATION_KEY = "cfPresetDimsDefaultsV1";
+  var UI_SCALE_REBASE_KEY = "cfUiScaleRebase100V1";
 
   var PRESET_KEYS = ["circle", "roundedRect", "arrowCross", "arrowDouble", "arrowRound", "arrow", "eye", "mouth", "head", "hand", "foot", "settings"];
   var PREVIEW_SCALE = { foot: 1.22, arrowDouble: 1.14 };
 
   var RIG_BUTTONS = [
-    { id: "rigcreate", icon: "rigcreate", label: "CREATE RIG",
-      hint: "Create Rig", shiftHint: "Duplicate Limb", altHint: "Remove Rig",
+    { id: "rigcreate", icon: "rigcreate", label: "Create Rig",
+      hint: "Create an IK/FK rig on the selection",
+      shiftLabel: "Duplicate Limb", shiftHint: "Duplicate the selected limb",
+      altLabel: "Remove Rig", altHint: "Remove the rig from the selection",
       shiftBadge: "copy", altDestructive: true },
-    { id: "toik", icon: "solverik", label: "WORK IN IK",
-      hint: "Work in IK", shiftHint: "Match FK to IK" },
-    { id: "tofk", icon: "solverfk", label: "WORK IN FK",
-      hint: "Work in FK", shiftHint: "Match IK to FK" },
-    { id: "attachment", icon: "attachmentpin", label: "ATTACHMENT",
-      hint: "Attachment", altHint: "Remove Attachment", altDestructive: true },
-    { id: "jointpads", icon: "jointpads", label: "JOINT PADS",
-      hint: "Joint Pads", shiftHint: "Align Anchor", shiftIcon: "anchoralign" },
-    { id: "parent", icon: "parent", label: "PARENTING",
-      hint: "Parenting", shiftHint: "Chain Layers", shiftIcon: "chain",
-      altHint: "Remove Parenting", altDestructive: true },
-    { id: "replace", icon: "replace", label: "APPEARANCE",
-      hint: "Appearance", shiftHint: "Replace Shapes", shiftIcon: "replacepen",
-      ctrlHint: "Recolor Controllers", ctrlColor: true },
-    { id: "tag", icon: "visibility", label: "CONTROLLERS",
-      hint: "Show / Hide Controllers", shiftIcon: "tag", shiftHint: "Tag Controllers",
-      altIcon: "tag", altHint: "Untag Controllers", altDestructive: true }
+    { id: "toik", icon: "solverik", label: "Work in IK",
+      hint: "Preserve pose and switch limb to IK",
+      shiftLabel: "Match FK to IK", shiftHint: "Match FK to IK without switching" },
+    { id: "tofk", icon: "solverfk", label: "Work in FK",
+      hint: "Preserve pose and switch limb to FK",
+      shiftLabel: "Match IK to FK", shiftHint: "Match IK to FK without switching" },
+    { id: "attachment", icon: "attachmentpin", label: "Attachment",
+      hint: "Attach selected artwork to its controller",
+      altLabel: "Remove Attachment", altHint: "Remove the selected attachment", altDestructive: true },
+    { id: "jointpads", icon: "jointpads", label: "Joint Pads",
+      hint: "Create joint pads on the selected limb",
+      shiftLabel: "Align Anchor", shiftHint: "Align the anchor to the target pad",
+      shiftIcon: "anchoralign" },
+    { id: "parent", icon: "parent", label: "Parenting",
+      hint: "Parent selection to the last selected layer",
+      shiftLabel: "Chain Layers", shiftHint: "Chain selected layers, path points or puppet pins", shiftIcon: "chain",
+      altLabel: "Unparent", altHint: "Unparent selected layers", altIcon: "unparent" },
+    { id: "replace", icon: "replace", label: "Appearance",
+      hint: "Edit this controller's appearance",
+      shiftLabel: "Replace Shapes", shiftHint: "Replace shapes with current style", shiftIcon: "replacepen",
+      ctrlLabel: "Recolor Controllers", ctrlHint: "Recolor selected controllers", ctrlColor: true },
+    { id: "tag", icon: "visibility", label: "Controllers",
+      hint: "Show or hide selected controllers",
+      shiftLabel: "Tag Controllers", shiftHint: "Tag selected controllers", shiftIcon: "tag",
+      altLabel: "Untag Controllers", altHint: "Untag selected controllers", altIcon: "tag", altDestructive: true }
   ];
   var RIG_BY_ID = {};
   RIG_BUTTONS.forEach(function (def) { RIG_BY_ID[def.id] = def; });
@@ -209,7 +221,9 @@
     theme: "Graphite",
     dimensionsLinked: true,
     uiScale: 100,
+    uiScaleAuto: true,
     uiCompact: false,
+    uiFooterHidden: false,
     uiColumnMode: "balanced",
     uiColumnLayout: "auto"
   };
@@ -252,6 +266,43 @@
     color: DEFAULT_COLOR.slice(0), mode: "stroke", offset: [0, 0], visualRotation: 0, visualScale: 100
   };
   var mockSpringy = {};
+  var mockCurvyImportIndex = 0;
+  function mockCurvyAutoNodes(points) {
+    var list = points.map(function (p) { return { t: p[0], v: p[1] }; });
+    var n = list.length, h = [], d = [], slopes = [], i;
+    for (i = 0; i < n - 1; i++) {
+      h[i] = Math.max(1e-6, list[i + 1].t - list[i].t);
+      d[i] = (list[i + 1].v - list[i].v) / h[i];
+    }
+    if (n === 2) { slopes = [d[0], d[0]]; }
+    else {
+      slopes[0] = 0; slopes[n - 1] = 0;
+      for (i = 1; i < n - 1; i++) {
+        if (d[i - 1] * d[i] <= 0) slopes[i] = 0;
+        else {
+          var w1 = 2 * h[i] + h[i - 1], w2 = h[i] + 2 * h[i - 1];
+          slopes[i] = (w1 + w2) / (w1 / d[i - 1] + w2 / d[i]);
+        }
+      }
+    }
+    var out = [];
+    for (i = 0; i < n; i++) {
+      var prevDt = i > 0 ? list[i].t - list[i - 1].t : 0;
+      var nextDt = i < n - 1 ? list[i + 1].t - list[i].t : 0;
+      out.push({
+        t: list[i].t, v: list[i].v,
+        hi: i > 0 ? [prevDt / 3, slopes[i] * prevDt / 3] : [0, 0],
+        ho: i < n - 1 ? [nextDt / 3, slopes[i] * nextDt / 3] : [0, 0]
+      });
+    }
+    return out;
+  }
+  var mockCurvyImports = [
+    { source: "Opacity", keys: 4, points: [[0, 0], [0.24, -0.08], [0.62, 1.12], [1, 1]] },
+    { source: "Position", keys: 5, points: [[0, 0], [0.22, -0.12], [0.58, 1.12], [0.82, 0.97], [1, 1]] },
+    { source: "Scale", keys: 3, points: [[0, 0], [0.5, 1.2], [1, 1]] },
+    { source: "Rotation", keys: 2, simple: [0, 0, 0.58, 1] }
+  ];
 
   function mockOk(data) {
     data = data || {};
@@ -287,7 +338,7 @@
           recentColors: formatRecentColors(state.recentColors),
           presetDims: formatPresetDims(currentPresetDims()),
           theme: state.theme, dimensionsLinked: state.dimensionsLinked,
-          uiScale: state.uiScale, uiCompact: state.uiCompact, uiColumnMode: state.uiColumnMode, uiColumnLayout: state.uiColumnLayout
+          uiScale: state.uiScale, uiScaleAuto: state.uiScaleAuto, uiCompact: state.uiCompact, uiFooterHidden: state.uiFooterHidden, uiColumnMode: state.uiColumnMode, uiColumnLayout: state.uiColumnLayout
         }
       });
     }
@@ -374,6 +425,48 @@
       delete mockSpringy[removeKey];
       return mockOk({ summary: "Springy removed" });
     }
+    if (action === "curvyApply") {
+      var curvyCurve = payload.curve;
+      if (!(curvyCurve instanceof Array) || curvyCurve.length < 4) {
+        return Promise.resolve({ ok: false, error: "The Curvy curve is not valid.", selection: MOCK_SELECTION });
+      }
+      return mockOk({ summary: "Curvy applied to selected keyframes (preview)", eased: 2, properties: 1, skippedRoving: 0 });
+    }
+    if (action === "curvyApplyMulti") {
+      var curvyNodes = payload.nodes;
+      if (!(curvyNodes instanceof Array) || curvyNodes.length < 2 || curvyNodes.length > 12) {
+        return Promise.resolve({ ok: false, error: "The Multi curve is not valid.", selection: MOCK_SELECTION });
+      }
+      var curvyInserted = Math.max(0, curvyNodes.length - 2);
+      return mockOk({
+        summary: curvyInserted > 0
+          ? "Multi curve applied · " + curvyInserted + " key" + (curvyInserted === 1 ? "" : "s") + " inserted (preview)"
+          : "Multi curve applied to 1 property (preview)",
+        inserted: curvyInserted,
+        replaced: 0,
+        properties: 1,
+        skippedRoving: 0,
+        warnings: []
+      });
+    }
+    if (action === "curvyImport") {
+      var mockImp = mockCurvyImports[mockCurvyImportIndex % mockCurvyImports.length];
+      mockCurvyImportIndex++;
+      var mockImpNodes = mockImp.points
+        ? mockCurvyAutoNodes(mockImp.points)
+        : [
+            { t: 0, v: 0, hi: [0, 0], ho: [mockImp.simple[0], mockImp.simple[1]] },
+            { t: 1, v: 1, hi: [1 - mockImp.simple[2], 1 - mockImp.simple[3]], ho: [0, 0] }
+          ];
+      return mockOk({
+        summary: "Loaded easing from " + mockImp.source + " · " + mockImp.keys + " keys (mock)",
+        nodes: mockImpNodes,
+        kind: mockImpNodes.length === 2 ? "simple" : "multi",
+        source: mockImp.source,
+        keyCount: mockImp.keys,
+        warnings: []
+      });
+    }
     if (action === "getAppearance") {
       var a = mockAppearance;
       return mockOk({
@@ -388,8 +481,12 @@
     if (action === "applyAppearance" || action === "commitAppearance") {
       return mockOk({ summary: mockApplyAppearance(payload.options) });
     }
+    if (action === "chainLayers") {
+      if (payload.confirmed) return mockOk({ summary: payload.useNulls === false ? "Preview mode - controllers chained (mock)" : "Preview mode - nulls chained (mock)" });
+      return mockOk({ summary: "Preview mode - Chain Layers applied (mock)" });
+    }
     if (action === "parent" || action === "jointPads" || action === "attachment" || action === "tag" || action === "replace") {
-      return mockOk({ summary: "Preview mode — " + action + " applied (mock)" });
+      return mockOk({ summary: "Preview mode - " + action + " applied (mock)" });
     }
     return mockOk({ summary: "Preview mode — " + action + " (mock)" });
   }
@@ -397,11 +494,6 @@
   /* --------------------------------------------------------------------------
      Theme
      -------------------------------------------------------------------------- */
-  function panelLuminance(theme) {
-    var p = theme.panel;
-    return (p[0] + p[1] + p[2]) / 3;
-  }
-
   function applyTheme(name, persist) {
     name = normalizeThemeName(name);
     state.theme = name;
@@ -432,7 +524,6 @@
      Updates
      -------------------------------------------------------------------------- */
   var updateInfo = null;
-  var manualUpdateInfo = null;
   var appVersion = "";
   var updateCheckBusy = false;
 
@@ -455,13 +546,6 @@
   function currentVersion() {
     var cfg = window.CF_CONFIG || {};
     return appVersion || cfg.version || "0.0.0";
-  }
-
-  function nextVersion() {
-    var parts = versionParts(currentVersion());
-    while (parts.length < 3) parts.push(0);
-    parts[2] = (parts[2] || 0) + 1;
-    return parts.slice(0, 3).join(".");
   }
 
   function hideUpdateBanner() {
@@ -531,79 +615,30 @@
       .catch(function () {});
   }
 
-  function showUpdateStatus(state, info) {
-    var box = $("updateStatus");
-    var title = $("updateStatusTitle");
-    var body = $("updateStatusBody");
-    var download = $("manualUpdateDownloadBtn");
-    var retry = $("manualRetryBtn");
-    box.hidden = false;
-    box.className = "update-status " + state;
-    download.hidden = true;
-    retry.hidden = true;
-    if (state === "checking") {
-      title.textContent = "Checking for updates…";
-      body.textContent = "";
-    } else if (state === "ok") {
-      title.textContent = "You're up to date";
-      body.textContent = currentVersion() + " is the latest version.";
-    } else if (state === "available") {
-      title.textContent = "Update available";
-      body.textContent = info.version + " is available. You're on " + currentVersion() + ".";
-      download.hidden = false;
-    } else {
-      title.textContent = "Couldn't check for updates";
-      body.textContent = "Check your connection and try again.";
-      retry.hidden = false;
-    }
-  }
-
-  function manualCheckForUpdates() {
+  /* Manual check from the header settings menu: progress toast, up-to-date
+     toast, existing update banner when a newer release exists, or an error modal. */
+  function checkUpdatesFromMenu() {
     if (updateCheckBusy) return;
     updateCheckBusy = true;
-    var button = $("checkUpdatesBtn");
-    button.disabled = true;
-    button.textContent = "CHECKING...";
-    showUpdateStatus("checking");
+    var localVersion = currentVersion();
+    toast("Checking for updates\u2026");
     fetchUpdateManifest()
       .then(function (info) {
         if (!info || !info.version) throw new Error("Invalid update manifest.");
-        if (versionIsNewer(info.version, currentVersion())) {
-          manualUpdateInfo = info;
-          showUpdateStatus("available", info);
+        if (versionIsNewer(info.version, localVersion)) {
           showUpdateBanner(info);
         } else {
-          manualUpdateInfo = null;
-          showUpdateStatus("ok");
+          toast("Control Freaky v" + localVersion + " is up to date");
         }
       })
       .catch(function () {
-        manualUpdateInfo = null;
-        showUpdateStatus("error");
+        var btn = $("themeBtn");
+        if (btn) { try { btn.focus(); } catch (e) {} }
+        showMessage("CONTROL FREAKY", "Couldn't check for updates. Check your connection and try again.");
       })
       .then(function () {
         updateCheckBusy = false;
-        button.disabled = false;
-        button.textContent = "CHECK FOR UPDATES";
       });
-  }
-
-  function renderSoftwareInfo() {
-    var cfg = window.CF_CONFIG || {};
-    $("softwareVersion").textContent = currentVersion();
-    $("devTesting").hidden = cfg.dev !== true;
-    $("updateStatus").hidden = true;
-    if (cfg.dev === true) $("simulateUpdateBtn").textContent = "SIMULATE " + nextVersion() + " UPDATE";
-  }
-
-  function simulateUpdate() {
-    var cfg = window.CF_CONFIG || {};
-    var info = { version: nextVersion(), releaseUrl: cfg.releasesUrl || "" };
-    manualUpdateInfo = info;
-    showUpdateStatus("available", info);
-    $("updateStatusTitle").textContent = "Update available (simulated)";
-    $("updateStatusBody").textContent = info.version + " is a simulated update. You're on " + currentVersion() + ".";
-    showUpdateBanner(info);
   }
 
   function currentMods() {
@@ -617,7 +652,48 @@
     return def.icon;
   }
 
+  function rigSolversCurrent() {
+    return lastIkBlend || "";
+  }
+
+  function rigLabelFor(def, mods) {
+    if (def.id === "toik" || def.id === "tofk") {
+      if (mods.shift) return def.shiftLabel || (def.id === "toik" ? "Match FK to IK" : "Match IK to FK");
+      var mode = rigSolversCurrent();
+      if (def.id === "toik") {
+        if (mode === "ik") return "IK Mode";
+        if (mode === "fk" || mode === "mixed") return "Switch to IK";
+        return "Work in IK";
+      }
+      if (mode === "fk") return "FK Mode";
+      if (mode === "ik" || mode === "mixed") return "Switch to FK";
+      return "Work in FK";
+    }
+    if (mods.alt && def.altLabel) return def.altLabel;
+    if (mods.ctrl && def.ctrlLabel) return def.ctrlLabel;
+    if (mods.shift && def.shiftLabel) return def.shiftLabel;
+    return def.label;
+  }
+
   function rigHintFor(def, mods) {
+    if (def.id === "toik" || def.id === "tofk") {
+      var mode = rigSolversCurrent();
+      if (mods.shift) {
+        return def.id === "toik"
+          ? "Match FK to IK without switching"
+          : "Match IK to FK without switching";
+      }
+      if (def.id === "toik") {
+        if (mode === "ik") return "IK mode is active";
+        if (mode === "fk") return "Match and switch FK to IK";
+        if (mode === "mixed") return "Match and switch mixed rig to IK";
+        return "Preserve pose and switch limb to IK";
+      }
+      if (mode === "fk") return "FK mode is active";
+      if (mode === "ik") return "Match and switch IK to FK";
+      if (mode === "mixed") return "Match and switch mixed rig to FK";
+      return "Preserve pose and switch limb to FK";
+    }
     if (mods.alt && def.altHint) return def.altHint;
     if (mods.ctrl && def.ctrlHint) return def.ctrlHint;
     if (mods.shift && def.shiftHint) return def.shiftHint;
@@ -665,37 +741,29 @@
     return badge;
   }
 
-  function paintIcon(color, tone) {
-    var mask = window.CF_PAINT_MASKS && window.CF_PAINT_MASKS[tone];
-    if (!mask) return null;
-    var icon = document.createElement("i");
-    icon.className = "paint-icon";
-    icon.setAttribute("aria-hidden", "true");
-    icon.style.color = rgb01(color);
-    var url = 'url("' + mask + '")';
-    icon.style.webkitMaskImage = url;
-    icon.style.maskImage = url;
-    var lum = 0.2126 * color[0] + 0.7152 * color[1] + 0.0722 * color[2];
-    icon.style.filter = lum < 0.35
-      ? "drop-shadow(0 0 1px rgba(255,255,255,.65))"
-      : "drop-shadow(0 0 1px rgba(0,0,0,.8))";
-    return icon;
+  function rigSvgFor(kind) {
+    return window.CF_RIG_SVG ? window.CF_RIG_SVG(kind) : "";
+  }
+
+  function syncRigIcon(icon, kind) {
+    if (!icon) return;
+    if (icon.getAttribute("data-kind") !== kind) {
+      icon.setAttribute("data-kind", kind);
+      icon.innerHTML = rigSvgFor(kind);
+    }
   }
 
   function updateRigIcons() {
-    var theme = THEMES[state.theme] || THEMES["Graphite"];
-    var tone = panelLuminance(theme) > 0.55 ? "dark" : "light";
     var mods = currentMods();
     $$(".rig-btn").forEach(function (btn) {
       var def = RIG_BY_ID[btn.getAttribute("data-rig")];
       if (!def) return;
       var kind = rigIconKind(def, mods);
-      var img = btn.querySelector("img");
-      if (img) {
-        img.style.visibility = "";
-        img.setAttribute("data-kind", kind);
-        var src = "icons/" + kind + "_" + tone + ".png";
-        if (img.getAttribute("src") !== src) img.src = src;
+      var icon = btn.querySelector(".rig-svg-icon");
+      syncRigIcon(icon, kind);
+      if (icon) {
+        var tint = (mods.ctrl && def.ctrlColor) ? rgb01(state.color) : "";
+        if (icon.style.color !== tint) icon.style.color = tint;
       }
       btn.classList.toggle("destructive", rigDestructive(def, mods));
       var overlay = btn.querySelector(".rig-overlay");
@@ -707,13 +775,6 @@
           if (mods.shift && !mods.alt) badgeKind = "equals";
         } else if (!mods.alt && mods.shift && def.shiftBadge === "copy") {
           badgeKind = "copy";
-        } else if (!mods.alt && !mods.shift && mods.ctrl && def.ctrlColor) {
-          var brush = paintIcon(state.color, tone);
-          if (brush) {
-            overlay.classList.add("show");
-            if (img) img.style.visibility = "hidden";
-            overlay.appendChild(brush);
-          }
         } else if (rigDestructive(def, mods)) {
           badgeKind = "remove";
         }
@@ -722,9 +783,15 @@
           overlay.appendChild(rigBadge(badgeKind));
         }
       }
-      btn.setAttribute("data-tip", rigHintFor(def, mods));
-      if (hoveredRig === def.id) $("rigHint").textContent = rigHintFor(def, mods);
+      var labelEl = btn.querySelector(".rig-label");
+      var labelText = rigLabelFor(def, mods);
+      if (labelEl && labelEl.textContent !== labelText) labelEl.textContent = labelText;
+      if (btn.getAttribute("aria-label") !== labelText) btn.setAttribute("aria-label", labelText);
+      var hint = rigHintFor(def, mods);
+      btn.setAttribute("data-tip", hint);
+      if (hoveredRig === def.id) $("rigHint").textContent = hint;
     });
+    refreshTitleHint();
     refreshTooltip();
   }
 
@@ -1083,11 +1150,10 @@
     state.preset = key;
     var dims = state.presetDims[key];
     if (!dims) {
-      /* First use of this shape: Rounded Rect starts as a wide rectangle,
-         every other shape inherits the size currently in the panel. */
-      dims = key === "roundedRect"
-        ? defaultDimsForPreset(key)
-        : { width: state.width, height: state.height, linked: state.dimensionsLinked };
+      /* First use of a shape always starts from that shape's own default:
+         Rounded Rect 100 x 60 unlinked, every other shape 35 x 35 linked.
+         Later edits are remembered per shape in state.presetDims. */
+      dims = defaultDimsForPreset(key);
       state.presetDims[key] = dims;
     }
     state.width = clamp(dims.width, 1, 200);
@@ -1169,6 +1235,7 @@
 
   function renderRig() {
     hideTooltip();
+    clearTitleHint();
     var grid = $("rigGrid");
     grid.innerHTML = "";
     RIG_BUTTONS.forEach(function (def) {
@@ -1176,15 +1243,21 @@
       btn.type = "button";
       btn.className = "rig-btn";
       btn.setAttribute("data-rig", def.id);
-      btn.setAttribute("data-tip", def.hint);
-      var img = document.createElement("img");
-      img.setAttribute("data-kind", def.icon);
-      img.alt = def.label;
-      img.draggable = false;
-      btn.appendChild(img);
+      btn.setAttribute("data-tip", rigHintFor(def, currentMods()));
+      btn.setAttribute("aria-label", rigLabelFor(def, currentMods()));
+      var icon = document.createElement("span");
+      icon.className = "rig-svg-icon";
+      icon.setAttribute("data-kind", def.icon);
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = rigSvgFor(def.icon);
+      btn.appendChild(icon);
       var overlay = document.createElement("span");
       overlay.className = "rig-overlay";
       btn.appendChild(overlay);
+      var label = document.createElement("span");
+      label.className = "rig-label";
+      label.textContent = rigLabelFor(def, currentMods());
+      btn.appendChild(label);
       btn.addEventListener("mouseenter", function () {
         hoveredRig = def.id;
         $("rigHint").textContent = rigHintFor(def, currentMods());
@@ -1222,18 +1295,32 @@
 
   function setIkBlend(mode) {
     updateSolverHighlight(mode);
+    if ($("rigGrid") && $("rigGrid").children.length) updateRigIcons();
   }
 
   /* --------------------------------------------------------------------------
      Responsive layout
      -------------------------------------------------------------------------- */
-  var UI_BASE_ZOOM = 1.15;          /* 100% SIZE is 15% larger than the old baseline */
-  var PAGE1_ZOOM_FACTOR = 0.85;     /* Panel 1 (Rigging) sits at 85% of the suite pages at the same SIZE */
-  var ROOMY_COLUMN_THRESHOLDS = { early: 680, balanced: 560, later: 420 };
-  var COMPACT_COLUMN_THRESHOLDS = { early: 430, balanced: 340, later: 260 };
-  var APP_CONTENT_MAX_WIDTH = 920;
-  var APP_CONTENT_SIDE_PADDING = 20;
+  /* Per-layout, per-page zoom factors at SIZE 100%.
+     Vertical (<720 px): matches the compact suite layout and the 89 / 96 / 89 look.
+     Wide (>=720 px): Panel 1 stays single-column; pages 2/3 use the wide row
+     layout and all three natural heights line up (~820 px at 875 px wide). */
+  var ZOOM_TABLE = {
+    vertical: { "1": 0.870, "2": 1.104, "3": 1.0235 },
+    wide: { "1": 1.007, "2": 1.2535, "3": 0.989 }
+  };
+  var WIDE_BREAKPOINT = 720;
+  var SCALE_MIN = 72;
+  var SCALE_MAX = 130;
+  var autoFitCache = null;
+  var lastAutoFitPercent = 100;
   var responsiveFrame = null;
+  var exactResizeTimer = null;
+  var liveResizeBase = null;
+  var lastExactLayoutSig = "";
+  var lastExactAvail = 0;
+  var lastExactZoom = 1;
+  var lastExactPct = 100;
   var headerPage = 1;
   var BRAND_WORDS = {
     1: ["Control", "Freaky"],
@@ -1241,6 +1328,7 @@
     3: ["Freaky", "Controls"]
   };
 
+  /* Dormant settings fields (kept for saved-settings compatibility only). */
   function normalizeColumnMode(value) {
     return (value === "early" || value === "later") ? value : "balanced";
   }
@@ -1249,90 +1337,71 @@
     return (value === "one" || value === "two") ? value : "auto";
   }
 
-  function roomyColumnThreshold() {
-    return ROOMY_COLUMN_THRESHOLDS[state.uiColumnMode] || ROOMY_COLUMN_THRESHOLDS.balanced;
+  function isWideLayout() {
+    try {
+      if (window.matchMedia) return window.matchMedia("(min-width: " + WIDE_BREAKPOINT + "px)").matches;
+    } catch (e) {}
+    return window.innerWidth >= WIDE_BREAKPOINT;
   }
 
-  function compactColumnThreshold() {
-    return COMPACT_COLUMN_THRESHOLDS[state.uiColumnMode] || COMPACT_COLUMN_THRESHOLDS.balanced;
+  function zoomForPage(page, scale) {
+    var layout = isWideLayout() ? "wide" : "vertical";
+    var base = ZOOM_TABLE[layout][page] || ZOOM_TABLE[layout]["1"];
+    return Math.round((scale / 100) * base * 10000) / 10000;
   }
 
-  var COLUMN_GLYPHS = {
-    auto: '<span class="col-cycle-letter">A</span>',
-    one: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2" width="13" height="5" rx="1.3"/><rect x="1.5" y="9" width="13" height="5" rx="1.3"/></svg>',
-    two: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="2" width="5.5" height="12" rx="1.3"/><rect x="9" y="2" width="5.5" height="12" rx="1.3"/></svg>'
-  };
-
-  function columnCycleTip(mode) {
-    if (mode === "one") return "Columns: One column \u2014 click for two columns";
-    if (mode === "two") return "Columns: Two columns \u2014 click for Auto";
-    return "Columns: Auto \u2014 click for one column";
-  }
-
-  function updateColumnCycleButton() {
-    var btn = $("columnCycleBtn");
-    if (!btn) return;
-    var mode = normalizeColumnLayout(state.uiColumnLayout);
-    var glyph = $("columnCycleGlyph");
-    if (glyph) glyph.innerHTML = COLUMN_GLYPHS[mode] || COLUMN_GLYPHS.auto;
-    btn.classList.toggle("is-auto", mode === "auto");
-    btn.classList.toggle("active", mode !== "auto");
-    btn.setAttribute("aria-pressed", mode !== "auto" ? "true" : "false");
-    var tip = columnCycleTip(mode);
-    btn.setAttribute("data-tip", tip);
-    btn.setAttribute("aria-label", tip);
-  }
-
-  function uiZoomForScale(scale) {
-    return Math.round((scale / 100) * UI_BASE_ZOOM * 1000) / 1000;
-  }
-
-  function pageZoomFactor() {
-    var page = document.body ? document.body.getAttribute("data-cf-page") : "1";
-    return (page === "2" || page === "3") ? 1 : PAGE1_ZOOM_FACTOR;
-  }
-
-  function effectiveZoomForScale(scale) {
-    return Math.round(uiZoomForScale(scale) * pageZoomFactor() * 10000) / 10000;
-  }
-
-  function effectiveWorkspaceWidth() {
-    var scroll = document.querySelector(".app-scroll");
-    if (!scroll) return 0;
-    var scale = clamp(Math.round(num(state.uiScale, 100)), 55, 160);
-    var zoom = Math.max(0.01, effectiveZoomForScale(scale));
-    var panelWidth = scroll.clientWidth || document.documentElement.clientWidth || window.innerWidth || 0;
-    var logicalWidth = panelWidth / zoom;
-    if (logicalWidth > APP_CONTENT_MAX_WIDTH) logicalWidth = APP_CONTENT_MAX_WIDTH;
-    return Math.max(0, logicalWidth - APP_CONTENT_SIDE_PADDING);
-  }
-
+  /* Panel 1 is single-column everywhere; two-column layout and its controls
+     were removed. Keep the class/attribute hooks that styling relies on. */
   function updateLayoutColumns() {
     var content = $("appContent");
     var workspace = document.querySelector(".workspace");
     if (!content || !workspace) return;
-    var mode = normalizeColumnLayout(state.uiColumnLayout);
-    var single;
-    if (mode === "one") {
-      single = true;
-    } else if (mode === "two") {
-      single = false;
-    } else {
-      var compact = state.uiCompact === true;
-      var breakpoint = compact ? compactColumnThreshold() : roomyColumnThreshold();
-      single = effectiveWorkspaceWidth() < breakpoint;
-    }
-    workspace.classList.toggle("single", single);
-    content.setAttribute("data-columns", single ? "1" : "2");
+    if (!workspace.classList.contains("single")) workspace.classList.add("single");
+    if (content.getAttribute("data-columns") !== "1") content.setAttribute("data-columns", "1");
+  }
+
+  var wordmarkClone = null;
+  var wordmarkTimer = null;
+
+  function clearWordmarkSwap() {
+    if (wordmarkClone && wordmarkClone.parentNode) wordmarkClone.parentNode.removeChild(wordmarkClone);
+    wordmarkClone = null;
+    var h = $("brandWordmark");
+    if (h) h.classList.remove("wordmark-in");
+    if (wordmarkTimer) clearTimeout(wordmarkTimer);
+    wordmarkTimer = null;
+  }
+
+  function playWordmarkSwap(h1, oldHtml) {
+    if (!h1 || !h1.parentNode) return;
+    clearWordmarkSwap();
+    var reduce = false;
+    try { reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+    if (reduce) return;
+    var clone = document.createElement("div");
+    clone.className = "brand-wordmark wordmark-clone";
+    clone.setAttribute("aria-hidden", "true");
+    clone.innerHTML = oldHtml;
+    h1.parentNode.appendChild(clone);
+    wordmarkClone = clone;
+    void h1.offsetWidth;
+    clone.classList.add("wordmark-out");
+    h1.classList.add("wordmark-in");
+    wordmarkTimer = setTimeout(clearWordmarkSwap, 540);
   }
 
   function setHeaderPage(page) {
     var n = (page === 2 || page === 3) ? page : 1;
     headerPage = n;
+    clearTitleHint();
     var words = BRAND_WORDS[n] || BRAND_WORDS[1];
     var label = words.join(" ");
     var h1 = $("brandWordmark");
+    var changed = false;
+    var oldHtml = "";
     if (h1 && h1.getAttribute("aria-label") !== label) {
+      oldHtml = h1.innerHTML;
+      changed = true;
       h1.innerHTML = "";
       words.forEach(function (word) {
         var span = document.createElement("span");
@@ -1342,6 +1411,7 @@
       });
       h1.setAttribute("aria-label", label);
     }
+    if (changed) playWordmarkSwap(h1, oldHtml);
     updateHeaderFit();
   }
 
@@ -1421,22 +1491,354 @@
     row.scrollLeft += dir * step;
   }
 
-  function refreshResponsiveLayout() {
-    var content = $("appContent");
-    if (content) {
-      var scale = clamp(Math.round(num(state.uiScale, 100)), 55, 160);
-      content.style.zoom = String(effectiveZoomForScale(scale));
+  /* Measures the natural heights of all three pages at a given scale percent
+     (the per-layout/per-page zoom table multiplied by scale/100). Saves,
+     clears and restores every inline height/spread value so it can be called
+     repeatedly while solving auto-fit. */
+  function measureNaturalPages(scalePercent) {
+    var content = $("appContent"), ws = document.querySelector(".workspace");
+    var ap = document.querySelector(".action-pad"), p2 = $("suitePage2"), p3 = $("suitePage3");
+    var z1 = zoomForPage("1", scalePercent);
+    var z2 = zoomForPage("2", scalePercent);
+    var z3 = zoomForPage("3", scalePercent);
+    var body = document.body;
+    var saved = {
+      page: body.getAttribute("data-cf-page") || "1",
+      zoom: content.style.zoom,
+      wsDisplay: ws.style.display,
+      apDisplay: ap.style.display,
+      p2Hidden: p2.hidden,
+      p3Hidden: p3.hidden,
+      p2Min: p2.style.minHeight,
+      p3Min: p3.style.minHeight,
+      p2Gap: p2.style.gap,
+      p3Gap: p3.style.gap,
+      p2Extra: p2.style.getPropertyValue("--cf-section-extra"),
+      p3Extra: p3.style.getPropertyValue("--cf-section-extra"),
+      apPad: ap.style.paddingBottom,
+      grow: ws.style.getPropertyValue("--cf-p1-grow")
+    };
+
+    p2.style.minHeight = "";
+    p3.style.minHeight = "";
+    p2.style.gap = "";
+    p3.style.gap = "";
+    p2.style.setProperty("--cf-section-extra", "0px");
+    p3.style.setProperty("--cf-section-extra", "0px");
+    ap.style.paddingBottom = "";
+    ws.style.setProperty("--cf-p1-grow", "0px");
+
+    var style = window.getComputedStyle(content);
+    var contentGap = parseFloat(style.rowGap || style.gap) || 0;
+
+    body.setAttribute("data-cf-page", "1");
+    content.style.zoom = String(z1);
+    ws.style.display = "";
+    ap.style.display = "";
+    p2.hidden = true;
+    p3.hidden = true;
+    void content.offsetHeight;
+    var h1Logical = ws.offsetHeight + contentGap + ap.offsetHeight;
+    var compact = content.classList.contains("compact");
+    var p1Panels = ws.querySelectorAll(".panel");
+    var p1Blocks = compact ? 1 : 0;
+    for (var pi = 0; pi < p1Panels.length; pi++) {
+      if (p1Panels[pi].offsetHeight > 0) p1Blocks++;
     }
+    if (!p1Blocks) p1Blocks = 1;
+
+    body.setAttribute("data-cf-page", "2");
+    content.style.zoom = String(z2);
+    ws.style.display = "none";
+    ap.style.display = "none";
+    p2.hidden = false;
+    p3.hidden = true;
+    void p2.offsetHeight;
+    var baseGap2 = parseFloat(window.getComputedStyle(p2).rowGap) || 0;
+    var h2Logical = p2.offsetHeight;
+    var count2 = p2.children.length;
+
+    body.setAttribute("data-cf-page", "3");
+    p2.hidden = true;
+    p3.hidden = false;
+    content.style.zoom = String(z3);
+    void p3.offsetHeight;
+    var baseGap3 = parseFloat(window.getComputedStyle(p3).rowGap) || 0;
+    var h3Logical = p3.offsetHeight;
+    var count3 = p3.children.length;
+
+    body.setAttribute("data-cf-page", saved.page);
+    content.style.zoom = saved.zoom;
+    ws.style.display = saved.wsDisplay;
+    ap.style.display = saved.apDisplay;
+    p2.hidden = saved.p2Hidden;
+    p3.hidden = saved.p3Hidden;
+    p2.style.minHeight = saved.p2Min;
+    p3.style.minHeight = saved.p3Min;
+    p2.style.gap = saved.p2Gap;
+    p3.style.gap = saved.p3Gap;
+    if (saved.p2Extra) p2.style.setProperty("--cf-section-extra", saved.p2Extra); else p2.style.removeProperty("--cf-section-extra");
+    if (saved.p3Extra) p3.style.setProperty("--cf-section-extra", saved.p3Extra); else p3.style.removeProperty("--cf-section-extra");
+    ap.style.paddingBottom = saved.apPad;
+    if (saved.grow) ws.style.setProperty("--cf-p1-grow", saved.grow); else ws.style.removeProperty("--cf-p1-grow");
+
+    return {
+      zoom1: z1, zoom2: z2, zoom3: z3,
+      h1L: h1Logical, h2L: h2Logical, h3L: h3Logical,
+      h1: h1Logical * z1, h2: h2Logical * z2, h3: h3Logical * z3,
+      blocks: p1Blocks, compact: compact,
+      baseGap2: baseGap2, baseGap3: baseGap3,
+      count2: count2, count3: count3
+    };
+  }
+
+  function autoFitKey(avail) {
+    return [window.innerWidth, window.innerHeight, avail, isWideLayout() ? "w" : "v",
+      state.uiCompact ? "c" : "r", state.theme || ""].join("|");
+  }
+
+  /* Solves the common auto-fit scale percent (72–130) so the tallest page plus
+     content padding fills the .app-scroll viewport. Bounded secant estimate
+     then bisection refinement; cached for the current width/height/layout. */
+  function solveAutoFitPercent(avail) {
+    if (!(avail > 0)) return 100;
+    var key = autoFitKey(avail);
+    if (autoFitCache && autoFitCache.key === key) return autoFitCache.percent;
+
+    function evalScale(pct) {
+      var m = measureNaturalPages(pct);
+      var maxZ = Math.max(m.zoom1, m.zoom2, m.zoom3);
+      var goal = avail - 18 * maxZ - 2;
+      var target = Math.max(m.h1, m.h2, m.h3);
+      return { pct: pct, target: target, goal: goal, diff: target - goal };
+    }
+
+    var hiPct = SCALE_MAX, loPct = SCALE_MIN;
+    var hiE = evalScale(hiPct);
+    var chosen;
+    if (hiE.diff <= 0) {
+      chosen = hiPct;
+    } else {
+      var loE = evalScale(loPct);
+      if (loE.diff >= 0) {
+        chosen = loPct;
+      } else {
+        var curPct = loPct + (hiPct - loPct) * (0 - loE.diff) / (hiE.diff - loE.diff);
+        curPct = clamp(curPct, loPct, hiPct);
+        var curE = evalScale(curPct);
+        var lo = loPct, hi = hiPct;
+        /* Largest scale that does not overflow. Layout wrapping can jump the
+           natural height between two very close scales, so never return a
+           scale with diff > 0; keep the best fitting (diff <= 0) candidate. */
+        var bestPct = loPct;
+        if (curE.diff <= 0) { bestPct = curPct; lo = curPct; } else { hi = curPct; }
+        var iter = 0;
+        /* Keep searching while we overflow or are more than 1 px under. */
+        while ((curE.diff > 0 || curE.diff < -1.0) && iter < 8 && (hi - lo) > 0.02) {
+          var nextPct = (lo + hi) / 2;
+          var nextE = evalScale(nextPct);
+          curE = nextE;
+          curPct = nextPct;
+          if (nextE.diff <= 0) { bestPct = nextPct; lo = nextPct; } else { hi = nextPct; }
+          iter++;
+        }
+        chosen = bestPct;
+      }
+    }
+    chosen = clamp(Math.round(chosen * 100) / 100, SCALE_MIN, SCALE_MAX);
+    autoFitCache = { key: key, percent: chosen };
+    return chosen;
+  }
+
+  function updateScaleUi(activePercent) {
+    var auto = state.uiScaleAuto !== false;
+    var btn = $("scaleModeBtn");
+    var ctrl = document.querySelector(".scale-control");
+    var slider = $("uiScaleSlider");
+    var value = $("uiScaleValue");
+    var manualPct = clamp(Math.round(num(state.uiScale, 100)), SCALE_MIN, SCALE_MAX);
+    var pct = auto ? Math.round(activePercent) : manualPct;
+    if (ctrl) ctrl.hidden = auto;
+    if (slider) {
+      slider.min = String(SCALE_MIN);
+      slider.max = String(SCALE_MAX);
+      slider.value = String(manualPct);
+    }
+    if (value) value.textContent = pct + "%";
+    if (btn) {
+      btn.classList.toggle("active", !auto);
+      btn.classList.toggle("is-auto", auto);
+      btn.setAttribute("aria-pressed", !auto ? "true" : "false");
+      var tip = auto
+        ? "Size: Auto-fit (" + pct + "%) \u2014 click for manual SIZE slider"
+        : "Size: Manual (" + pct + "%) \u2014 click for auto-fit";
+      if (btn.getAttribute("data-tip") !== tip) {
+        btn.setAttribute("data-tip", tip);
+        btn.setAttribute("aria-label", tip);
+        try { document.dispatchEvent(new CustomEvent("cfrefresh-tip", { detail: { target: btn } })); } catch (e) {}
+      }
+    }
+  }
+
+  /* Shared page height: solves auto-fit (or uses the manual scale), measures
+     all three pages at their own zooms, then equalises them. The tallest page
+     defines target. Panel 1 grows internally; shorter suite pages cap gap
+     growth at +4 logical px and spread the remainder into section padding. */
+  function syncEqualPageHeights() {
+    var content = $("appContent");
+    var workspace = document.querySelector(".workspace");
+    var actionPad = document.querySelector(".action-pad");
+    var page2 = $("suitePage2");
+    var page3 = $("suitePage3");
+    if (!content || !workspace || !actionPad || !page2 || !page3) return;
+
+    var scroll = document.querySelector(".app-scroll");
+    var avail = scroll ? scroll.clientHeight : 0;
+    var auto = state.uiScaleAuto !== false;
+    var scalePercent;
+    if (auto) {
+      scalePercent = solveAutoFitPercent(avail);
+      lastAutoFitPercent = scalePercent;
+    } else {
+      scalePercent = clamp(Math.round(num(state.uiScale, 100)), SCALE_MIN, SCALE_MAX);
+      state.uiScale = scalePercent;
+    }
+
+    var m = measureNaturalPages(scalePercent);
+    var z1 = m.zoom1, z2 = m.zoom2, z3 = m.zoom3;
+    var h1Logical = m.h1L, h2Logical = m.h2L, h3Logical = m.h3L;
+    var target = Math.max(m.h1, m.h2, m.h3);
+    var blocks = m.blocks;
+    var baseGap2 = m.baseGap2, baseGap3 = m.baseGap3;
+    var count2 = m.count2, count3 = m.count3;
+
+    if (target > 0) {
+      var leftoverLogical = Math.max(0, target / z1 - h1Logical);
+      var growLogical = blocks ? leftoverLogical / (blocks * 2) : 0;
+      workspace.style.setProperty("--cf-p1-grow", growLogical.toFixed(3) + "px");
+      var p1HeightLogical = h1Logical + growLogical * blocks * 2;
+      var padLogical = Math.max(0, target / z1 - p1HeightLogical);
+      if (padLogical < 0.05) padLogical = 0;
+      actionPad.style.paddingBottom = padLogical > 0 ? Math.ceil(padLogical) + "px" : "";
+
+      var spare2Logical = Math.max(0, target / z2 - h2Logical);
+      var spare3Logical = Math.max(0, target / z3 - h3Logical);
+      var MAX_GAP_EXTRA = 4;
+      var extraGap2 = count2 > 1 ? Math.min(MAX_GAP_EXTRA, spare2Logical / (count2 - 1)) : 0;
+      var extraGap3 = count3 > 1 ? Math.min(MAX_GAP_EXTRA, spare3Logical / (count3 - 1)) : 0;
+      /* Each unit of --cf-section-extra normally spreads across 0.65 top
+         padding + 0.7 bottom padding + 0.65 suite-head margin (2.0 total).
+         Compact hides pages 2/3 .suite-head, so redirect that hidden share
+         into the surviving padding weight (1.35) to fill the equalised height. */
+      var perSectionExtraWeight = content.classList.contains("compact") ? 1.35 : 2.0;
+      var extraPad2 = count2 > 0 ? Math.max(0, spare2Logical - extraGap2 * Math.max(0, count2 - 1)) / (count2 * perSectionExtraWeight) : 0;
+      var extraPad3 = count3 > 0 ? Math.max(0, spare3Logical - extraGap3 * Math.max(0, count3 - 1)) / (count3 * perSectionExtraWeight) : 0;
+      page2.style.gap = (baseGap2 + extraGap2).toFixed(2) + "px";
+      page3.style.gap = (baseGap3 + extraGap3).toFixed(2) + "px";
+      page2.style.setProperty("--cf-section-extra", extraPad2.toFixed(2) + "px");
+      page3.style.setProperty("--cf-section-extra", extraPad3.toFixed(2) + "px");
+      page2.style.minHeight = (target / z2).toFixed(2) + "px";
+      page3.style.minHeight = (target / z3).toFixed(2) + "px";
+    }
+
+    /* measureNaturalPages restored the active page state; now set the real
+       active-page zoom for the solved/manual scale. */
+    var activePage = document.body.getAttribute("data-cf-page") || "1";
+    content.style.zoom = String(activePage === "2" ? z2 : (activePage === "3" ? z3 : z1));
+    updateScaleUi(scalePercent);
+    rememberExactLayout();
+  }
+
+  function refreshResponsiveLayout() {
     updateLayoutColumns();
     updateHeaderFit();
     updateSwatchScroll();
+    syncEqualPageHeights();
   }
 
-  function scheduleResponsiveLayout() {
+  function applyFooterVisibility() {
+    var app = $("app");
+    var footer = document.querySelector(".app > .statusbar");
+    var hidden = state.uiFooterHidden === true;
+    if (app) app.classList.toggle("hide-footer", hidden);
+    if (footer) footer.hidden = hidden;
+  }
+
+  function layoutSignature() {
+    var scroll = document.querySelector(".app-scroll");
+    var topbar = document.querySelector(".topbar");
+    return [
+      window.innerWidth, window.innerHeight,
+      scroll ? scroll.clientWidth : 0, scroll ? scroll.clientHeight : 0,
+      topbar ? topbar.clientWidth : 0, topbar ? topbar.clientHeight : 0
+    ].join("|");
+  }
+
+  function rememberExactLayout() {
+    var content = $("appContent");
+    var scroll = document.querySelector(".app-scroll");
+    lastExactAvail = scroll ? scroll.clientHeight : 0;
+    lastExactZoom = content ? (num(content.style.zoom, 0) || 1) : 1;
+    lastExactPct = num(lastAutoFitPercent, 100) || 100;
+    lastExactLayoutSig = layoutSignature();
+  }
+
+  function cancelPendingResizeWork() {
+    if (responsiveFrame !== null) {
+      try { window.cancelAnimationFrame(responsiveFrame); } catch (e) {}
+      responsiveFrame = null;
+    }
+    if (exactResizeTimer) {
+      clearTimeout(exactResizeTimer);
+      exactResizeTimer = null;
+    }
+    liveResizeBase = null;
+  }
+
+  /* Option A live resize: while the AE panel is being dragged, apply only a
+     provisional zoom derived from the last exact fit and the available height
+     (one viewport read, no page measurements). One exact multi-page solve runs
+     after the drag settles (~150 ms) to land the final equalised layout. */
+  function applyProvisionalResizeFit() {
+    var content = $("appContent");
+    var scroll = document.querySelector(".app-scroll");
+    var value = $("uiScaleValue");
+    if (!content || !scroll) return;
+    if (state.uiScaleAuto === false) return;
+    if (!(scroll.clientHeight > 0) || !(window.innerHeight > 0)) return;
+    if (!liveResizeBase) {
+      var basePct = num(lastExactPct, 100);
+      if (!(basePct > 0)) basePct = 100;
+      var baseZoom = num(lastExactZoom, 0);
+      if (!(baseZoom > 0)) baseZoom = zoomForPage(document.body.getAttribute("data-cf-page") || "1", basePct);
+      liveResizeBase = {
+        avail: lastExactAvail > 0 ? lastExactAvail : scroll.clientHeight,
+        pct: basePct,
+        zoom: baseZoom
+      };
+    }
+    var base = liveResizeBase;
+    var effBase = Math.max(120, base.avail - 20);
+    var effNow = Math.max(120, scroll.clientHeight - 20);
+    var pct = clamp(base.pct * effNow / effBase, SCALE_MIN, SCALE_MAX);
+    var zoom = base.zoom * pct / base.pct;
+    content.style.zoom = zoom.toFixed(4);
+    if (value) value.textContent = Math.round(pct) + "%";
+  }
+
+  function scheduleResizeLayout() {
     if (responsiveFrame !== null) return;
     responsiveFrame = window.requestAnimationFrame(function () {
       responsiveFrame = null;
-      refreshResponsiveLayout();
+      if (layoutSignature() === lastExactLayoutSig) return;
+      applyProvisionalResizeFit();
+      if (exactResizeTimer) clearTimeout(exactResizeTimer);
+      exactResizeTimer = setTimeout(function () {
+        exactResizeTimer = null;
+        liveResizeBase = null;
+        autoFitCache = null;
+        refreshResponsiveLayout();
+      }, 150);
     });
   }
 
@@ -1461,25 +1863,24 @@
     var content = $("appContent");
     var workspace = document.querySelector(".workspace");
     if (!content || !workspace) return;
-    var scale = clamp(Math.round(num(state.uiScale, 100)), 55, 160);
+    var scale = clamp(Math.round(num(state.uiScale, 100)), SCALE_MIN, SCALE_MAX);
     state.uiScale = scale;
+    autoFitCache = null;
+    cancelPendingResizeWork();
     var compact = state.uiCompact === true;
-    content.style.zoom = String(effectiveZoomForScale(scale));
     content.classList.toggle("compact", compact);
     syncCompactSwatch();
+    applyFooterVisibility();
     updateLayoutColumns();
     updateHeaderFit();
-    updateColumnCycleButton();
     updateSwatchScroll();
     $("compactToggleBtn").classList.toggle("active", compact);
     $("compactToggleBtn").setAttribute("aria-pressed", compact ? "true" : "false");
-    var colSelect = $("columnModeSelect");
-    if (colSelect) colSelect.value = state.uiColumnMode;
-    $("uiScaleSlider").value = String(scale);
-    $("uiScaleValue").textContent = scale + "%";
-    applyDragLabels(compact);
+    applyDragLabels();
     updateModifierLabels();
+    clearTitleHint();
     refreshTooltip();
+    syncEqualPageHeights();
   }
 
   function renderAll() {
@@ -1528,7 +1929,9 @@
       recentColors: formatRecentColors(state.recentColors),
       theme: state.theme,
       uiScale: state.uiScale,
+      uiScaleAuto: state.uiScaleAuto,
       uiCompact: state.uiCompact,
+      uiFooterHidden: state.uiFooterHidden === true,
       uiColumnMode: state.uiColumnMode,
       uiColumnLayout: state.uiColumnLayout
     };
@@ -1717,13 +2120,12 @@
      Drag fields
      -------------------------------------------------------------------------- */
   var DRAGS = {};
-  var SHORT_DRAG_LABELS = { widthDrag: "W", heightDrag: "H", strokeDrag: "Str", opacityDrag: "O" };
 
-  function applyDragLabels(compact) {
+  function applyDragLabels() {
     Object.keys(DRAGS).forEach(function (key) {
       var c = DRAGS[key];
       if (!c || !c.labelEl) return;
-      c.labelEl.textContent = compact ? c.shortLabel : c.fullLabel;
+      c.labelEl.textContent = c.fullLabel;
     });
   }
 
@@ -1845,7 +2247,6 @@
     labelEl.textContent = c.label;
     c.labelEl = labelEl;
     c.fullLabel = c.label;
-    c.shortLabel = SHORT_DRAG_LABELS[id] || c.label;
     el.setAttribute("aria-label", c.label);
     DRAGS[id] = c;
 
@@ -1950,6 +2351,71 @@
   /* --------------------------------------------------------------------------
      Rig click handling
      -------------------------------------------------------------------------- */
+  function chainHostCall(action, payload, extra) {
+    if (window.CF_BRIDGE && typeof window.CF_BRIDGE.callHost === "function") {
+      return window.CF_BRIDGE.callHost(action, payload, extra);
+    }
+    return callHost(action, payload, extra);
+  }
+
+  var CHAIN_USE_NULLS_KEY = "cfChainUseNulls";
+  function chainUseNullsPref() {
+    try {
+      var v = window.localStorage.getItem(CHAIN_USE_NULLS_KEY);
+      if (v === "0") return false;
+      if (v === "1") return true;
+    } catch (e) {}
+    return true;
+  }
+  function saveChainUseNullsPref(value) {
+    try { window.localStorage.setItem(CHAIN_USE_NULLS_KEY, value ? "1" : "0"); } catch (e) {}
+  }
+
+  /* Shared by Panel 1 Shift+Parenting and the Panel 2 Chain Layers tile.
+     The host asks for options first for path/pin modes (Use nulls vs Panel 1
+     controllers, plus puppet-pin order); confirming runs the chain. */
+  function runChainLayers(opts) {
+    opts = opts || {};
+    var quiet = opts.silent === true;
+    if (busy) return Promise.resolve(null);
+    setBusy(true);
+    return chainHostCall("chainLayers", {}, {}).then(function (res) {
+      setBusy(false);
+      if (!res) { handleResult(res, false); return null; }
+      if (res.ok === false) { handleResult(res, false); refreshSelection(); return res; }
+      if (res.needsChainModal || res.needsPinOrder) {
+        return openChainLayersModal(res).then(function (choice) {
+          if (!choice) return null;
+          saveChainUseNullsPref(choice.useNulls);
+          if (busy) return null;
+          setBusy(true);
+          var mode = res.mode || (res.needsPinOrder ? "pins" : "paths");
+          var payload = {
+            confirmed: true,
+            useNulls: choice.useNulls,
+            expectedMode: mode,
+            state: state
+          };
+          if (mode === "pins") payload.pinOrder = choice.pinOrder || [];
+          return chainHostCall("chainLayers", payload, {}).then(function (res2) {
+            setBusy(false);
+            if (res2 && res2.ok === false) handleResult(res2, false);
+            else handleResult(res2, quiet);
+            refreshSelection();
+            return res2;
+          });
+        });
+      }
+      handleResult(res, quiet);
+      refreshSelection();
+      return res;
+    }).catch(function (err) {
+      setBusy(false);
+      showMessage("CONTROL FREAKY", err && err.message ? err.message : String(err));
+      return null;
+    });
+  }
+
   function handleRigClick(id, e) {
     var mods = readMods(e);
     if (id === "rigcreate") return handleRigCreate(mods);
@@ -1960,8 +2426,9 @@
     }
     if (id === "jointpads") return run("jointPads", {}, { align: mods.shift });
     if (id === "parent") {
-      var mode = mods.alt ? "unparent" : (mods.shift ? "chain" : "toLast");
-      return run("parent", {}, { mode: mode });
+      if (mods.alt) return run("parent", {}, { mode: "unparent" });
+      if (mods.shift) return runChainLayers();
+      return run("parent", {}, { mode: "toLast" });
     }
     if (id === "replace") {
       if (mods.ctrl) return run("replace", { state: state }, { action: "recolor", color: state.color });
@@ -2110,9 +2577,132 @@
     $("messageOk").focus();
   }
 
-  /* ---- Custom tooltips ---- */
+  /* ---- Custom tooltips + suite section-line hints ---- */
   var tipTarget = null;
   var tipTimer = null;
+  var hintSection = null;
+  var hintTip = null;
+
+  function hintEsc(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  /* Short hints use " · " separators and "Shift: ..." / "Ctrl/Cmd: ..." / "Alt: ..."
+     segments. Modifier keys become <kbd> chips; live modifier previews
+     ("Fit Width — hold Shift") fold into the same chip form. */
+  function formatSuiteHint(raw) {
+    var text = String(raw || "").replace(/\s*\n\s*/g, " · ").trim();
+    var hold = text.match(/^(.*?)\s+—\s+hold\s+(Shift|Alt|Option|Ctrl|Cmd|Ctrl\/Cmd)$/i);
+    if (hold) {
+      return '<span class="hint-seg hint-plain">' + hintEsc(hold[1]) + '</span>' +
+        '<span class="hint-sep">·</span>' +
+        '<span class="hint-seg"><kbd class="hint-key">' + hintEsc(hold[2]) + '</kbd></span>';
+    }
+    return text.split(/\s*·\s*/).map(function (seg) {
+      var m = seg.match(/^(Shift|Ctrl\/Cmd|Alt):\s*(.*)$/i);
+      if (m) {
+        return '<span class="hint-seg"><kbd class="hint-key">' + hintEsc(m[1]) + '</kbd>' +
+          '<span class="hint-desc">' + hintEsc(m[2]) + '</span></span>';
+      }
+      return '<span class="hint-seg hint-plain">' + hintEsc(seg) + '</span>';
+    }).join('<span class="hint-sep">·</span>');
+  }
+
+  function clearSuiteHint(section) {
+    if (!section || section !== hintSection) return;
+    var head = section.querySelector(".suite-head");
+    var span = head && head.querySelector("span");
+    if (head && span && section.__cfHintTitle !== undefined) {
+      span.textContent = section.__cfHintTitle;
+      head.classList.remove("is-hint");
+    }
+    hintSection = null;
+    hintTip = null;
+  }
+
+  function showSuiteHint(section, tipEl) {
+    if (!section || !tipEl) return;
+    var head = section.querySelector(".suite-head");
+    var span = head && head.querySelector("span");
+    if (!head || !span) return;
+    if (hintSection && hintSection !== section) clearSuiteHint(hintSection);
+    if (section.__cfHintTitle === undefined) section.__cfHintTitle = span.textContent;
+    var raw = tipEl.getAttribute("data-tip") || "";
+    if (!raw) { clearSuiteHint(section); return; }
+    var html = formatSuiteHint(raw);
+    if (span.innerHTML !== html) span.innerHTML = html;
+    head.classList.add("is-hint");
+    hintSection = section;
+    hintTip = tipEl;
+  }
+
+  /* Panel 1 title hints: MATCH/RESET, the NAMING fields, RIG tools and the
+     panel titles themselves replace their panel title with a short helper
+     line while hovered or focused. Reuses suite helper formatting (chips). */
+  var titleHintTitle = null;
+  var titleHintTrigger = null;
+  var TITLE_HINT_TRIGGER_SELECTOR = "#matchBtn, #resetBtn, #nameField, #sideDropdown, #limbDropdown, #rigGrid .rig-btn, #appContent .workspace .panel-title[data-title-tip]";
+
+  function panelTitleForTrigger(trigger) {
+    var panel = trigger && trigger.closest ? trigger.closest(".workspace .panel") : null;
+    return panel ? panel.querySelector(".panel-title") : null;
+  }
+
+  function titleHintRawFor(trigger) {
+    if (!trigger) return "";
+    if (trigger.closest && trigger.closest("#rigGrid")) {
+      var def = RIG_BY_ID[trigger.getAttribute("data-rig")];
+      return def ? rigHintFor(def, currentMods()) : "";
+    }
+    return trigger.getAttribute("data-title-tip") || "";
+  }
+
+  function clearTitleHint() {
+    if (titleHintTitle) {
+      if (titleHintTitle.__cfTitleHintHtml !== undefined) {
+        titleHintTitle.textContent = titleHintTitle.__cfTitleHintText;
+        delete titleHintTitle.__cfTitleHintText;
+        delete titleHintTitle.__cfTitleHintHtml;
+      }
+      titleHintTitle.classList.remove("is-hint");
+    }
+    titleHintTitle = null;
+    titleHintTrigger = null;
+  }
+
+  function showTitleHint(trigger) {
+    if (!trigger || state.uiCompact) { clearTitleHint(); return; }
+    var title = panelTitleForTrigger(trigger);
+    var raw = titleHintRawFor(trigger);
+    if (!title || !raw) { clearTitleHint(); return; }
+    if (titleHintTitle !== title || titleHintTrigger !== trigger) {
+      clearTitleHint();
+      title.__cfTitleHintText = title.textContent;
+      titleHintTitle = title;
+      titleHintTrigger = trigger;
+    }
+    var html = formatSuiteHint(raw);
+    if (title.__cfTitleHintHtml !== html) {
+      title.innerHTML = html;
+      title.__cfTitleHintHtml = html;
+    }
+    title.classList.add("is-hint");
+  }
+
+  function refreshTitleHint() {
+    if (!titleHintTrigger || !titleHintTitle) return;
+    var raw = titleHintRawFor(titleHintTrigger);
+    if (!raw) { clearTitleHint(); return; }
+    var html = formatSuiteHint(raw);
+    if (titleHintTitle.__cfTitleHintHtml !== html) {
+      titleHintTitle.innerHTML = html;
+      titleHintTitle.__cfTitleHintHtml = html;
+    }
+  }
+
+  function isSuppressedTooltipControl(target) {
+    return !!(target && target.closest && target.closest(".workspace, .action-pad"));
+  }
 
   function hideTooltip() {
     var el = $("tooltip");
@@ -2125,6 +2715,8 @@
   function showTooltip(target) {
     var el = $("tooltip");
     if (!el || !target) return;
+    if (target.closest && target.closest(".suite-page .suite-section")) return;
+    if (isSuppressedTooltipControl(target)) return;
     var text = target.getAttribute("data-tip") || "";
     if (!text) { hideTooltip(); return; }
     el.textContent = text;
@@ -2145,6 +2737,8 @@
 
   function scheduleTooltip(target) {
     if (!target) return;
+    if (target.closest && target.closest(".suite-page .suite-section")) return;
+    if (isSuppressedTooltipControl(target)) return;
     var el = $("tooltip");
     if (el && !el.hidden) {
       if (tipTimer) clearTimeout(tipTimer);
@@ -2169,10 +2763,34 @@
 
   function wireTooltips() {
     document.addEventListener("mouseover", function (e) {
+      var titleTrigger = e.target && e.target.closest ? e.target.closest(TITLE_HINT_TRIGGER_SELECTOR) : null;
+      if (titleTrigger) showTitleHint(titleTrigger);
+      else if (titleHintTrigger) clearTitleHint();
       var target = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+      var section = e.target && e.target.closest ? e.target.closest(".suite-page .suite-section") : null;
+      if (section) {
+        hideTooltip();
+        if (target && section.contains(target)) showSuiteHint(section, target);
+        else clearSuiteHint(section);
+        return;
+      }
+      if (isSuppressedTooltipControl(target)) {
+        hideTooltip();
+        return;
+      }
+      clearSuiteHint(hintSection);
       if (target) scheduleTooltip(target);
     });
     document.addEventListener("mouseout", function (e) {
+      if (titleHintTrigger && e.target && titleHintTrigger.contains(e.target)) {
+        var toTitle = e.relatedTarget;
+        if (!toTitle || !titleHintTrigger.contains(toTitle)) clearTitleHint();
+      }
+      var section = e.target && e.target.closest ? e.target.closest(".suite-page .suite-section") : null;
+      if (section) {
+        var toSec = e.relatedTarget;
+        if (!toSec || !section.contains(toSec)) clearSuiteHint(section);
+      }
       var from = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
       if (!from) return;
       var to = e.relatedTarget;
@@ -2180,15 +2798,52 @@
       hideTooltip();
     });
     document.addEventListener("focusin", function (e) {
+      var titleTrigger = e.target && e.target.closest ? e.target.closest(TITLE_HINT_TRIGGER_SELECTOR) : null;
+      if (titleTrigger) showTitleHint(titleTrigger);
+      else if (titleHintTrigger) clearTitleHint();
       var target = e.target && e.target.closest ? e.target.closest("[data-tip]") : null;
+      var section = e.target && e.target.closest ? e.target.closest(".suite-page .suite-section") : null;
+      if (section) {
+        hideTooltip();
+        if (target && section.contains(target)) showSuiteHint(section, target);
+        else clearSuiteHint(section);
+        return;
+      }
+      if (isSuppressedTooltipControl(target)) {
+        hideTooltip();
+        return;
+      }
+      clearSuiteHint(hintSection);
       if (target) showTooltip(target);
     });
-    document.addEventListener("focusout", hideTooltip);
+    document.addEventListener("focusout", function (e) {
+      if (titleHintTrigger && e.target && titleHintTrigger.contains(e.target)) {
+        var toTitleFocus = e.relatedTarget;
+        if (!toTitleFocus || !titleHintTrigger.contains(toTitleFocus)) clearTitleHint();
+      }
+      var section = e.target && e.target.closest ? e.target.closest(".suite-page .suite-section") : null;
+      var to = e.relatedTarget;
+      if (section && (!to || !section.contains(to))) clearSuiteHint(section);
+      hideTooltip();
+    });
     document.addEventListener("mousedown", hideTooltip);
     document.addEventListener("cfrefresh-tip", function (e) {
-      if (tipTarget && e.detail && e.detail.target === tipTarget) refreshTooltip();
+      var changed = e.detail && e.detail.target;
+      if (titleHintTrigger && changed === titleHintTrigger) refreshTitleHint();
+      if (hintTip && changed === hintTip && hintSection) showSuiteHint(hintSection, hintTip);
+      if (tipTarget && changed === tipTarget) refreshTooltip();
     });
-    window.addEventListener("blur", hideTooltip);
+    document.addEventListener("click", function (e) {
+      if (e.target && e.target.closest && e.target.closest(".page-tab")) {
+        clearSuiteHint(hintSection);
+        clearTitleHint();
+      }
+    });
+    window.addEventListener("blur", function () {
+      clearSuiteHint(hintSection);
+      clearTitleHint();
+      hideTooltip();
+    });
   }
 
   /* ---- Naming / IK setup ---- */
@@ -2262,6 +2917,207 @@
       limb: $("namingLimb").value || "None",
       endIndex: selectedEndIndex()
     });
+  }
+
+  /* ---- Chain Layers modal (options + puppet-pin order + pin map) ---- */
+  var chainModalResolve = null;
+  var chainModalMode = "";
+  var chainModalLayerName = "";
+  var chainModalPins = [];
+  var chainModalOrder = [];
+  var chainMapActiveId = "";
+
+  function chainPinById(id) {
+    for (var i = 0; i < chainModalPins.length; i++) {
+      if (chainModalPins[i].id === id) return chainModalPins[i];
+    }
+    return null;
+  }
+
+  function orderedChainPins() {
+    var out = [];
+    chainModalOrder.forEach(function (id) {
+      var item = chainPinById(id);
+      if (item) out.push(item);
+    });
+    return out;
+  }
+
+  function openChainLayersModal(res) {
+    return new Promise(function (resolve) {
+      chainModalResolve = resolve;
+      chainModalMode = res.mode || (res.needsPinOrder ? "pins" : "paths");
+      chainModalLayerName = res.layerName || "";
+      chainModalPins = (res.pins || []).map(function (pin) {
+        return { id: pin.id, name: pin.name || "Pin", x: Number(pin.x) || 0, y: Number(pin.y) || 0 };
+      });
+      chainModalOrder = chainModalPins.map(function (pin) { return pin.id; });
+      chainMapActiveId = "";
+      $("pinOrderTitle").textContent = "CHAIN LAYERS";
+      $("chainUseNulls").checked = chainUseNullsPref();
+      var isPins = chainModalMode === "pins";
+      var layerText = chainModalLayerName ? "\"" + chainModalLayerName + "\"" : "this layer";
+      if (isPins) {
+        $("pinOrderMessage").textContent = "Choose the chain order for the puppet pins on " + layerText +
+          ". The first pin becomes the chain root; each following pin is parented to the one above it.";
+      } else {
+        var count = res.pointCount || 0;
+        var pathExtra = (res.pathCount || 1) > 1 ? " across " + res.pathCount + " paths" : "";
+        $("pinOrderMessage").textContent = "Chain " + count + " path point" + (count === 1 ? "" : "s") + pathExtra +
+          " on " + layerText + ". The first point becomes the chain root; each following point is parented to the one above it.";
+      }
+      $("pinMapWrap").hidden = !isPins || !chainModalPins.length;
+      $("pinOrderList").hidden = !isPins;
+      $("pinOrderReverse").hidden = !isPins;
+      $("pinOrderConfirm").textContent = "CHAIN";
+      if (isPins) {
+        renderChainPinList(-1, 0);
+        renderChainPinMap();
+      } else {
+        $("pinOrderList").innerHTML = "";
+        $("pinMap").innerHTML = "";
+      }
+      openOverlay("pinOrderOverlay");
+    });
+  }
+
+  function highlightChainMapPin(id, on) {
+    chainMapActiveId = on ? id : (chainMapActiveId === id ? "" : chainMapActiveId);
+    var dots = $("pinMap").querySelectorAll(".pin-map-dot");
+    Array.prototype.forEach.call(dots, function (dot) {
+      dot.classList.toggle("is-active", dot.getAttribute("data-pin-id") === chainMapActiveId);
+    });
+  }
+
+  function renderChainPinMap() {
+    var svg = $("pinMap");
+    if (!svg) return;
+    svg.innerHTML = "";
+    var pins = chainModalPins;
+    if (!pins.length) return;
+    var NS = "http://www.w3.org/2000/svg";
+    var W = 280, H = 132, PAD = 22, i;
+    var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    pins.forEach(function (p) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    });
+    var spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
+    var scale = Math.min((W - PAD * 2) / spanX, (H - PAD * 2) / spanY);
+    if (!isFinite(scale) || scale <= 0) scale = 1;
+    var cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+    function mapPoint(p) {
+      return [W / 2 + (p.x - cx) * scale, H / 2 + (p.y - cy) * scale];
+    }
+    var ordered = orderedChainPins();
+    function el(name, attrs, text) {
+      var node = document.createElementNS(NS, name);
+      if (attrs) Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+      if (text !== undefined) node.textContent = text;
+      return node;
+    }
+    for (i = 1; i < ordered.length; i++) {
+      var a = mapPoint(ordered[i - 1]), b = mapPoint(ordered[i]);
+      svg.appendChild(el("line", { "class": "pin-map-link", x1: a[0].toFixed(1), y1: a[1].toFixed(1), x2: b[0].toFixed(1), y2: b[1].toFixed(1) }));
+    }
+    ordered.forEach(function (p, idx) {
+      var m = mapPoint(p);
+      var g = el("g", { "class": "pin-map-dot" + (chainMapActiveId === p.id ? " is-active" : ""), "data-pin-id": p.id });
+      g.appendChild(el("title", null, (idx + 1) + ". " + p.name));
+      g.appendChild(el("circle", { cx: m[0].toFixed(1), cy: m[1].toFixed(1), r: "11" }));
+      g.appendChild(el("text", { x: m[0].toFixed(1), y: m[1].toFixed(1), dy: "0.35em" }, String(idx + 1)));
+      svg.appendChild(g);
+    });
+  }
+
+  function renderChainPinList(focusIdx, focusDir) {
+    var list = $("pinOrderList");
+    if (!list) return;
+    list.innerHTML = "";
+    var ordered = orderedChainPins();
+    ordered.forEach(function (item, idx) {
+      var row = document.createElement("li");
+      row.className = "pin-order-row";
+      row.setAttribute("data-pin-id", item.id);
+      row.addEventListener("mouseenter", function () { highlightChainMapPin(item.id, true); });
+      row.addEventListener("mouseleave", function () { highlightChainMapPin(item.id, false); });
+      row.addEventListener("focusin", function () { highlightChainMapPin(item.id, true); });
+      row.addEventListener("focusout", function () { highlightChainMapPin(item.id, false); });
+      var num = document.createElement("span");
+      num.className = "pin-order-num";
+      num.textContent = String(idx + 1);
+      var name = document.createElement("span");
+      name.className = "pin-order-name";
+      name.textContent = item.name;
+      name.title = item.name;
+      var up = document.createElement("button");
+      up.type = "button";
+      up.className = "pin-order-move";
+      up.textContent = "\u2191";
+      up.setAttribute("aria-label", "Move " + item.name + " up");
+      up.disabled = idx === 0;
+      up.addEventListener("click", function () { moveChainPin(idx, -1); });
+      var down = document.createElement("button");
+      down.type = "button";
+      down.className = "pin-order-move";
+      down.textContent = "\u2193";
+      down.setAttribute("aria-label", "Move " + item.name + " down");
+      down.disabled = idx === ordered.length - 1;
+      down.addEventListener("click", function () { moveChainPin(idx, 1); });
+      row.appendChild(num);
+      row.appendChild(name);
+      row.appendChild(up);
+      row.appendChild(down);
+      list.appendChild(row);
+    });
+    if (focusIdx >= 0) {
+      var rows = list.querySelectorAll(".pin-order-row");
+      var row = rows[focusIdx];
+      if (row) {
+        var moves = row.querySelectorAll(".pin-order-move");
+        var target = moves[focusDir < 0 ? 0 : 1];
+        if (!target || target.disabled) target = moves[focusDir < 0 ? 1 : 0];
+        if (target) { try { target.focus(); } catch (e) {} }
+      }
+    }
+  }
+
+  function moveChainPin(idx, delta) {
+    if (!chainModalOrder.length) return;
+    var to = idx + delta;
+    if (to < 0 || to >= chainModalOrder.length) return;
+    var tmp = chainModalOrder[idx];
+    chainModalOrder[idx] = chainModalOrder[to];
+    chainModalOrder[to] = tmp;
+    renderChainPinList(to, delta);
+    renderChainPinMap();
+  }
+
+  function reverseChainPinOrder() {
+    if (!chainModalOrder.length) return;
+    chainModalOrder.reverse();
+    renderChainPinList(-1, 0);
+    renderChainPinMap();
+    try { $("pinOrderConfirm").focus(); } catch (e) {}
+  }
+
+  function closeChainLayersModal(ok) {
+    var resolve = chainModalResolve;
+    var mode = chainModalMode;
+    var order = chainModalOrder.slice();
+    var useNulls = !!$("chainUseNulls").checked;
+    chainModalResolve = null;
+    chainModalMode = "";
+    chainModalLayerName = "";
+    chainModalPins = [];
+    chainModalOrder = [];
+    chainMapActiveId = "";
+    closeOverlay("pinOrderOverlay");
+    if (!resolve) return;
+    if (!ok) { resolve(null); return; }
+    resolve({ useNulls: useNulls, pinOrder: mode === "pins" ? order : null });
   }
 
   /* ---- Appearance editor ---- */
@@ -2646,6 +3502,184 @@
     $("colorDoneBtn").addEventListener("click", function () { closeColorModal(true); });
   }
 
+  /* ---- Header settings dropdown ---- */
+  var SETTINGS_CHECK_SVG = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5 6.3 11.7 13 4.5"/></svg>';
+  var SETTINGS_ICONS = {
+    appearance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8Z"/><circle cx="13.5" cy="6.5" r=".65" fill="currentColor" stroke="none"/><circle cx="17.5" cy="10.5" r=".65" fill="currentColor" stroke="none"/><circle cx="8.5" cy="7.5" r=".65" fill="currentColor" stroke="none"/><circle cx="6.5" cy="12.5" r=".65" fill="currentColor" stroke="none"/></svg>',
+    compact: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>',
+    labels: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>',
+    slider: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>',
+    footer: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 15h18"/><path d="m15 8-3 3-3-3"/></svg>',
+    updates: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>'
+  };
+
+  function settingsEsc(value) {
+    return String(value == null ? "" : value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function settingsMenuRow(action, label, opts) {
+    opts = opts || {};
+    var checkable = opts.checkable === true;
+    var checked = opts.checked === true;
+    var disabled = opts.disabled === true;
+    var aside = opts.aside ? '<span class="settings-menu-aside">' + settingsEsc(opts.aside) + "</span>" : "";
+    return '<button type="button" class="curvy-menu-item' + (disabled ? " is-disabled" : "") + '" role="' +
+      (checkable ? "menuitemcheckbox" : "menuitem") + '"' +
+      (checkable ? ' aria-checked="' + (checked ? "true" : "false") + '"' : "") +
+      ' data-action="' + action + '"' + (disabled ? " disabled" : "") + ">" +
+      '<span class="settings-check">' + (checked ? SETTINGS_CHECK_SVG : "") + "</span>" +
+      '<span class="settings-menu-icon" aria-hidden="true">' + (SETTINGS_ICONS[action] || "") + "</span>" +
+      '<span class="settings-menu-label">' + settingsEsc(label) + "</span>" + aside + "</button>";
+  }
+
+  function renderSettingsMenu() {
+    var menu = $("settingsMenu");
+    if (!menu) return;
+    var hideFooter = state.uiFooterHidden === true;
+    var content = $("appContent");
+    var labelsShown = !(content && content.classList.contains("hide-labels"));
+    var version = currentVersion();
+    menu.innerHTML = [
+      settingsMenuRow("appearance", "Appearance\u2026"),
+      '<div class="curvy-menu-sep" role="separator"></div>',
+      settingsMenuRow("compact", "Compact mode", { checkable: true, checked: state.uiCompact === true }),
+      settingsMenuRow("labels", "Show labels", { checkable: true, checked: labelsShown }),
+      settingsMenuRow("slider", "Show size slider", {
+        checkable: true,
+        checked: state.uiScaleAuto === false,
+        disabled: hideFooter,
+        aside: hideFooter ? "footer hidden" : ""
+      }),
+      settingsMenuRow("footer", "Hide footer", { checkable: true, checked: hideFooter }),
+      '<div class="curvy-menu-sep" role="separator"></div>',
+      settingsMenuRow("updates", "Check for Updates\u2026", { aside: version ? "v" + version : "" })
+    ].join("");
+  }
+
+  function positionSettingsMenu() {
+    var btn = $("themeBtn");
+    var menu = $("settingsMenu");
+    if (!btn || !menu) return;
+    var r = btn.getBoundingClientRect();
+    var mw = menu.offsetWidth || 208;
+    var mh = menu.offsetHeight || 230;
+    var left = Math.max(6, Math.min(window.innerWidth - mw - 6, r.right - mw));
+    var top = r.bottom + 4;
+    if (top + mh > window.innerHeight - 6) top = Math.max(6, r.top - mh - 4);
+    menu.style.left = Math.round(left) + "px";
+    menu.style.top = Math.round(top) + "px";
+  }
+
+  function enabledSettingsRows() {
+    var menu = $("settingsMenu");
+    if (!menu) return [];
+    return $$(".curvy-menu-item:not(:disabled)", menu);
+  }
+
+  function openSettingsMenu(focusFirst) {
+    var menu = $("settingsMenu");
+    var btn = $("themeBtn");
+    if (!menu || !btn) return;
+    renderSettingsMenu();
+    menu.hidden = false;
+    positionSettingsMenu();
+    btn.classList.add("is-open");
+    btn.setAttribute("aria-expanded", "true");
+    if (focusFirst !== false) {
+      var rows = enabledSettingsRows();
+      if (rows.length) { try { rows[0].focus(); } catch (e) {} }
+    }
+  }
+
+  function closeSettingsMenu(returnFocus) {
+    var menu = $("settingsMenu");
+    var btn = $("themeBtn");
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    if (btn) {
+      btn.classList.remove("is-open");
+      btn.setAttribute("aria-expanded", "false");
+      if (returnFocus) { try { btn.focus(); } catch (e) {} }
+    }
+  }
+
+  function refreshSettingsMenu(action) {
+    var menu = $("settingsMenu");
+    if (!menu || menu.hidden) return;
+    renderSettingsMenu();
+    positionSettingsMenu();
+    if (!action) return;
+    var again = menu.querySelector('[data-action="' + action + '"]');
+    if (again && !again.disabled) {
+      try { again.focus(); } catch (e) {}
+    } else {
+      var rows = enabledSettingsRows();
+      if (rows.length) { try { rows[0].focus(); } catch (e) {} }
+    }
+  }
+
+  function openAppearanceModal() {
+    var btn = $("themeBtn");
+    if (btn) { try { btn.focus(); } catch (e) {} }
+    renderThemeSelect();
+    openOverlay("themeOverlay");
+  }
+
+  function toggleCompactMode() {
+    state.uiCompact = !state.uiCompact;
+    applyUiLayout();
+    saveSettings();
+  }
+
+  function toggleScaleMode() {
+    if (state.uiScaleAuto !== false) {
+      /* Entering manual mode: start the slider at the current auto-fit value
+         (rounded, clamped) so the switch causes no visual jump. */
+      state.uiScaleAuto = false;
+      state.uiScale = clamp(Math.round(lastAutoFitPercent), SCALE_MIN, SCALE_MAX);
+    } else {
+      state.uiScaleAuto = true;
+    }
+    autoFitCache = null;
+    applyUiLayout();
+    saveSettings();
+  }
+
+  function setFooterHidden(hidden) {
+    hidden = hidden === true;
+    if ((state.uiFooterHidden === true) === hidden) return;
+    state.uiFooterHidden = hidden;
+    applyUiLayout();
+    saveSettings();
+  }
+
+  function toggleLabelsFromMenu() {
+    if (window.CF_SUITE && typeof window.CF_SUITE.toggleLabels === "function") {
+      window.CF_SUITE.toggleLabels();
+      return;
+    }
+    var btn = $("labelsToggleBtn");
+    if (btn) btn.click();
+  }
+
+  function handleSettingsMenuAction(action) {
+    if (action === "appearance") {
+      closeSettingsMenu(false);
+      openAppearanceModal();
+      return;
+    }
+    if (action === "updates") {
+      closeSettingsMenu(false);
+      checkUpdatesFromMenu();
+      return;
+    }
+    if (action === "compact") toggleCompactMode();
+    else if (action === "labels") toggleLabelsFromMenu();
+    else if (action === "slider") { if (state.uiFooterHidden !== true) toggleScaleMode(); }
+    else if (action === "footer") setFooterHidden(!(state.uiFooterHidden === true));
+    refreshSettingsMenu(action);
+  }
+
   /* ---- Theme modal ---- */
   function renderThemeSelect() {
     var select = $("themeSelect");
@@ -2708,61 +3742,96 @@
     $("shapePrevBtn").addEventListener("click", function () { stepPreset(-1); });
     $("shapeNextBtn").addEventListener("click", function () { stepPreset(1); });
 
-    $("compactToggleBtn").addEventListener("click", function () { state.uiCompact = !state.uiCompact; applyUiLayout(); saveSettings(); });
-    $("columnCycleBtn").addEventListener("click", function () {
-      var mode = normalizeColumnLayout(state.uiColumnLayout);
-      state.uiColumnLayout = mode === "auto" ? "one" : (mode === "one" ? "two" : "auto");
-      updateLayoutColumns();
-      updateColumnCycleButton();
-      updateSwatchScroll();
-      saveSettings();
-    });
-    $("columnModeSelect").addEventListener("change", function () {
-      state.uiColumnMode = normalizeColumnMode(this.value);
-      updateLayoutColumns();
-      saveSettings();
-    });
-    window.addEventListener("resize", scheduleResponsiveLayout);
-    if (window.ResizeObserver) {
-      try {
-        var scrollEl = document.querySelector(".app-scroll");
-        var topbarEl = document.querySelector(".topbar");
-        if (scrollEl) {
-          var layoutObserver = new window.ResizeObserver(scheduleResponsiveLayout);
-          layoutObserver.observe(scrollEl);
-          if (topbarEl) layoutObserver.observe(topbarEl);
-        }
-      } catch (roErr) {}
-    }
+    $("compactToggleBtn").addEventListener("click", toggleCompactMode);
+    /* Panel drags arrive as window resize events; explicit UI actions
+       (compact, footer, scale, page switch, library toggle, fonts) refresh
+       through applyUiLayout()/CF_BRIDGE.refreshLayout(). No ResizeObserver is
+       installed here: observer callbacks can fire for transient zero-size
+       boxes (minimise, screenshots), which must not disturb the live scale. */
+    window.addEventListener("resize", scheduleResizeLayout);
     if (document.fonts && document.fonts.ready && document.fonts.ready.then) {
-      try { document.fonts.ready.then(scheduleResponsiveLayout); } catch (fontErr) {}
+      try {
+        document.fonts.ready.then(function () {
+          autoFitCache = null;
+          cancelPendingResizeWork();
+          refreshResponsiveLayout();
+        });
+      } catch (fontErr) {}
     }
+    $("scaleModeBtn").addEventListener("click", toggleScaleMode);
     $("uiScaleSlider").addEventListener("input", function () {
-      state.uiScale = parseInt($("uiScaleSlider").value, 10) || 100;
+      state.uiScaleAuto = false;
+      state.uiScale = clamp(parseInt($("uiScaleSlider").value, 10) || 100, SCALE_MIN, SCALE_MAX);
       applyUiLayout();
       saveSettings();
     });
-    function resetUiScale() { state.uiScale = 100; applyUiLayout(); saveSettings(); }
+    function resetUiScale() {
+      if (state.uiScaleAuto !== false) return;
+      state.uiScale = 100;
+      applyUiLayout();
+      saveSettings();
+    }
     $("uiScaleSlider").addEventListener("dblclick", resetUiScale);
     $("uiScaleValue").addEventListener("dblclick", resetUiScale);
 
     renderThemeSelect();
     $("themeSelect").addEventListener("change", function () { applyTheme($("themeSelect").value); });
-    $("themeBtn").addEventListener("click", function () {
-      renderThemeSelect();
-      renderSoftwareInfo();
-      $("columnModeSelect").value = state.uiColumnMode;
-      openOverlay("themeOverlay");
+    $("themeBtn").addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var menu = $("settingsMenu");
+      if (menu && menu.hidden) openSettingsMenu(true);
+      else closeSettingsMenu(true);
     });
+    var settingsMenuEl = $("settingsMenu");
+    if (settingsMenuEl) {
+      settingsMenuEl.addEventListener("click", function (e) {
+        var item = e.target.closest ? e.target.closest("[data-action]") : null;
+        if (!item || item.disabled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        handleSettingsMenuAction(item.getAttribute("data-action"));
+      });
+      document.addEventListener("click", function (e) {
+        if (settingsMenuEl.hidden) return;
+        var t = e.target;
+        if (t && t.closest && (t.closest("#settingsMenu") || t.closest("#themeBtn"))) return;
+        closeSettingsMenu(false);
+      }, true);
+      document.addEventListener("keydown", function (e) {
+        if (settingsMenuEl.hidden) return;
+        if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          closeSettingsMenu(true);
+          return;
+        }
+        if (e.key === "Tab") {
+          closeSettingsMenu(false);
+          return;
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End") {
+          var rows = enabledSettingsRows();
+          if (!rows.length) return;
+          var idx = rows.indexOf(document.activeElement);
+          var next = idx;
+          if (e.key === "ArrowDown") next = (idx + 1 + rows.length) % rows.length;
+          else if (e.key === "ArrowUp") next = (idx - 1 + rows.length) % rows.length;
+          else if (e.key === "Home") next = 0;
+          else if (e.key === "End") next = rows.length - 1;
+          e.preventDefault();
+          e.stopPropagation();
+          try { rows[next].focus(); } catch (err) {}
+        }
+      }, true);
+      window.addEventListener("resize", function () {
+        if (!settingsMenuEl.hidden) {
+          renderSettingsMenu();
+          positionSettingsMenu();
+        }
+      });
+    }
     $("themeCloseBtn").addEventListener("click", function () { closeOverlay("themeOverlay"); });
-    $("checkUpdatesBtn").addEventListener("click", manualCheckForUpdates);
-    $("manualRetryBtn").addEventListener("click", manualCheckForUpdates);
-    $("manualUpdateDownloadBtn").addEventListener("click", function () {
-      var cfg = window.CF_CONFIG || {};
-      var url = manualUpdateInfo && manualUpdateInfo.releaseUrl ? manualUpdateInfo.releaseUrl : cfg.releasesUrl;
-      openExternal(url);
-    });
-    $("simulateUpdateBtn").addEventListener("click", simulateUpdate);
 
     $$("#modeRow button").forEach(function (btn) {
       btn.addEventListener("click", function () { setMode(btn.getAttribute("data-mode")); });
@@ -2856,6 +3925,10 @@
     $("messageOk").addEventListener("click", function () { closeOverlay("messageOverlay"); });
     $("namingCancel").addEventListener("click", function () { closeNaming(false); });
     $("namingConfirm").addEventListener("click", function () { closeNaming(true); });
+    $("pinOrderCancel").addEventListener("click", function () { closeChainLayersModal(false); });
+    $("pinOrderConfirm").addEventListener("click", function () { closeChainLayersModal(true); });
+    $("pinOrderClose").addEventListener("click", function () { closeChainLayersModal(false); });
+    $("pinOrderReverse").addEventListener("click", reverseChainPinOrder);
 
     /* Backdrop + Escape */
     $$(".overlay").forEach(function (overlay) {
@@ -2863,6 +3936,7 @@
         if (e.target !== overlay) return;
         if (overlay.id === "appearanceOverlay") closeAppearance(true, false);
         else if (overlay.id === "namingOverlay") closeNaming(false);
+        else if (overlay.id === "pinOrderOverlay") closeChainLayersModal(false);
         else if (overlay.id === "colorOverlay") closeColorModal(false);
         else if (overlay.id === "springyOverlay" && window.CF_SPRINGY) window.CF_SPRINGY.cancelModal();
         else if (overlay.id === "springyOverrideOverlay" && window.CF_SPRINGY) window.CF_SPRINGY.cancelOverride();
@@ -2875,6 +3949,7 @@
         if (!$("appearanceOverlay").hidden) { closeAppearance(true, false); return; }
         if (!$("colorOverlay").hidden) { closeColorModal(false); return; }
         if (!$("namingOverlay").hidden) { closeNaming(false); return; }
+        if (!$("pinOrderOverlay").hidden) { closeChainLayersModal(false); return; }
         if (!$("messageOverlay").hidden) { closeOverlay("messageOverlay"); return; }
         if (!$("springyOverrideOverlay").hidden) {
           if (window.CF_SPRINGY) window.CF_SPRINGY.cancelOverride();
@@ -2975,20 +4050,55 @@
     if (s.dimensionsLinked === undefined || s.dimensionsLinked === null) state.dimensionsLinked = Math.abs(bootWidth - bootHeight) < 0.01;
     else state.dimensionsLinked = s.dimensionsLinked === true || s.dimensionsLinked === "1" || s.dimensionsLinked === 1;
     state.presetDims[state.preset] = { width: state.width, height: state.height, linked: state.dimensionsLinked };
-    state.uiScale = clamp(Math.round(num(s.uiScale, 100)), 55, 160);
+    /* One-time SIZE reset for the new per-mode zoom baselines: previous slider
+       tweaks (e.g. 89/96/120) are no longer the 100% reference. */
+    var rebasedUiScale = false;
+    var scaleRebased = false;
+    try { scaleRebased = window.localStorage.getItem(UI_SCALE_REBASE_KEY) === "1"; } catch (e0) {}
+    if (!scaleRebased) {
+      rebasedUiScale = true;
+      try { window.localStorage.setItem(UI_SCALE_REBASE_KEY, "1"); } catch (e0b) {}
+    }
+    state.uiScale = rebasedUiScale ? 100 : clamp(Math.round(num(s.uiScale, 100)), SCALE_MIN, SCALE_MAX);
+    state.uiScaleAuto = (s.uiScaleAuto === undefined || s.uiScaleAuto === null)
+      ? true
+      : (s.uiScaleAuto === true || s.uiScaleAuto === "1" || s.uiScaleAuto === 1);
     state.uiCompact = s.uiCompact === true || s.uiCompact === "1" || s.uiCompact === 1;
+    state.uiFooterHidden = s.uiFooterHidden === true || s.uiFooterHidden === "1" || s.uiFooterHidden === 1;
     state.uiColumnMode = normalizeColumnMode(s.uiColumnMode);
     state.uiColumnLayout = normalizeColumnLayout(s.uiColumnLayout);
+
+    /* One-time cleanup for older builds that copied the previous shape's
+       width/height into every newly visited shape. Keep the rectangle's own
+       size; reset all other per-shape entries to their defaults once. */
+    var migratedPresetDims = false;
+    var alreadyMigrated = false;
+    try { alreadyMigrated = window.localStorage.getItem(PRESET_DIMS_MIGRATION_KEY) === "1"; } catch (e) {}
+    if (!alreadyMigrated) {
+      migratedPresetDims = true;
+      Object.keys(state.presetDims).forEach(function (key) {
+        if (key !== "roundedRect") delete state.presetDims[key];
+      });
+      if (state.preset !== "roundedRect") {
+        state.width = DEFAULT_SIZE;
+        state.height = DEFAULT_SIZE;
+        state.dimensionsLinked = true;
+        state.presetDims[state.preset] = { width: DEFAULT_SIZE, height: DEFAULT_SIZE, linked: true };
+      }
+      try { window.localStorage.setItem(PRESET_DIMS_MIGRATION_KEY, "1"); } catch (e2) {}
+    }
+    return migratedPresetDims || rebasedUiScale;
   }
 
   function boot() {
     renderAll();
     callHost("bootstrap").then(function (res) {
       if (res && res.ok && res.state) {
-        applyBootstrapState(res.state);
+        var migratedPresetDims = applyBootstrapState(res.state);
         renderAll();
         updateHex();
         applyUiLayout();
+        if (migratedPresetDims) saveSettings();
         setStatus(res.selection || "");
         if (res.ikBlend !== undefined) setIkBlend(res.ikBlend);
         appVersion = res.version || (window.CF_CONFIG && window.CF_CONFIG.version) || "";
@@ -3021,7 +4131,12 @@
     toast: toast,
     showMessage: showMessage,
     setHeaderPage: setHeaderPage,
-    refreshLayout: refreshResponsiveLayout,
+    runChainLayers: runChainLayers,
+    refreshLayout: function (invalidate) {
+      if (invalidate === true) autoFitCache = null;
+      cancelPendingResizeWork();
+      refreshResponsiveLayout();
+    },
     getExtensionPath: getExtensionPath,
     getMods: function () { return { shift: MODS.shift, alt: MODS.alt, ctrl: MODS.ctrl }; }
   };

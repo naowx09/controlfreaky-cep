@@ -12,6 +12,7 @@ const FIXED = [
   'css/styles.css',
   'js/CSInterface.js',
   'js/config.js',
+  'js/rig-icons.js',
   'js/main.js','js/suite.js','js/springy.js',
   'js/shapes.js',
   'js/paint-icons.js',

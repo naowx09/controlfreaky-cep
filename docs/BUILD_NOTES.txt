@@ -484,3 +484,1323 @@ Changes:
   1.3.0 via npm run test with integrity verification.
 - Publishing (tag/push/GitHub Actions) remains pending user approval after the
   final macOS After Effects dev check.
+
+---
+Build: Anchor & Align pads with blue guide lines and Dark Fantasy d20
+Date: 18 December 2026
+
+Changes:
+- Replaced the 4x2 align button grid with two equal 3x3 pads side by side:
+  anchor pad (9 visible 9 px dots; hover/focus shows centred AE-style anchor-
+  point glyph; no floating tooltips, caption under pad) and align pad (no dots;
+  hover/keyboard shows blue guide line(s) + rounded box; captions under pads).
+- Align mappings: top/bottom/left/right edges -> edge line + box; centre cell
+  picks Center H (vertical line + box) or Center V (horizontal line + box) by
+  nearest centre axis; Ctrl/Cmd anywhere -> Center in Comp cross + box.
+- Dark Fantasy theme turns the align box into a flat blue d20 (27% of pad);
+  Graphite keeps the rounded cyan square (22%).
+- Added keyboard/ARIA for the align pad (arrows, H/V/C, Enter/Space, live
+  caption). Anchor cells keep aria-labels; data-tip removed.
+- Moved Fit to Comp, Fit Width and Fit Height from PROJECT into a blue 4-tile
+  row below the pads beside New Null; PROJECT now shows its 9 remaining tiles in
+  a 3x3 grid.
+
+Validation:
+- JavaScript syntax checks passed; browser preview checks passed for pad layout,
+  anchor glyph centring, tooltip removal, hover/caption/keyboard states, blue
+  action row, 3x3 PROJECT grid and Dark Fantasy d20 switch with no console errors.
+- After Effects runtime validation is pending.
+
+---
+Build: Compact Anchor & Align layout - smaller pads, two-button side column, Fit modifiers
+Date: 18 December 2026
+
+Changes:
+- Shrunk the anchor and align pads from fluid ~200 px squares to fixed 112 px
+  squares (padding 10 px, 8 px dots, 22 px anchor glyph, 3 px guide lines).
+  .anchor-align is now 112px 112px minmax(0, 220px) with a 6 px gap; captions
+  stay under each pad.
+- Moved .anchor-actions inside .anchor-align as the right-hand column: two
+  stacked blue tiles (Fit on top, New Null below) stretch to the pads + captions
+  height, icon over label, both themes unchanged except the smaller pad scale.
+- Collapsed Fit to Comp / Fit Width / Fit Height into one Fit tile: default
+  Fit to Comp, Shift -> Fit Width, Ctrl/Cmd -> Fit Height. Reuses the modifier
+  preview system (data-alt-shift / data-alt-meta, ALT_ICONS fitComp:shift and
+  fitComp:meta, label + icon swap, key badge, tooltip update). Click routing:
+  suiteRun fitComp (plain/Alt), fitWidth (Shift), fitHeight (Ctrl/Cmd).
+- Narrow fallback at max-width 470 px: .anchor-align becomes a centred wrapping
+  flex row; Fit + New Null span full width side by side beneath the pads with
+  auto row height, margin-top 5 px / bottom 0, so labels visible (~49 px) and
+  labels hidden (50 px min-height) both stay inside the container with the
+  standard 8 px gap to the section border.
+- Wide panels (min-width 720 px): anchor action tiles keep icon-over-label and
+  mod-active padding stays 4 px so the key badge does not shift the Fit tile.
+
+Validation:
+- JavaScript syntax check passed for js/suite.js; browser preview checks passed
+  at panel widths around 540 px and 720 px-class: 112 px pads, two stacked blue
+  tiles, Fit label/icon/badge/tooltip on Shift and Ctrl, click routing
+  fitComp/fitWidth/fitHeight/newNull, Alt ignored for Fit, labels-hidden state,
+  narrow fallback with labels visible and hidden (no overflow, 8 px bottom gap),
+  Dark Fantasy d20 and guide line, anchor hover glyph centring, align
+  hover/keyboard states, no console errors.
+- After Effects runtime validation pending (restart AE after Dev reinstall).
+
+---
+Build: Final refinement batch - fluid Anchor & Align layout, icon system/animation refresh, height floor, SIZE 80-130, shared column thresholds
+Date: 18 December 2026
+
+Changes:
+- Anchor & Align: two equal fluid-width pads side by side, 170 px tall
+  (padding 10 px, 9 px dots, 22 px anchor glyph, 24 px / 28 px square align
+  box/d20). Removed the narrow fallback and side action column; Fit + New Null
+  now sit in a two-column full-width row below the pads. Fit keeps modifier
+  routing (Shift Fit Width, Ctrl/Cmd Fit Height) and previews; icons 24 px /
+  32 px when labels are hidden at 42 px row height, including wide panels.
+- Removed UTILITY / ANIMATE page headers and helper text.
+- Curvy graph changed to viewBox 520 x 190 with updated grid/guides/handles
+  drag coordinates; section is taller / more square.
+- Shared height floor syncEqualPageHeights(): measures all 3 tabs at their own
+  zoom and applies the tallest natural height as min-height for suite pages
+  2/3 plus action-pad bottom padding on page 1; updates on tab switch, resize,
+  SIZE and compact; page bottoms equal within rounding.
+- SIZE slider and all clamps changed 55-160 -> 80-130; 100% unchanged; saved
+  values outside the range clamp in.
+- Column thresholds unified for Roomy & Compact: Earlier 800 / Balanced 680
+  (default) / Later 560 effective px.
+- Icon refresh (24 px viewBox, stroke-width 2, round caps/joins):
+  caps row uses Lucide stroke-line-cap icons (Butt shorter flat, Projecting
+  longer, Round rounded) with Lucide join-miter/bevel/round Shift previews.
+- Animated inline SVG icons (CSS transitions/keyframes, no JS per frame,
+  prefers-reduced-motion disables animations):
+  * Shape <-> Mask: filled vector-polygon silhouette by default; hover pops
+    Lucide vector-polygon outline + 4 vertex circles with bounce; Ctrl/Cmd
+    (.mod-active) inverse (starts vector, hover filled). ALT_ICONS meta uses
+    the same two-layer markup; svg.cf-ico-anim overflow visible.
+  * Explode/Merge: triangle/square/circle cluster; Explode has filled triangle
+    and tight cluster, hover separates 3 px outward; Merge pulls inward 2.6 px.
+  * Toggle Fill/Stroke: diagonal overlapping circles, top-left solid +
+    bottom-right outline; hover swaps fill-opacity with bounce; Shift arrows
+    unchanged.
+  * Visual Parenting: stroller icon; Alt preview (data-alt-alt) shows Unparent
+    Layers with knife icon; Shift removed. Host suite-data visualParenting
+    branch now checks keyboardState.altKey; comments/tooltip updated.
+  * Track Matte: visible label now Track Matte; click maps to setMatte; Shift
+    preview Set Matte uses two stacked ellipses (rx 8 / ry 5, y 8.5/15.5);
+    Alt preview Remove Mattes keeps crossed rounded rectangle. Host
+    suite-data setMatte removal branch now checks altKey instead of ctrl/meta;
+    comments/tooltip updated.
+  * Precompose: frame 3..21; sun circle r 2 background-filled top-left start
+    (-5,-5); closed rounded-peak mountain triangle background-filled bottom-right
+    start (+4,+4); hover clears both transforms into the image icon. Alt/Decomp
+    starts intact and hover moves them out further (-6,-6)/(+5,+5). Shift/Padding
+    is a static small image inside a dotted outer frame.
+  * Comp Packager: Lucide package-open layer + package closed layer; hover
+    swaps layers with scale/opacity spring.
+  * Create Folder Structure: tree lines fixed; hover runs cfFolderPlop
+    0 -> 1.16 -> 1 on the top folder then the bottom folder 0.14 s later.
+- tools/suite-data.json host scripts updated and host rebuilt.
+
+Validation:
+- Syntax checks passed for js/main.js, js/suite.js, js/springy.js; suite-data
+  JSON parses; git diff --check clean.
+- Browser preview checks PASS: production page at wide 1000 x 700 viewport
+  (layout geometry, icons, modifiers, slider 80-130 zoom 1.495 / 1.2708 / 0.92,
+  shared column thresholds, equal page bottoms, labels-hidden 32 px icons) and
+  mock validation at 540 / 360 widths for narrow fluid pads and animations;
+  no console errors.
+- npm run test built and installed Control Freaky Dev 1.3.0 with integrity
+  PASS; npm run build staged production dist/ControlFreaky_CEP.
+- After Effects runtime validation pending (restart AE after Dev reinstall).
+
+
+---
+Build: Suite section-line hints with key chips (replace floating tooltips over buttons)
+Date: 18 December 2026
+
+Changes:
+- Shortened all 51 suite-page tile and Curvy preset tooltips (index.html data-tip)
+  to concise one-line hints (e.g. "Fit to Comp · Shift: Width · Ctrl/Cmd: Height",
+  "Shift: Set Matte · Alt: Remove", "Explode shape groups to layers",
+  "Purge cache (asks first)", "Trim Paths — planned"). Aria labels keep full text.
+- Suite-page controls inside .suite-section no longer show the floating #tooltip;
+  hovering or focusing renders the hint in the parent section header line
+  (.suite-head span + .is-hint) and restores the title on leave/blur/tab switch.
+  Non-suite controls keep the existing floating tooltip.
+- formatSuiteHint() renders modifier keys as bordered uppercase accent <kbd>
+  chips (SHIFT, ALT, CTRL/CMD) with description spans; live modifier previews
+  ("Fit Width — hold Shift") fold into the same chip form and update in place
+  through cfrefresh-tip.
+- CSS: #appContent .suite-head.is-hint span inline-flex 10 px var(--font) 600,
+  hint-key 8 px 800 uppercase, border + --control background + --cat colour;
+  Dark Fantasy overrides to normal UI font; dimmed header rules.
+- js/suite.js custom curve buttons set short data-tip "Apply custom curve N"
+  while aria-label keeps the full curve values.
+- Mock removed (hint-line-mockup.html and docs/previews helpers).
+
+Validation:
+- Browser preview checks PASS: hovering Fit/Explode/Track Matte updates the section
+  line with key chips and no floating tooltip over buttons; previous section title
+  restores when moving away; Shift updates hint to "Set Matte · [SHIFT]"; footer
+  labels toggle still shows the normal floating tooltip; no console errors.
+- npm run test Dev build installed with integrity PASS; npm run build staging
+  staged. Restart AE after the Dev reinstall; AE runtime check pending.
+
+
+---
+Build: Fix Dark Fantasy section-line hint height nudge
+Date: 18 December 2026
+
+Changes:
+- .suite-head now has a fixed height: 14 px (Graphite) and 18 px under
+  body[data-cf-theme="dark-fantasy"]. Dark Fantasy titles use 12.5 px
+  MedievalSharp (line box ~17.5 px), while the section hint is 10 px Baloo 2
+  with a 14 px line box; auto height therefore shrank the header by ~4 px on
+  each hint switch in Dark Fantasy only. Hint spans are centered inside the
+  fixed header height and use min-width:0/max-width:100% so long hints clip
+  instead of forcing width.
+
+Validation:
+- Browser preview in production index.html with both themes: measured
+  .suite-head height, section top/height, suitePage2 height and app-scroll
+  scrollHeight before and during the Fit to Comp hint; all deltas 0 in Graphite
+  and Dark Fantasy (header 20.688 physical == 18 logical x 1.15 zoom in DF).
+- Node syntax checks passed; npm run test Dev rebuilt/reinstalled integrity PASS;
+  npm run build staging refreshed. After Effects runtime check pending after
+  restarting AE.
+
+
+---
+Build: Final header, logo, hint-size and Page 1 tooltip polish
+Date: 18 December 2026
+
+Changes:
+- Hint font raised to 11.5 px text with 9.5 px key chips (line-height 12);
+  .suite-head keeps fixed 14 px Graphite / 18 px Dark Fantasy heights.
+- Control Freaky logo: removed the 28 px rounded square background + border;
+  .logo is a transparent borderless 32 x 32 slot; .logo-cf renders the square
+  logo at 32 px; topbar vertical padding 5 -> 3 px keeps header 38 px.
+- Freaky Controls logo: user's command.svg hand (78 paths, viewBox 242.28 x
+  322.96) normalized into inline .logo-fc with all paths under one
+  fill="currentColor" -> solid #ff5f8f, rendered 24 x 32 centred in the same
+  32 px slot; CSS swaps logo-cf/logo-fc on body[data-cf-page="2"|"3"].
+- Wordmark swap animation in js/main.js setHeaderPage(): clones old spans into
+  absolute .brand-wordmark.wordmark-clone inside .brand-copy (overflow hidden),
+  old words run cfWordOut (0.14 s rise/fade), new words run cfWordIn (0.32 s
+  rise/fade, delays 90/140 ms), cleanup at 540 ms; 2<->3 does not replay;
+  respects prefers-reduced-motion; header height stays 38 px.
+- Page 1 tooltip suppression: isSuppressedTooltipControl() skips #tooltip for
+  targets inside .workspace/.action-pad (all Rigging workspace controls and
+  CREATE/EXTRACT) on mouseover/focusin/showTooltip/scheduleTooltip; header tabs,
+  Theme button and footer tooltips remain.
+- Compact RIG helper restored: .app-content.compact #rigHint is display:block
+  again so "Hover a tool for actions." and live rig hints show in compact.
+- Docs/tests updated; mockups removed.
+
+Validation:
+- Browser preview production checks PASS: header 38 px both modes, logo pages
+  1 (32x32 borderless) and 2/3 (24x32 solid pink hand), header/footer tooltips
+  still work while CREATE/RIG workspace tooltip is suppressed, compact rigHint
+  visible, hint font 11.5/9.5 not clipped, wordmark clone cleanup and rapid tab
+  switching clean, no console errors.
+- npm run test Dev rebuild/install integrity PASS; npm run build staging
+  refreshed. After Effects runtime check pending after restarting AE.
+
+
+---
+Build: Shape default dimensions + one-time presetDims cleanup
+Date: 19 December 2026
+
+Issue:
+- Selecting Rounded Rect (100 x 60) then visiting another shape for the first
+  time inherited 100 x 60, because setPreset() stored the previous shape's
+  current width/height for any unvisited key.
+
+Fix:
+- setPreset(): first visit uses defaultDimsForPreset(key) directly —
+  Rounded Rect 100 x 60 unlinked, every other shape 35 x 35 linked. Later edits
+  remain remembered per shape in state.presetDims.
+- Migration: applyBootstrapState() checks localStorage flag
+  cfPresetDimsDefaultsV1 (PRESET_DIMS_MIGRATION_KEY). On first run after this
+  build it deletes all non-roundedRect presetDims entries, resets the current
+  non-rect shape to 35 x 35 linked, keeps Rounded Rect dims, sets the flag and
+  calls saveSettings() to persist the cleaned table. Subsequent launches keep
+  all per-shape custom sizes.
+
+Validation:
+- Browser preview production PASS: Rounded Rect 100 x 60 unlinked; arrowCross,
+  arrowDouble, eye, hand, circle all 35 x 35 linked; repeated rect returns
+  100 x 60; width nudge to 101 x 60 persists when returning to rect after
+  eye/circle/hand; no console errors.
+- Migration block verbatim unit test PASS for polluted dims, rect-current
+  custom dims, and already-flagged cases.
+- npm run test Dev rebuild/install integrity PASS; npm run build staging
+  refreshed. Live AE runtime check pending.
+
+---
+Build: Panel 1 title helper hints (MATCH/RESET, NAMING fields, RIG tools)
+Date: 19 December 2026
+
+Changes:
+- Selected controls in Panel 1 swap their panel title to a short helper line
+  on hover or keyboard focus, sharing the suite hint typography (UI font,
+  11.5 px / 600 / 14 px line-height, 9.5 px key chips) with fixed title-line
+  heights (16.8 px Graphite / 20.3 px Dark Fantasy) so nothing nudges.
+- CONTROLLER title: #matchBtn -> "Match values only · Shift: full recipe";
+  #resetBtn -> "Reset values only · Shift: full recipe" (SHIFT chip).
+- NAMING title: #nameField -> "CTRL_ automatic · or type a custom rig name";
+  #sideDropdown -> "Auto detects _L / _R / _C · None keeps raw";
+  #limbDropdown -> "Auto reads limb words from the IK chain".
+- RIG title: every #rigGrid .rig-btn replaces RIG with rigHintFor(def,
+  currentMods()); live modifier previews update in place (Create Rig /
+  Duplicate Limb / Remove Rig, etc.).
+- NAMING helper line "CTRL_ prefix is automatic" removed from index.html.
+- RIG helper line #rigHint is hidden in roomy mode; compact keeps it below
+  the RIG grid, styled 11.5 px / 600 / 14 px, updated on hover and modifiers
+  (placeholder "Hover a tool for actions." when idle).
+- Other Panel 1 controls (SHAPE, COLORS, hex, eyedropper, link, drag fields,
+  CREATE/EXTRACT) do not switch titles; titles restore on leave/blur/page
+  switch/window blur/compact toggle/rig re-render.
+- Docs/tests updated.
+
+Validation (browser preview):
+- MATCH/RESET, name field, side/limb dropdowns and RIG tools swap their panel
+  titles with formatted hints; leaving restores uppercase titles; focus/blur
+  works; modifier Shift/Alt live-refreshes RIG title (Create Rig -> Duplicate
+  Limb -> Remove Rig); no panel top/height changes in Graphite or Dark Fantasy
+  (panelsSame true); tightest two-column (~681 effective px) fits all hints
+  with 88+ px slack; compact hides titles and shows #rigHint at 11.5 px / 600;
+  suite hints, header/footer tooltips and Page 1 tooltip suppression still
+  pass; no console errors.
+- npm run test Dev rebuild/install integrity PASS; npm run build staging
+  refreshed. Live AE runtime check pending.
+
+---
+Build: Panel 1 title hover descriptions + helper size match; Align pad hit zones; zoom-safe Curvy drag
+Date: 19 December 2026
+
+Changes:
+- Panel 1 helper typography scaled for its 85% zoom: title hints now 13.5 px /
+  600 / 16.5 px line-height with 11.2 px chips (line-height 14 px, padding 0 5 px,
+  radius 3.5 px); compact RIG #rigHint also 13.5 / 16.5. Renders 13.20 px text
+  vs suite 13.22, chips 10.95 vs 10.92, line-height 16.13 vs 16.10 at SIZE 100%.
+- Five Panel 1 titles carry data-title-tip section descriptions, cursor: help,
+  and are included in TITLE_HINT_TRIGGER_SELECTOR: SHAPE "Pick a shape and paint
+  mode", COLORS "Pick the fill or stroke color", NAMING "Controller name, side &
+  limb tokens", CONTROLLER "Controller size, stroke & opacity", RIG "Create,
+  IK/FK & rig tools". Title hover swaps in the description; controls keep priority.
+  Panel 1 only (pages 2/3 headers unchanged). Mock files removed.
+- Align pad: replaced clientX/getBoundingClientRect thirds math with a
+  transparent .align-zones 3x3 DOM overlay inside .align-pad-inner. Top/bottom
+  rows -> alignTop/alignBottom, middle-left/right -> alignLeft/alignRight, and
+  the centre cell uses four clip-path triangles (tri-top/bottom -> centerH,
+  tri-left/right -> centerV). resolve(e) reads closest [data-align]; Ctrl/Cmd
+  anywhere -> centerInComp; clicking focuses #alignPad; keyboard unchanged.
+  Native hit-testing removes legacy CEP Chromium pre-128 CSS-zoom coordinate drift.
+- Curvy graph: replaced absolute svgPoint(clientX - rect) drag math with
+  pointer-delta dragging (start coordinates from handle + dragStart) scaled by
+  visualSize(svg) using appZoom() and feature-detecting whether gBCR already
+  includes ancestor zoom (legacy layout rects multiplied by zoom). Works at
+  SIZE 80-130% in both legacy and modern Chromium.
+- Docs/tests updated.
+
+Validation (browser preview / production index.html):
+- Title hints: 13.2/13.2 px text, 10.95/10.92 chips, 16.13/16.1 line-height;
+  all five title descriptions show/restore with cursor help; no panel/header
+  nudge in Graphite or Dark Fantasy; compact titles hidden; compact rigHint
+  13.2 px / 16.13 px height; control/title transitions clean; no console errors.
+- Align pad: zones geometry matches inner exactly (mismatch 0 at SIZE 100 and
+  130%); 712 sampled points per zoom with 0 mismatches vs thirds+diagonal rule;
+  all 8 zone kinds hover/click to matching caption/highlight; active element
+  alignPad; Ctrl/Cmd -> Center in Comp; keyboard arrows/H/V/C work.
+- Curvy: drag at SIZE 100% and 130%, plus simulated legacy unzoomed rect, moves
+  handles by expected SVG-unit deltas (within synthetic clientX integer rounding);
+  readout updates; no console errors.
+- npm run test Dev rebuild/install integrity PASS; npm run build staging refreshed.
+  Live AE runtime confirmation pending (notably align/curvy in CEP).
+
+---
+Build: Curvy Simple engine (Apply cubic-bezier easing to selected keyframes)
+Date: 19 December 2026
+
+Changes:
+- Curvy card is now active: SOON badge removed; primary APPLY TO KEYFRAMES
+  button added under the presets in the side column; preset hints read
+  "Select ... curve"; Apply hint formats SHIFT / CTRL/CMD / ALT chips.
+- UI (js/suite.js initCurvy): currentCurveValues() sends normalized 4-decimal
+  curve; sectionsFromEvent(e): no modifier = all sections, Shift = incoming,
+  Ctrl/Cmd = middle, Alt = outgoing (combinations OR). Busy/disabled APPLYING...
+  state while host runs; success toast shows host summary; failures open the
+  message modal (showMessage wrapper forwards details). Custom library toasts
+  no longer say "(mock)". mockHost("curvyApply") returns a preview summary.
+- Host (tools/curvy-host.js, injected by build-host.js, CF_api case
+  "curvyApply"): cfCurvyApply scans comp.selectedProperties, contiguous runs of
+  selected keys per property; incoming/outgoing per run edges, middle pairs;
+  roving keys skipped; temporal-continuous keys disabled; one undo group
+  "Apply Curvy Ease". Curve mapping: linear-equivalent => LINEAR interpolation;
+  otherwise BEZIER with influence = clamp(x1,0.001,1)*100 /
+  clamp(1-x2,0,0.999)*100 (0.1-100%) and relative slopes y1/x1e /
+  (1-y2)/(1-x2e), multiplied by segment average speeds: per-dimension
+  (v1-v0)/dur for numeric values, sampled motion-path length/dur for spatial
+  TwoD/ThreeD_SPATIAL, and 1/dur normalized progress for Shape/Mask Path,
+  Text and other non-numeric/custom values. Duration honours layer stretch.
+  KeyframeEase arrays match existing ease array lengths; unaffected sides and
+  interpolation types preserved. Summary toast + roving skip count.
+- Docs/tests updated (HANDOVER, TEST_MATRIX, README, RELEASE_NOTES, ROADMAP,
+  AGENTS, BUILD_NOTES).
+
+Validation:
+- Host unit harness (fake AE objects, temp script) PASS: conversion math,
+  sections/runs/single-key/non-contiguous, 2D scale, spatial straight/curved
+  paths, Shape Path progress, linear interpolation, vertical-handle clamp,
+  roving skip/error, continuous off, invalid curve/no comp/no keys errors.
+- Browser preview PASS: Apply button layout, SOON gone, preset selection does
+  not call host, payload curve/sections correct for plain/Shift/Ctrl/Alt/meta
+  and combinations, busy state/restore, success toast, custom save toast,
+  failure modal shows title/body/details, Apply hint renders 3 key chips,
+  no console errors.
+- npm run test: host rebuilt with tools/curvy-host.js, Windows Dev rebuilt/installed,
+  integrity verification PASS; npm run build staged 75 files at 1.3.0. Installed
+  Dev and staging verified for curvyApply host action, Apply UI, mock host and
+  no SOON badge. Live AE check of keyframe easing pending.
+
+---
+Build: Compact Kease-style Curvy palette (toolbar, undo/redo, auto-apply, tabs/library, context menus)
+Date: 19 December 2026
+
+Changes:
+- Replaced wide APPLY TO KEYFRAMES button and preset-grid + with compact icon
+  toolbar in .curvy-side: undo, redo, library hide/show, heart save, A auto-apply
+  toggle, check apply (all 32x30 .curvy-preset.curvy-tool tiles). Hints stay in
+  CURVY title line via existing suite hint system.
+- Library tabs: tiny numeric 1 (default curves) / 2 (saved curves); #curvyLibrary
+  wraps tabs + #curvyDefaultPresets + #curvySavedPresets; saved tab empty state
+  "No saved curves — press ♥ to save". Heart save adds to cfSuiteCurves,
+  switches to tab 2, marks tile active, toasts "Curve saved to library" /
+  "Curve already in library". Saved tiles delete via right-click menu item
+  "Delete Saved Curve" or Delete/Backspace key (toast "Saved curve removed").
+- Library hide/show button toggles #curvyLibrary.hidden (persisted
+  cfCurvyLibraryHidden, active accent state, helper Show/Hide curve library);
+  card height in narrow layout drops from ~308 to ~234 px when hidden.
+- Undo/redo: 50-step session history of graph snapshots. Preset/custom click
+  pushes; handle drag records one snapshot on release if changed; undo/redo
+  restore P/readout/active tile (syncActivePreset matches built-in or saved
+  curve, clears otherwise); new change clears redo; buttons disabled at ends;
+  library save/delete adds no history entries.
+- Auto-apply toggle A (persisted cfCurvyAutoApply): preset/custom click, changed
+  handle release and undo/redo automatically call curvyApply with all sections
+  when ON; queue latest payload if a call is in flight; auto failures toast
+  first message instead of modal; manual Apply unchanged.
+- Right-click context menu #curvyMenu (panel-styled, fixed positioned,
+  role=menu, arrow/Escape/Tab/outside/blur/resize handling): on check Apply ->
+  Apply Curve / Apply curve in (Shift+click) / mid (Ctrl+click or Cmd+click on
+  Mac) / out (Alt+click or Option+click on Mac); on saved tile -> Delete Saved
+  Curve. Menu labels match the app Shift/Ctrl-or-Cmd/Alt mapping.
+- Docs/tests updated.
+
+Validation (browser preview):
+- Toolbar/tabs/empty state/hide library verified; narrow card height 308 -> 234
+  when hidden; hints verified for all 6 tools + tabs; no console errors.
+- Undo/redo verified after preset select/undo/redo/new preset; handle drag with
+  auto-apply ON fires exactly one host call on mouseup and enables undo.
+- Auto-apply verified ON/OFF calls for presets, undo/redo, drag; failure shows
+  toast only, no modal; manual Apply modal still works.
+- Saved curve save/duplicate/delete via right-click menu and Delete key
+  verified, tab switching and active highlight verified, localStorage written.
+- Right-click Apply menu verified: items labels/separators/position/focus; mid
+  item sends middle-only payload; clean close.
+- npm run test Dev rebuild/install integrity PASS; npm run build staging
+  refreshed. Live AE check of Curvy engine + new palette pending.
+
+---
+Build: Final Curvy palette polish + page 3 section/colour reorder
+Date: 19 December 2026
+
+Changes:
+- Curvy palette (matches approved mock): centered flat icon toolbar with no
+  outlines (hover pill; active A/library shown as blue icon color only);
+  library toggle reversed so blue/on means visible (pressed true) and hiding
+  clears highlight. Full-width 18 px dark tab bar rgba(255,255,255,.055) with
+  two centered 38x18 numeric tabs; active tab filled var(--cat) flush to bar
+  height with dark text. Presets are 40x32 curve swatches (control bg, no
+  border, inset 1.5 px active ring) generated by thumbSvg (viewBox 56x40,
+  white curve + two .thumb-dot blue control dots) for default and saved
+  curves. CURVY is always a vertical stack (graph max 620 px centered).
+- Graph geometry: viewBox 520 x 260; plot margins reduced from 30/25 to 16 px
+  (plot x 16..504, y 16..244; grid x 138/260/382, y 73/130/187; P init and
+  drag unitsY 260 updated; round handles). Removed #curvyReadout overlay from
+  markup/CSS/JS.
+- Resize flicker fix: palette CSS scoped to Curvy classes/elements, not
+  body[data-cf-page="3"] (syncEqualPageHeights temporarily flips data-cf-page
+  during live resize; verified switching page attrs leaves palette styles
+  stable).
+- Page 3: moved entire KEYS & EASE section before TIMING -> order SPRINGY,
+  CURVY, KEYS & EASE, TIMING, SPECIAL EFFECTS. KEYS & EASE green: #76d88f
+  Graphite, Dark Fantasy override #63a97d. Reordered buttons: Copy Ease,
+  Paste Ease, Paste Values, To Playhead, Clone, Reverse Keys, Stretch Keys,
+  Fade In'N'Out, Remove Expressions (planned/SOON classes preserved).
+- Mock/preview files removed; docs/tests updated.
+
+Validation:
+- Browser preview production PASS: page3 sections/KEYS green + order verified;
+  Curvy toolbar/library blue states, dark 18px bar + centered tabs, swatch
+  thumbnails/active ring, graph 520x260 round handles ratio 1.0, readout
+  removed, vertical stack; drag + undo + custom save thumbnails verified;
+  data-cf-page temporary switch leaves toolbar/preset/tab styles unchanged; no
+  console errors.
+- npm run test: host rebuilt, Windows Dev rebuilt/installed, integrity PASS;
+  npm run build staged 75 files at 1.3.0. Live AE check pending.
+
+---
+Build: Curvy Multi-keyframe ("Extended") curves + node editor
+Date: 19 December 2026
+Version: 1.3.0
+
+Changes:
+- Curvy tab bar now has three tabs: 1 Simple Default, 2 Simple Saved, 3 Multi.
+  Multi presets Anticipation, Overshoot, Back, Bounce, Elastic plus saved
+  custom multi curves (cfSuiteMultiCurves, max 12, duplicate/full toasts,
+  right-click/Delete removal). Multi swatches use multiThumbSvg (56x40,
+  multi-segment curve + blue node dots).
+- #curvyMultiGraph SVG in .curvy-stage (520x260, plot x16..504 y16..244,
+  vertical range -0.30..1.30, node range -0.22..1.22, handle tips -0.30..1.30,
+  min node gap 0.02, handle dx <= 95% adjacent gap, max 12 nodes). CSS:
+  .curvy-graph[hidden] display none, .curvy-mp-ref/seg-hit/node-hit/node/
+  selected-ring/handle-arm/handle-hit/handle-dot.
+- Node editor in js/suite.js initCurvy: click/drag internal nodes (endpoints
+  select only), selected node shows in/out draggable Bezier handles, zoom-safe
+  delta drags via visualSize(multiSvg), double-click/right-click segment adds
+  node at midpoint via De Casteljau split (curve-preserving), double-click/
+  right-click internal node or Delete/Backspace deletes it (neighbouring
+  handles extend across the removed span so deleting a just-split node restores
+  the original curve), right-click #curvyMenu Add Node/Delete Node, empty-click
+  clears selection, single continuous curve subpath.
+- Per-mode 50-step undo/redo and auto-apply; Multi Apply ignores Shift/Ctrl/Alt
+  and sends curvyApplyMulti { nodes } (4-decimal normalized t/v/hi/ho); Apply
+  tooltip + right-click menu switch to Multi ("Apply Multi Curve"); manual
+  apply warnings open the message modal after the summary toast; auto-apply
+  shows toast only. mockHost("curvyApplyMulti") preview summary.
+- Host tools/curvy-host.js cfCurvyApplyMulti (host-api case curvyApplyMulti):
+  validates/sanitizes nodes; per property skips/counts roving keys; first/last
+  non-roving selected keys are anchors; removes all keys strictly between
+  anchors bottom-up; inserts one key per internal node at t0 + node.t * span
+  with value interpolation (scalar/array component-wise, color clamped 0..1,
+  spatial via original anchor cubic sampled by arc length with cubic
+  tangent-continuous overshoot extrapolation and rebuilt spatial tangents on
+  all keys/anchor inner sides, auto-bezier off; Shape/Mask Path linear vertex +
+  tangent interpolation preserving closed when vertex counts match, otherwise
+  skipped with warning; text/custom skipped with warning). Sub-segment cubic
+  to AE temporal ease (linear-equivalent sets LINEAR; cfCurvySlopes measured
+  on generated sub-segments; cfCurvyMakeEases writes Bezier eases; anchor outer
+  sides preserved; temporal-continuous disabled; interpolation written before
+  ease; one Apply Multi Curvy undo group; undo group closed on error). Returns
+  summary/inserted/replaced/properties/skippedRoving/warnings. Clearer error
+  messages for no comp/selection, fewer than two anchors on one property,
+  roving-only, nothing applicable, invalid nodes and apply failures.
+- Simple cfCurvyApply clearer section errors: "Curve in needs an unselected key
+  before the selected keyframes.", "Curve mid needs two adjacent selected
+  keyframes.", "Curve out needs an unselected key after the selected
+  keyframes." with guidance details.
+- Temporary Multi mock/preview files removed; docs/tests updated.
+
+Validation:
+- Browser preview production PASS: tab 3 palette/built-ins/thumbnails, node
+  select + handles, node and handle drags, split path preserved single
+  subpath, deleting split node restores exact path, double-click/right-click
+  add/delete, endpoint select/drag/delete restrictions, max 12 toast, per-mode
+  undo/redo, save/load/dup/delete/menu/Delete-key/12-curve limit, apply
+  payload summary/menu/tooltip, auto-apply ON/OFF for Multi and Simple,
+  sentinel test for no-call when OFF, theme CSS variables; no console errors.
+- Fake-AE host harness PASS: Simple in/mid/out messages; Multi scalar
+  overshoot, 2-node linear outer-side preservation, 2D scale ease dims, color
+  clamp, spatial path + overshoot + tangents, Shape vertex/tangent morph,
+  vertex-mismatch warning with valid property still applied, text warning,
+  roving skipped/errors, error paths incl. split across properties, undo-group
+  rollback, zero-length handle finite eases.
+- npm run test: host rebuilt, Windows Dev rebuilt/installed (Control
+  Freaky_CEP_DEV 1.3.0), integrity PASS; npm run build staging refreshed.
+  Live After Effects validation pending (restart AE).
+
+---
+Build: Unified Curvy editor production port (approved interactive mock)
+Date: 19 December 2026
+Version: 1.3.0
+
+Changes:
+- Curvy UI unified: tabs 1 Default / 2 Saved only (removed tab 3 +
+  curvyMultiPresets + curvyMultiGraph); Default renders 12 swatches (5 Simple
+  + 7 Multi: Anticipation, Overshoot, Back, Bounce, Elastic, Sharp Bounce,
+  Heavy Bounce); Saved combines both kinds; unified cfSuiteCurvesUnified store
+  with one-time migration from legacy cfSuiteCurves + cfSuiteMultiCurves.
+- Graph: single dynamic #curvyGraph SVG; 2 nodes = Simple (endpoint handles
+  always visible), 3+ = Multi; geometry LEFT=5 RIGHT=515 TOP=8 BOTTOM=252;
+  bordered 0…1 grid box (4x4 uniform lines + border both soft 0.16) fills full
+  height at view 0…1; continuous auto-fit only on overshoot/undershoot (pad
+  eases toward 0.10); node limits -2…3, handle tips -2.2…3.2.
+- Kease-style graph gestures: Ctrl/Option+click split curve at pointer (ghost
+  preview) or cut internal node; Alt/Cmd+click pulls out collapsed handles;
+  paired handle drag by default, Alt/Cmd+drag independent; Shift+drag magnetic
+  axis constraint with dashed guide; drag handle onto node collapses; double-
+  click empty area resets to Ease In-Out and recenters view; right-click
+  #curvyMenu Add Point Here / Pull Out Handles / Delete Node / Reset; endpoints
+  fixed; Delete/Backspace removes selected internal node; max 12 nodes; 50-step
+  undo/redo; zoom-safe pointer-delta drags with frozen vertical sensitivity.
+- Toolbar: Undo, Redo, Copy (#curvyCopyBtn), Library, Eye (#curvyPreviewBtn),
+  Heart save, A auto-apply, Apply. Copy calls host curvyImport (no auto-apply)
+  and loads returned nodes, toast summary, warnings modal. Eye hides graph and
+  shows #curvyPreview; clicking stage cycles ball glide 0→10 (pill track, 17
+  dots, 3 same-size ghosts), pendulum ping-pong (forward cyan, muted #6f8d95
+  return, dwells), centre scaling 25%→100% (100% ring, no dots/ghosts);
+  1.0 s motion; 220 ms glide hold / 120 ms pendulum dwell.
+- Apply routing by curve type: 2 nodes → curvyApply (Simple sections
+  Shift/Ctrl-Cmd/Alt + right-click menu/tooltip); 3+ → curvyApplyMulti (full
+  span). Auto-apply routes respectively; warnings modal.
+- Host: curvy-host.js cfCurvyImport + host-api case curvyImport; cfCurvyApply
+  simple y sanitize allows -2…3 overshoot; cfCurvyApplyMulti limits updated to
+  nodes -2…3 / tips -2.2…3.2; Multi spatial tangents written after temporal
+  ease; mockHost curvyImport added with four cycling sample curves.
+- CSS: .curvy-section tighter padding; .curvy-card 5px padding / 5px gap;
+  .curvy-grid-border/.curvy-grid-line; .curvy-uni-ghost/.curvy-uni-guide;
+  graph mode-add cursors; unified .curvy-mp-* styles; .curvy-preview-*
+  animation styles incl. .is-reverse muted colours.
+- Mock files (curvy-unified-mockup.html + docs/previews assets) removed;
+  HANDOVER/TEST_MATRIX/ROADMAP/README/RELEASE_NOTES/AGENTS updated.
+
+Validation:
+- Browser preview production PASS: default view 0…1 border height 244; 12
+  presets and 2 tabs; Sharp Bounce 8 nodes / Heavy Bounce 5 nodes; Ctrl+click
+  split/cut, paired vs independent handle drag, pull-out collapsed handles,
+  Shift axis lock + guide, double-click reset, preview modes glide/pendulum/
+  scale with reverse colour and no dots in scale; Copy mock cycles all four
+  sources with active highlights; Apply Simple/Multi + auto-apply labels;
+  save/duplicate/delete unified saved flow; no console errors.
+- Fake-AE harness PASS: existing curvyApply Simple errors + curvyApplyMulti
+  cases (scalar, 2D, color, spatial, Shape, text, roving, errors, rollback,
+  finite zero handles) + new curvyImport cases (Simple 2-key eases, Multi
+  whole span, Linear handles, spatial progress, Text fallback warning,
+  multiple-property/Hold/roving/one-key/no-comp errors).
+- npm run test: host rebuilt, Windows Dev rebuilt/installed (Control
+  Freaky_CEP_DEV 1.3.0), integrity PASS; npm run build staged 75 files.
+  Live After Effects validation pending (restart AE).
+
+---
+Build: Curvy live-feedback fixes + 3-tab library reorg
+Date: 19 December 2026
+Version: 1.3.0
+
+Changes:
+- Library tabs reorganized to 1 Simple presets (#curvyDefaultPresets, 5
+  presets), 2 Multi-keyframe presets (#curvyMultiPresets, 7 presets incl.
+  Sharp Bounce / Heavy Bounce), 3 Saved (#curvySavedPresets, both kinds).
+  Tabs only filter the library; the graph stays unified. Saving jumps to tab 3.
+- Ctrl/Option+click add-node coordinate fix: clientToGraph now detects legacy
+  Chromium (<128) unzoomed getBoundingClientRect values under CSS zoom and
+  converts rect left/top/width/height with the visual scale (from visualSize)
+  before mapping pointer -> graph t/v; modern rect values still map 1:1.
+- Host cfCurvyApplyMulti addKey fix: uses prop.addKey(time) (1 parameter) then
+  prop.setValueAtKey(keyIndex, value) for all generated keys (real AE API);
+  fake-AE harness updated to enforce addKey arity and cover setValueAtKey.
+- Docs/tests updated for 3-tab library and fixes.
+
+Validation:
+- Browser preview production PASS: 3 tabs (1/2/3) with 5 / 7 / saved panels,
+  preset click stays on tab 2, save jumps to tab 3, delete returns empty.
+- Simulated legacy CSS-zoom rect: modern and legacy-rect Ctrl+click at the
+  same visual point both insert node at cx 208.51 vs target 209 SVG units
+  (previously legacy drifted right). No console errors.
+- Fake-AE harness PASS all Curvy import/apply cases with 1-param addKey.
+- npm run test: Dev rebuilt/installed, integrity PASS; npm run build staged
+  75 files. Restart AE and re-test Position 3-key Multi apply + Ctrl+click.
+
+---
+Build: Sharp Bounce / Heavy Bounce apply fix (equal-value peak speeds)
+Date: 19 December 2026
+Version: 1.3.0
+
+Changes:
+- cfCurvyApplyMulti temporal ease speeds now computed directly per dimension:
+  speed = anchor value delta (spatial: anchor path length; Shape: 1) *
+  handle slope (dy/dx) / total stretch-adjusted duration. Previously speeds
+  used segment average slope, which is zero between equal-valued peaks, so
+  Sharp Bounce / Heavy Bounce (multiple peak nodes at v=1) collapsed into a
+  flat line after the first peak. Now equal-value peak keys receive non-zero
+  outgoing/incoming speeds and form the intended valleys/bounces.
+- Linear-equivalent segments still use LINEAR interpolation (no ease speeds).
+
+Validation:
+- Fake-AE harness PASS incl. new test: Sharp Bounce on 2-key Position inserts
+  8 keys at anchor-B peak values; peak1 out speed -511.11 / influence 20.45%,
+  peak2 in speed +257.14 / influence 31.82%, peak2 out speed -325, end anchor
+  in speed positive; all previous Simple/Multi/Import cases still PASS.
+- npm run test rebuilt host and reinstalled Dev 1.3.0 (integrity PASS);
+  npm run build staged 75 files. Restart AE and re-test Sharp Bounce / Heavy
+  Bounce on Position, Scale, Opacity/other scalar keys.
+
+---
+Build: Curvy double-click reset text-selection fix
+Date: 19 December 2026
+Version: 1.3.0
+
+Changes:
+- `.curvy-card, .curvy-card *` now use `-webkit-user-select:none; user-select:none`
+  so reset double-clicks on the graph cannot select the "A" auto-apply glyph or
+  other card text.
+- onGraphMouseDown calls preventDefault() for left-button graph clicks; the
+  empty-area dblclick reset also clears window.getSelection() ranges before
+  resetting.
+
+Validation:
+- Browser preview PASS: double-clicking empty graph after focusing A and loading
+  Sharp Bounce (8 nodes) resets to Ease In-Out (2 nodes), computed user-select
+  is none on card / A glyph / graph, and window.getSelection() is empty; no
+  console errors.
+- npm run test rebuilt/reinstalled Dev 1.3.0 (integrity PASS); npm run build
+  staged 75 files.
+
+---
+Build: Eye hold-for-quick-preview gesture
+Date: 19 December 2026
+Version: 1.3.0
+
+Changes:
+- Eye button keeps click-to-toggle preview and adds press-and-hold quick preview:
+  mousedown on Eye while graph is shown immediately opens preview; release
+  before 180 ms latches preview on (behaves like a click), holding >= 180 ms
+  and releasing returns to the graph. Holding Eye while preview is already on
+  and releasing returns to the graph too. Document mouseup / window blur finish
+  or cancel the hold safely; the synthetic click after a handled press is
+  suppressed (~90 ms) so the state does not bounce. Keyboard/programmatic
+  clicks still toggle normally. Eye tooltip notes "hold for quick peek".
+- Preview stage click still cycles glide -> pendulum ping-pong -> scale.
+
+Validation:
+- Browser preview PASS: quick press+release inactive -> preview on; quick
+  active -> off; 260 ms hold inactive -> preview on while held, graph after
+  release; hold active -> graph after release; tooltip/labels correct; no
+  console errors.
+- npm run test rebuilt/reinstalled Dev 1.3.0 (integrity PASS); npm run build
+  staged 75 files. Restart AE to test the hold gesture.
+
+---
+Build: Handle-pair persistence fix (broken handles stay independent)
+Date: 20 December 2026
+Version: 1.3.0
+
+Changes:
+- Added vectorsPaired(a,b): two handle vectors count as a smooth pair only
+  when both are non-collapsed, point the same way (dot > 0) and are collinear
+  within tolerance (|cross| <= 0.03 * lenA * lenB).
+- startHandleDrag records pairSmooth using vectorsPaired; normal drag only
+  mirrors/scales the opposite handle when pairSmooth is true. After an
+  Alt/Cmd independent drag breaks the pair, later normal drags on that handle
+  move only the dragged handle. Sharp Bounce / Heavy Bounce peak nodes are
+  corners by design and keep their other handle fixed under normal drag too.
+  Smooth nodes (e.g. Overshoot) still pair normally.
+
+Validation:
+- Browser preview production PASS: Overshoot smooth node normal drag moves
+  both handles ([0.1867,0]/[0.08,0] -> [0.1867,0.3094]/[0.08,0.1326]);
+  Alt-drag breaks node then normal drag keeps hi [0.1867,0] fixed while ho
+  changes [0.08,0.221] -> [0.1473,-0.0992]; Sharp Bounce corner normal drag
+  keeps hi [0.06,0.52] fixed while ho changes -> [0.0955,-0.3897]; no console
+  errors.
+- npm run test rebuilt/reinstalled Dev 1.3.0 (integrity PASS); npm run build
+  staged 75 files. Restart AE to validate.
+
+---
+Build: Curvy node repair (Alt/Cmd+click + right-click Smooth Handles)
+Date: 20 December 2026
+Version: 1.3.0
+
+Changes:
+- Alt/Cmd+click on an internal node now repairs handles: pullOutCollapsed first
+  (collapsed handles pulled out/mirrored), otherwise smoothNodeHandles re-pairs
+  a broken corner node. Smoothing aligns hi/ho along the bisector of their
+  current unit directions, keeps each handle's dx influence, clamps the common
+  slope to both handles' vertical limits, clamps/fits view, pushes one history
+  step and auto-applies like other edits. Degenerate/vertical handles fall back
+  to auto slope with gap/3 x-influences. Already smooth nodes are unchanged.
+- Right-click node menu shows Smooth Handles (modifier label) whenever both
+  handles are live but not paired; Delete Node remains. Collapsed nodes keep
+  Pull Out Handles.
+- Added nodeAutoSlope helper and repairNodeHandles wrapper.
+
+Validation:
+- Browser preview production PASS: broken Overshoot node (after Alt drag)
+  hi [0.1867,0] / ho [0.08,0.221]; right-click menu [Smooth Handles, Delete
+  Node]; Alt+click node -> hi [0.1867,0.1309] / ho [0.08,0.0561], cross
+  0.000002, paired true; menu then [Delete Node]; next normal drag moves both
+  handles together (hi changed). No console errors.
+- npm run test rebuilt/reinstalled Dev 1.3.0 (integrity PASS); npm run build
+  staged 75 files. Restart AE to test Alt/Cmd+click repair on a broken node.
+
+---
+Build: Curvy repair evens handle lengths to default gap/3
+Date: 20 December 2026
+Version: 1.3.0
+
+Changes:
+- applyDefaultSmoothHandles(idx, slope): internal smooth pair now uses default
+  x lengths dxHi = prevDt/3, dxHo = nextDt/3 (previously kept each existing
+  long handle's x influence), common slope clamped for both tips.
+- smoothNodeHandles uses the unit bisector slope; pullOutCollapsed on an
+  internal node with one live handle derives slope from that live handle
+  (or auto tangent if vertical) and resets both handles to gap/3 defaults;
+  both-collapsed uses auto tangent + defaults; endpoints use default gap/3.
+
+Validation:
+- Browser preview PASS: Overshoot node1 broken with long out handle then
+  Alt+click repair -> hi [0.1867,0.1137] (0.56/3), ho [0.08,0.0487] (0.24/3),
+  cross -0.000004 paired; broken context menu [Smooth Handles, Delete Node];
+  no console errors.
+- npm run test rebuilt/reinstalled Dev 1.3.0 (integrity PASS); npm run build
+  staged 75 files. Restart AE to validate repair length reset.
+
+---
+
+Build: Variant B3 vertical panel-height fit, combined Paste tile, Panel 1 headings, Springy Alt titles
+Date: 21 December 2026
+Version: 1.3.0
+
+Changes:
+- css/styles.css: @media (max-width: 719.98px) [data-columns="1"] compact suite
+  pages, 46 px tiles / 22 px icons / 10.2 px labels; workspace.single.panel
+  top/bottom padding calc(base + --cf-p1-grow), compact base 6/7 px; Panel 1
+  .panel-title line—title—line flex headings with centered hints; COLORS hex
+  placed absolute right with section-colour line mask; centered compact rig hint.
+- index.html: KEYS & EASE now repeat(4) with 8 tiles; Paste Values tile removed
+  and Paste Ease carries data-alt-meta="Paste Values"; Springy data-alt-alt
+  titles restored to Overshoot/Bounce/Loop/Wiggle/Squash.
+- js/suite.js: ALT_ICONS["pasteEase:meta"] (Paste Values icon); click handler
+  routes pasteEase + meta to suiteRun pasteValues, normal click to pasteEase.
+- js/main.js: syncEqualPageHeights resets --cf-p1-grow, counts visible panels
+  during page-1 measurement, distributes spare height into panel padding in
+  roomy vertical single-column mode; compact/two-column keep bottom pad floor.
+
+Validation:
+- Browser preview PASS: 440–680 px vertical all tabs equal within 0.5 px
+  (500 px: 852.4 / 852.1 / 852.1, grow 5.776 px, floors 741 px); compact
+  fallback grow 0 px + pad 249 px; 900 px two-column grow 0 px + original
+  36 px row tiles; combined tile Ctrl preview/click routing PASS; Springy Alt
+  titles unchanged one line + trash icon/badge PASS; Panel 1 titles/hints
+  centered, zero height nudge, COLORS title offset 0; no console errors.
+- npm run test rebuilt/installed Dev 1.3.0 (integrity PASS); npm run build
+  staged dist/ControlFreaky_CEP (75 files, 1.3.0). Restart AE to test.
+
+---
+
+Build: Panel scale normalisation — Proposed 100% (vertical + wide + matched compact)
+Date: 21 December 2026
+Version: 1.3.0
+
+Changes:
+- js/main.js: ZOOM_TABLE per layout/page (vertical P1 .870/P2 1.104/P3 1.0235;
+  wide P1 1.007/P2 1.2535/P3 .989) scaled by SIZE 80-130%; isWideLayout() at 720 px;
+  zoomForPage()/effectiveZoomForScale(); updateLayoutColumns() always single.
+  syncEqualPageHeights() measures each page at its own zoom, grows Panel 1 visible
+  blocks via --cf-p1-grow in Roomy and Compact, spreads spare suite height into
+  inline section gaps + minHeight, and restores active page/zoom synchronously.
+  Removed column controls/wiring and old zoom constants; one-time
+  cfUiScaleRebase100V1 localStorage migration resets saved uiScale to 100 once.
+- index.html: removed footer column-cycle button and Settings Advanced Column switch.
+- css/styles.css: global Panel 1 padding growth (roomy 9/10 + grow; compact 6/7 +
+  grow), compact matched-height block (picker 246 + 2*grow, drag fields 32,
+  mini-actions 30, naming inputs 40, rig buttons 52, rig hint padding 4,
+  action gap 6, create/extract 46) with unchanged fonts; vertical compact suite
+  rules unchanged inside max-width 719.98; dead column CSS left harmless.
+- docs updated (HANDOVER, TEST_MATRIX, BUILD_NOTES, ROADMAP, AGENTS, RELEASE_NOTES, README).
+- Temporary panel-scale mockup/frame files removed.
+
+Validation:
+- Browser preview PASS: 500 px vertical tabs 782.13/781.63/781.95; 420 px
+  783.87/783.84/784.0 with P3 gap 12.96 and aligned content bottoms; 440-680 px
+  all equal; compact 500 px 782.13/781.63/781.95 (grow 10.475, picker 267);
+  compact 420 px 783.9/783.8/784.0; wide 875 px 819.7/819.79/819.88 (row tiles
+  36 px, P1 single column); 720/760/1000/1100 consistent; tab click immediate
+  zoom; slider sweep 104-120% no overflow/oscillation; no console errors.
+- npm run test rebuilt/installed Dev 1.3.0 (integrity PASS); npm run build staged
+  dist/ControlFreaky_CEP (75 files, 1.3.0). Restart AE to test.
+
+---
+
+Build: Cap suite gap spread and move remainder into section padding
+Date: 21 December 2026
+Version: 1.3.0
+
+Changes:
+- css/styles.css: suite section padding-top/bottom calc(base + var(--cf-section-extra,0px))
+  for wide/base (normal 5/6, curvy 4/5) and vertical compact (4/4) so spare
+  height beyond capped gaps becomes section padding instead of large gaps.
+- js/main.js syncEqualPageHeights: MAX_GAP_EXTRA = 4 logical px per gap; extra
+  padding = (spareLogical - gapExtra * gapCount) / (sections * 2) set on each
+  suite page as --cf-section-extra after clearing it for measurement.
+- Docs updated (HANDOVER, TEST_MATRIX, BUILD_NOTES, README, RELEASE_NOTES).
+
+Validation:
+- Browser preview PASS: 420 px P3 gap 8 px + 1.98 px pad; 500 px P2 gap 7.1
+  (under cap) pad 0; 560 px P2 gap 8 px + 3.02 px pad (padded 7.02); 640 px
+  P2 gap 8 px + 7.54 px pad (padded 11.54); 875 px unchanged (gaps 6.64/6.95,
+  pad 5/6); all tab heights equal and content bottoms aligned; no scrollbars;
+  no console errors.
+- npm run test rebuilt/installed Dev 1.3.0 (integrity PASS); npm run build
+  staged dist/ControlFreaky_CEP (75 files, 1.3.0). Restart AE to test.
+
+---
+
+Build: Auto-fit panel height + footer Auto/Manual SIZE toggle
+Date: 21 December 2026
+Version: 1.3.0
+
+Changes:
+- index.html: footer #scaleModeBtn sliders toggle before .scale-control; .scale-control hidden
+  by default; SIZE slider range 72-130.
+- css/styles.css: scale-mode-btn styling 30x28 matching footer buttons, svg 15px, is-auto soft;
+  .scale-control[hidden] display none.
+- js/main.js: uiScaleAuto state (default true); SCALE_MIN 72 / SCALE_MAX 130; measurement helper
+  measureNaturalPages(scalePercent); solveAutoFitPercent(avail) with bounded secant/bisection,
+  best non-overflow candidate and cached key; updateScaleUi() controls footer slider visibility/value
+  and toggle tooltip; syncEqualPageHeights uses auto scale or manual uiScale, applies Panel1 growth,
+  capped gap spread and section padding; applyUiLayout/refresh no longer set zoom early; footer
+  toggle enters manual initialized to rounded last auto fit; slider input manual clamp 72-130;
+  double-click resets manual 100; autoFitCache cleared on layout/appearance/fonts changes.
+- tools/host-api.js: bootstrap uiScaleAuto default 1; saveSettings keys include uiScaleAuto.
+- docs updated (HANDOVER, TEST_MATRIX, BUILD_NOTES, README, RELEASE_NOTES, ROADMAP, AGENTS).
+- Temporary auto-fit mockup/frame files removed.
+
+Validation:
+- Browser preview PASS: 500x850 auto 93% spare 6.8 fits; 1000 115% spare 12.6; 520/680 clamp
+  72% scroll; 1150/1300 clamp 130% spare 32.1/182.1; compact1000 115% spare 11.6; wide
+  875x850 91% spare 7.5; wide 1300 clamp 130% spare 131.8; manual init 93% shows slider;
+  100% scroll 793>767; 72% spare 124.9; dblclick 100%; toggle off auto 93% hidden; tabs equal;
+  no console errors.
+- npm run test rebuilt/installed Dev 1.3.0 (integrity PASS); npm run build staged
+  dist/ControlFreaky_CEP (75 files, 1.3.0). Restart AE to test.
+
+---
+
+Build: Variant right-click menus + hover three-dot cue
+Date: 21 December 2026
+Version: 1.3.0
+
+Changes:
+- css/styles.css: .has-variants / .variant-cue (three 2.5px dots, no box, color
+  var(--cat, var(--accent)), drop shadow, opacity 0 -> .85 on hover/focus-visible,
+  hidden under body.mod-shift/mod-alt/mod-meta); .variant-menu layout + icon slot
+  (16px icon, flex label ellipsis, right-aligned key).
+- js/suite.js: VARIANT_PANEL_DEFS / VARIANT_RIG_ICONS, cue marking (18 tiles + 4
+  panel buttons + 8 RIG via MutationObserver/timers), ensureVariantMenu #variantMenu,
+  contextmenu open with icons (suite icons captured via updateSuiteMods/ALT_ICONS;
+  RIG PNG variant overrides), keyboard navigation, outside/scroll/blur/resize/Esc/Tab
+  close, synthetic modifier click execution sharing production handlers; no one-time tip.
+- docs updated (HANDOVER, TEST_MATRIX, BUILD_NOTES, README, RELEASE_NOTES, ROADMAP, AGENTS).
+- Temporary variant-menu mockup/frame files removed.
+
+Validation:
+- Browser preview PASS: 30 marked, 30 cues of 3 dots, no planned, no tip; transparent
+  no-border cue colored rgb(67,198,216) on cyan tiles; modifier hide rule present;
+  Fit to Comp menu icons differ for Fit Width/Fit Height; Springy trash + Paste Values;
+  RIG Parenting chain icon; CREATE 4 variants; outside/Esc close; planned/Cuvy guard;
+  no console errors.
+- npm run test rebuilt/installed Dev 1.3.0 (integrity PASS); npm run build staged
+  dist/ControlFreaky_CEP (75 files, 1.3.0). Restart AE to test.
+
+---
+
+Build: RIG labels + Panel 1 T toggle + spacing polish + Curvy auto-refit
+Date: 21 December 2026
+Version: 1.3.0
+
+Changes:
+- js/main.js: RIG_BUTTONS title-case labels + modifier labels + descriptive
+  helper copy; rigLabelFor/rigHintFor mode-aware IK/FK wording
+  (Work in IK / IK Mode / Switch to FK etc.); renderRig adds .rig-label;
+  updateRigIcons updates label/aria/data-tip; setIkBlend re-runs icon/text
+  update; syncRigOverlayPositions centres paint preview on icon; bridge
+  refreshLayout(true) clears autoFitCache and refreshResponsiveLayout syncs
+  overlay positions.
+- css/styles.css: RIG vertical buttons 72 px (29 px icons, 13 px labels,
+  4 px padding, 3 px gap, 8 px grid gap; compact 6 px), wide >=720 px row
+  layout 48 px with icon left/label right, focus-visible accent outline,
+  hidden-label 32 px icon centred, labels stay white on destructive Alt;
+  FILL/STROKE and roomy MATCH/RESET 38 px; Page 1 Roomy growth split around
+  headings, panel bottom and panel gaps; suite headings centred with
+  --cf-section-extra split 0.65 heading / 0.7 bottom; footer T button no
+  longer hidden on Page 1.
+- js/suite.js: updateLabelsCopy contextual Hide/Show RIG labels vs tile
+  labels; applyLabels/setPage refresh copy; Curvy library toggle calls
+  bridge().refreshLayout(true) so auto-fit height re-solves immediately.
+- docs updated (HANDOVER, TEST_MATRIX, BUILD_NOTES, README, RELEASE_NOTES,
+  ROADMAP, AGENTS); temporary rig-label mockup/frame files removed.
+
+Validation:
+- Production browser preview PASS: labels/mode-aware helpers/modifier swaps
+  (destructive white), focus outline accent, T visible Page1 shared state and
+  contextual tooltips, RIG group centred (500x850 10.13/10.13 px; 640 9.31/9.31),
+  FILL/STROKE and MATCH/RESET 38 px, header/gap balance (500 P1 9.78/8.78/9.78;
+  640 P1 12.11/11.11/12.11; P2 10.34/9.34), auto-fit 420x850 96%, 500x850 93%,
+  640x850 86%, 875x850 89%, 875x1000 106%, compact 875 91%; Curvy library
+  toggle refits 640 86% <-> 92%, 500 93% <-> 97%, 875 stays 89%; no console
+  errors.
+- npm run test rebuilt/installed Dev 1.3.0 (integrity PASS); npm run build staged
+  dist/ControlFreaky_CEP (75 files, 1.3.0). Restart AE to test.
+
+---
+
+Build: Inline SVG RIG icons + static RIG context menus + native Chain Layers + unified Unparent
+Date: 21 December 2026
+Version: 1.3.0
+
+Changes:
+- js/rig-icons.js (new, included in build-windows-builder.js + install-dev.js FIXED):
+  shared 24x24 inline SVG RIG icon set (Lucide-style, stroke 2, round caps/joins,
+  currentColor): rigcreate, solverik (centred L limb, big end ring), solverfk, pin,
+  jointpads, anchoralign, parent stroller, unparent knife, chain share-nodes,
+  replace brush, replacepen Z-card, visibility eye, tag. CF_RIG_BASE_ICONS map for
+  static RIG context-menu base rows.
+- index.html: loads js/rig-icons.js before main.js; Visual Parenting tile Alt label
+  Unparent, aria/tooltip wording aligned, svg.cf-ico-anim; Daisy Chain tile renamed
+  Chain Layers with the shared chain icon markup + tooltip/aria; new #pinOrderOverlay
+  modal (up/down rows, REVERSE, CANCEL, CHAIN).
+- js/main.js: RIG rendering uses .rig-svg-icon spans (no img/PNG, no paint-icon
+  overlay; Ctrl/Cmd tint applied to SVG color); removed paintIcon +
+  syncRigOverlayPositions; parent Alt def now unparent/knife label Unparent (not
+  destructive); Shift Parenting routes to runChainLayers; runChainLayers shared via
+  CF_BRIDGE with host handshake + #pinOrderOverlay; mockHost chainLayers handler;
+  pin-order modal JS + backdrop/Escape/buttons.
+- js/suite.js: ACTIONS Visual Parenting -> visualParenting, Chain Layers ->
+  chainLayers; Visual Parenting click routes to native parent action (Alt unparent);
+  Chain Layers click uses CF_BRIDGE.runChainLayers({silent:true}); ALT_ICONS
+  visualParenting:alt wraps knife in .cf-ico-knife; RIG context menus build static
+  inline SVG icons via CF_RIG_SVG/CF_RIG_BASE_ICONS; VARIANT_RIG_ICONS parent alt ->
+  unparent; Duplicate Limb row gets rig-menu-icon[data-menu-mod=shift]; Parenting menu
+  label Remove Parenting -> Unparent.
+- css/styles.css: RIG inline SVG sizing + full approved icon motion set (IK 2.4s and
+  FK 2.2s hover/focus loops only; springy one-shots; Replace Shapes 3.2s card loop;
+  Duplicate Limb Shift split + hover replay; modifier-state animations; static RIG
+  context-menu icons; cfKnifeSlice knife animation; suite Chain Layers node stagger);
+  pin-order modal styles; reduced-motion includes new RIG/chain/knife selectors;
+  removed legacy img/paint-icon rules.
+- source/ControlFreaky.jsx: clean-room native Chain Layers engine (doChainLayers):
+  layer chain (unparent-first, top selected root), shape path point chains (group
+  transform-aware initial null positions: anchor/scale/rotation/position matching the
+  expression mapping, unique null/layer-control names, built-in
+  CF Tangent Scale / CF Angle Offset sliders, ES3-compatible expression generator,
+  rollback on error), puppet pin chains (expression guard, pin-order handshake,
+  ES3 pin expressions), undo group "Control Freaky - Chain Layers"; doParentChain
+  error wording updated to Unparent/Chain Layers.
+- tools/host-api.js: chainLayers action -> cfChainLayers(p) -> doChainLayers.
+- tools/suite-data.json: removed embedded visualParenting and daisyChain scripts
+  (clean-room native implementations replace them; payload 651229 -> 592600 chars).
+- Docs updated (HANDOVER, TEST_MATRIX, ROADMAP, BUILD_NOTES, README,
+  RELEASE_NOTES, AGENTS); temporary rig-svg mockup files removed.
+
+Validation:
+- Browser preview PASS 51/51 checks: 8 inline SVG RIG icons (no img), no idle loops,
+  IK/FK hover-only loops, IK end travels right/up, one-shot springs, Shift preview
+  (Chain Layers / Duplicate Limb static split + hover replay / no IK-FK loops), Alt
+  knife Unparent + hover slice, Ctrl tint SVG, 8 static RIG context menus (labels,
+  icons, split pose, hover static), Panel 2 Chain Layers tile/icon/stagger + no Daisy
+  Chain, Visual Parenting Alt Unparent knife + hover + context menu, native parent
+  call routing, pin-order modal open/reorder/reverse/confirm/cancel + cancel no second
+  call, Panel 1 Shift+Parenting and Panel 2 tile both call chainLayers, reduced motion,
+  zero exceptions/console errors.
+- Mock-AE host engine harness PASS 20/20: top-root layer chain + unparent-first,
+  single-layer error, path null creation/positions/chaining/controls/sliders/ES3
+  expression/group transform/existing-expression guard/undo, pin order handshake,
+  ordered null chain/controls/expressions, stale order + existing pin expression
+  guards, generated expression escaping (no let/const/arrow/forEach).
+- npm run test: Dev 1.3.0 rebuilt/installed (integrity PASS, 70 embedded files);
+  npm run build: staging built (76 files, 1.3.0). After Effects runtime validation
+  remains pending (real path/pin expressions, both expression engines, no
+  file-access prompt, CEP UI).
+
+---
+
+Fix: Chain Layers puppet pins "null is not an object"
+Date: 21 December 2026
+
+Cause:
+- Effect Parade property references in After Effects can be invalidated after
+  addProperty. The puppet-pin chain cached one ADBE Effect Parade group, used it
+  for each Layer Control and captured pin groups/positions before those effects
+  were added. Once the Layer Controls existed, the cached parade / nested
+  FreePin3 pin references could be null, surfacing as
+  "Chain Layers could not chain the puppet pins: null is not an object".
+
+Fix:
+- source/ControlFreaky.jsx:
+  - New cfChainAddLayerControl(layer, controlName, nullIndex): re-acquires
+    ADBE Effect Parade, adds ADBE Layer Control, re-acquires parade and reads the
+    newly added effect via property(parade.numProperties) (existing core
+    pattern), names it, then reads ADBE Layer Control-0001 with property(1)
+    fallback and writes the null layer index.
+  - Path and pin loops call it with a fresh parade for unique-name checks; path
+    properties are re-acquired before setting the expression.
+  - New cfChainReacquirePinItems(layer, pinItems) rebuilds fresh pin groups from
+    allPuppetPositionPins after Layer Controls exist, matching by ordinal, then
+    id, then name. Pin expressions are written only to fresh pin.position refs.
+  - Cleanup tracks added control names and removes them by re-acquired Effect
+    Parade lookup (cfChainRemoveEffectByName), instead of cached effect refs.
+  - cfChainAddTangentControls also re-acquires the Effect Parade and newly
+    added Slider Control for each slider (Tangent Scale / Angle Offset), closing
+    the same invalidation risk for curved path point chains.
+- jsx/host.jsx regenerated; docs updated.
+- Mock host-engine harness still PASS 20/20; host syntax PASS.
+
+---
+
+Build: Chain Layers options + Panel 1 controllers + pin map/comp markers
+Date: 21 December 2026
+Version: 1.3.0
+
+Changes:
+- source/ControlFreaky.jsx:
+  - doChainLayers now returns needsChainModal for path and pin modes first
+    (with point/path info or pin id/name/comp x,y), requires confirmed second call
+    with expectedMode/useNulls/state/pinOrder, validates selection mode, cleans
+    preview markers, and keeps layer mode direct.
+  - cfChainCreateHelper: useNulls false -> createControl with Panel 1 preset/style
+    (withName controllerStyle, position compPt, 3D false); true -> addNull as
+    before. Paths use core "Layer Path Point N"; pins "Layer PinName".
+  - cfChainPinCompPoint/cfChainPinLayout shared placement; cfChainValidatePathGroups
+    factored for first-call validation.
+  - Comp-viewer markers: CFCHAINMARKER| prefix; cfChainShowPinMarkers creates shy
+    guide badge shape (ellipse ~2r, dark fill, cyan stroke) + white digit text
+    layer per pin, clamped/offset near pin; cfChainRemovePinMarkers/
+    cfChainEraseMarkerLayers remove by prefix; cfChainUpdatePinMarkers renumbers
+    labels live from order and recentres; cancelPreview/updateMarkers actions.
+    CfChainAddTangentControls also re-acquires sliders per add (hardening).
+- tools/host-api.js: cfChainLayers parses optional Panel 1 state via cfState/
+  cfOptionsFrom into controllerPreset/controllerStyle plus confirmed/useNulls/
+  expectedMode/pinOrder/updateMarkers/cancelPreview/order.
+- index.html: modal now includes Use nulls checkbox + hint, #pinMapWrap/#pinMap
+  SVG (viewBox 280x132) + caption; existing pin list/actions retained.
+- js/main.js: runChainLayers handles needsChainModal flow, saves/restores
+  localStorage cfChainUseNulls (default true), sends state + confirmed payloads,
+  cleanup on cancel; modal code generalized (pin/paths), renders row/list,
+  SVG pin map, row hover/focus highlight, live marker update calls
+  ({updateMarkers, order}), cancel cleanup ({cancelPreview}); mockHost updated.
+- css/styles.css: checkbox option card, pin map (dark input panel, accent dashed
+  links, cyan-ring dark numbered dots, active accent), modal width 390px.
+- docs updated (AGENTS, README, RELEASE_NOTES, ROADMAP, HANDOVER, TEST_MATRIX,
+  BUILD_NOTES).
+
+Validation:
+- Browser preview PASS 56/56: modal default checked, map dots/rows/reorder/reverse
+  sync, marker update payloads, confirm payload state/useNulls/pinOrder, persistence
+  uncheck+remember, cancel + cancelPreview no confirm, path modal variants, tile +
+  Panel 1 routing, all prior RIG/context/unparent checks, reduced motion, no errors.
+- Mock-AE host harness PASS 28/28: path/pin modal first responses, null vs controller
+  helpers (preset/style/positions/parents/controls/expressions), marker creation
+  (6 guide/shy layers, digits), live renumber, confirm/cancel/stale cleanup, existing
+  expression guards, undo balance.
+- npm run test: Dev 1.3.0 installed, integrity PASS; npm run build: staging 76 files
+  1.3.0. Live After Effects validation of controller helpers, comp marker visuals and
+  undo-stack behaviour remains pending.
+
+---
+
+Fix: Remove Chain Layers Composition-viewer markers (modal-only pin map)
+Date: 21 December 2026
+
+Cause:
+- Temporary numbered marker layers were too large/slow and creating/removing them
+  disturbed comp.selectedLayers, so the confirm call hit doChainLayers
+  `if (info.mode === "none")` and threw "Chain Layers: select 2+ layers, a path
+  with 2+ points, or 2+ puppet pins." (host.jsx line 2024). They also added undo
+  steps on open/reorder/close.
+
+Changes:
+- source/ControlFreaky.jsx: removed CF_CHAIN_MARKER_PREFIX and all marker helpers
+  (cfChainMarkerMeta, cfChainEraseMarkerLayers, cfChainRemovePinMarkers,
+  cfChainCenterMarkerLabel, cfChainCreateMarkerBadge, cfChainCreateMarkerLabel,
+  cfChainShowPinMarkers, cfChainUpdatePinMarkers); doChainLayers no longer handles
+  updateMarkers/cancelPreview or removes markers before detection; pin modal still
+  returns pin comp x/y for the SVG map; removed cfChainShowPinMarkers call.
+- tools/host-api.js: cfChainLayers no longer forwards updateMarkers/cancelPreview/order.
+- js/main.js: removed cancelPreview cleanup call, updateChainPreviewMarkers calls on
+  move/reverse, and marker branches in mockHost; modal SVG pin map, row highlight,
+  Use nulls persistence and controller payloads unchanged.
+- Tests: UI interceptor/cancel/reorder checks updated (no extra host calls);
+  marker-only host harness assertions removed.
+- Docs updated (AGENTS, README, RELEASE_NOTES, ROADMAP, HANDOVER, TEST_MATRIX, BUILD_NOTES).
+
+Validation:
+- Browser preview PASS 56/56 (pin modal/map reorder/reverse without extra calls,
+  cancel resolves with no host call, confirm payload, Use nulls persistence,
+  controller/path modal, routing, all prior RIG checks, reduced motion, no errors).
+- Mock-AE host harness PASS 24/24 (layers, paths null/controller, pins null/controller,
+  modal requests, guards, undo).
+- npm run test: Dev 1.3.0 installed, integrity PASS; npm run build: 76 files staged,
+  1.3.0. Live AE validation of controller helpers/expressions pending.
+
+---
+
+Build: Header settings dropdown, Appearance-only modal, Hide footer, linked compact pages 2/3 & Option A live resize
+Date: 21 December 2026
+
+Changes:
+- index.html: header #themeBtn is the Settings menu button (aria-haspopup menu,
+  aria-expanded, aria-controls settingsMenu); added #settingsMenu; trimmed
+  #themeOverlay to a theme-only APPEARANCE modal (removed inner titles, dividers,
+  software/version row, update status and dev testing blocks).
+- css/styles.css: settings dropdown styling (reuses curvy-menu-item + check/aside
+  spacing), .app.hide-footer > .statusbar display none, compact pages 2/3 hide
+  .suite-head (titles + hover helper lines), removed CSS rule hiding
+  #compactToggleBtn on pages 2/3, trimmed Appearance modal width/padding.
+- js/main.js: state.uiFooterHidden + settings payload/bootstrap; settings menu
+  render/position/open/close/keyboard/outside-click and shared toggles
+  (toggleCompactMode, toggleScaleMode, setFooterHidden, labels via CF_SUITE)
+  with checkable rows staying open, action rows closing, and Show size slider
+  disabled with `footer hidden` aside while Hide footer is checked; Updates menu
+  action uses checkUpdatesFromMenu() (progress/up-to-date toasts, existing
+  banner for newer versions, error modal) and removed legacy manual update UI
+  code; applyFooterVisibility() applied from applyUiLayout(); compact-aware
+  --cf-section-extra weight (1.35 vs 2.0) in syncEqualPageHeights() so compact
+  pages 2/3 still fill equalised height; Option A resize scheduler
+  (scheduleResizeLayout/applyProvisionalResizeFit/rememberExactLayout) with
+  live provisional zoom from the last exact fit and exact auto-fit ~150 ms
+  after release, driven by window resize + explicit layout refreshes (no
+  ResizeObserver; transient zero-size observer callbacks cannot disturb the
+  live scale).
+- js/suite.js: footer labels toggle refactored into toggleLabels() and exposed
+  as window.CF_SUITE.toggleLabels / labelsShown for the menu.
+- tools/host-api.js: uiFooterHidden loaded in cfBootstrap state and saved by
+  cfSaveSettings; jsx/host.jsx rebuilt via build:host (not hand-edited).
+- Mockups/docs cleanup: temporary compact-suite-mockup files removed.
+
+Validation:
+- Browser preview settings/resize test PASS 31/31: menu structure/labels/states,
+  keyboard nav + Escape focus, outside close, Appearance-only modal + live
+  theme, menu compact checkbox keeps menu open, pages 2/3 compact titles hidden
+  + auto-fit both ways (gap to footer matches roomy within 1 px), footer Compact
+  button visible/active pages 2/3, Hide footer removes footer + refits + disables
+  slider with aside, labels toggle while footer hidden, disabled slider no-op,
+  unhide footer + manual SIZE toggles, update check toast/banner/error modal,
+  Option A live resize (provisional zoom 1.0274 -> 0.9449 with 0 offsetHeight
+  reads during drag, exact 0.9046 after settle filling 707/707 px), width drag,
+  manual SIZE live-resize no provisional scale + exact settle; zero console
+  errors/exceptions.
+- Existing browser regression PASS 56/56; host settings unit PASS 7/7
+  (uiFooterHidden default/save/restore + generated host); mock-AE host harness
+  PASS 24/24. npm run test (Dev 1.3.0 install/integrity) PASS and
+  npm run build (staging 76 files, 1.3.0) PASS. Live After Effects runtime
+  validation pending.
+
+---
+
+Build: Settings menu icons + narrower menu, compact Panel 1 shape picker/preview, full drag labels & balanced buttons
+Date: 21 December 2026
+
+Changes:
+- js/main.js: added SETTINGS_ICONS (15 px line SVGs: palette, compact
+  collapse, label T, sliders, docked panel with down chevron, refresh arrows)
+  rendered in each settings menu row between the check slot and label; menu
+  width fallback updated to 208 px. Removed SHORT_DRAG_LABELS/shortLabel and
+  simplified applyDragLabels() so compact drag fields keep full names
+  Width / Height / Stroke / Opacity (roomy already did).
+- css/styles.css: settings menu narrowed to min-width 208 px / max-width 260 px
+  with padding 4 px, rows 6×7 px / gap 7 px / min-height 29 px, asides 8 px
+  gap / 9 px, and icon styling (soft -> accent on hover/focus). Compact Panel 1:
+  single-column #shapePicker base min-height 246→190 px (+2 × grow), compact
+  .shape-current svg 72→112 px (initially mocked at 144 px, then reduced after review), compact MATCH/RESET and CREATE/EXTRACT
+  min-heights unified to 38 px (30/26 and 36/46 declarations updated; combined
+  height unchanged so auto-fit scale/equalisation unaffected).
+- Mockups/docs cleanup: temporary settings-menu-mockup files removed.
+- Docs updated (AGENTS, README, RELEASE_NOTES, ROADMAP, HANDOVER, TEST_MATRIX,
+  BUILD_NOTES).
+
+Validation:
+- Browser preview settings/compact/resize test PASS 33/33: menu 6 icons + 208 px
+  width with rows fitting; compact Panel 1 picker 176.3 px, shape preview
+  103.9 px (~58% fill), full labels, all four buttons 35.3 px (spread 0), scroll
+  filled; all prior menu/compact/footer/update/Option A checks green; zero
+  console errors/exceptions.
+- Existing browser regression PASS 56/56; host settings unit PASS 7/7; mock-AE
+  host harness PASS 24/24.
+- npm run test: Dev 1.3.0 rebuilt/installed, integrity PASS. npm run build:
+  staging 76 files, 1.3.0 PASS. Live After Effects runtime validation pending.
+
+---
+
+Build: Unparent knife stab + connected goo splash/drip (white on Panel 1, pink on Panel 2)
+Date: 21 December 2026
+
+Changes:
+- js/rig-icons.js: added KNIFE_GOO (shared goo markup with filter/clip refs and
+  drip sub-path), embedded it in the `unparent` glyph, exported
+  window.CF_KNIFE_GOO.
+- js/suite.js: visualParenting:alt icon now appends CF_KNIFE_GOO; setupTileMods
+  toggles `has-goo` on the tile SVG so overflow stays visible while active.
+- index.html: added shared hidden SVG defs: #cfGoo (feGaussianBlur 0.38 +
+  feColorMatrix alpha threshold) and #cfKnifeClip (knife path).
+- css/styles.css: replaced cfKnifeSlice with cfKnifeStab (.68s diagonal
+  translate/scale, no rotation), cfKnifeGoo and cfKnifeGooDrip (1s, delay
+  .24s); .cf-knife-goo hidden at rest; white fill/no stroke; drip origin top;
+  hover/focus triggers on RIG buttons and suite tiles; reduced-motion disables
+  goo/drip; .suite-tile svg.has-goo overflow visible.
+- Tests: prod-ui-test updated (now 60/60) for cfKnifeStab + goo/drip names,
+  delays, white fill, shared filter/clip, suite overflow, static menu goo
+  hidden, reduced-motion goo disabled.
+- Removed temporary unparent-stab-mockup.html; docs updated (AGENTS, README,
+  RELEASE_NOTES, ROADMAP, HANDOVER, TEST_MATRIX, BUILD_NOTES).
+- Follow-up colour fix (21 Dec 2026): `.cf-knife-goo path` uses `fill:currentColor`
+  so Panel 2's Visual Parenting Alt goo follows the pink Project category colour
+  (`rgb(226,130,174)` in Graphite), while `.rig-btn .cf-knife-goo path` keeps
+  solid `#fff` on Page 1. Actual AE test still showed white because `#cfGoo`
+  feColorMatrix forced R/G/B to 1; changed matrix to identity RGB
+  (`1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 16 -5`) so filtered output keeps the
+  source pink/white; verified rendered pink in preview.
+
+Validation:
+- Browser UI regression PASS 61/61 (goo/drip/reduced-motion + Panel 2 pink goo colour + RGB-preserving filter checks);
+  settings/compact/resize suite PASS 33/33; host settings unit PASS 7/7;
+  mock-AE Chain Layers harness PASS 24/24; syntax PASS; zero console errors.
+- npm run test: Dev 1.3.0 rebuilt/installed, integrity PASS. npm run build:
+  staging 76 files, 1.3.0 PASS. Live After Effects runtime validation pending.
+
+Semantic Panel 2/3 hover/focus animations + Precompose/Decomp + caps reorder + compact action spacing (21 Dec 2026)
+- index.html: SHAPE caps row reordered Round -> Butt -> Projecting; Precompose base
+  sun circle updated to cx 9 / cy 9 / r 2.8; Remove Expressions icon split into a
+  fixed baseline path (.cf-erase-line, M21 21H8) + moving eraser group (.cf-erase-body,
+  eraser body + seam path).
+- js/suite.js: precompose:alt sun circle r 2.8; initCapMorph() normalizes cap
+  outlines in cubic form and morphs the cap path on pointerenter/focusin with a
+  300 ms hold then 620 ms easeOutBack (Round: butt -> round; Butt: projecting -> butt;
+  Projecting: butt -> projecting), resets on pointerleave/focusout, skips mod-active
+  Shift join previews and prefers-reduced-motion. Runs before setupTileMods so
+  cached original icons carry the normalized cap paths.
+- css/styles.css: new semantic utility/animate animations (Fit to Comp corners
+  contract -> expand; Shift Fit Width arrows/shaft extend sideways; Ctrl/Cmd Fit
+  Height extend up/down; New Null centre cross + frame spring; Visual Parenting
+  stroller roll; Track Matte + Shift Set Matte slide together with filled ellipses
+  hiding lines; Depth Camera pulls right -> left; True Comp Duplicator starts as one
+  centred square then splits out; Purge Cache lid lift + trash lines empty; Springy
+  overshoot/bounce/loop/wiggle/squash; Copy Ease peel + plus pulse; Paste Ease drop;
+  Fade In'N'Out burst; Remove Expressions eraser sweep left -> right -> left;
+  Extend to Playhead arrow stretch; Time Remapper clock hand line:nth-child(2)
+  back/forward; Freeze Last Frame bars drop; Time Reverse Keys reverse spin;
+  Snap Selected Keys snap; +5s / Ctrl/Cmd +10s timer advance; Smoke puff; String
+  pluck; Sweat drop; Curvy toolbar Undo/Redo/Copy/Library/Preview/Save/Auto/Apply;
+  Anchor glyph settle + Align guide/box reveal). Precompose rules replaced with
+  finished rest state + 0.30 s hold + 1.00 s spring (cfPreSunIn/cfPreMtnIn) and
+  Decomp separated rest (-5,-0.2)/(5,5) + hover full -> separated
+  (cfPreSunOut/cfPreMtnOut). Added #appContent .suite-tile svg overflow visible and
+  extended the prefers-reduced-motion disable block to all new suite/curvy/anchor/
+  align animations.
+- css/styles.css compact fix: vertical single-column suite tile rule no longer
+  collapses the horizontal .anchor-actions row gap; Fit to Comp / New Null (and Fit
+  Width / Fit Height modifier labels) keep gap 7px + 8px horizontal padding.
+- Removed temporary mockup files: all-animations-mockup.html,
+  all-animations-mockup-frame.html, docs/previews/all-animations-mockup.css/.js,
+  precompose-mockup.html.
+
+Validation:
+- Existing browser UI regression PASS 61/61; new semantic animations suite PASS
+  19/19 (caps order/hold/overshoot/reset, Precompose/Decomp geometry + 0.30 s hold +
+  1 s timing, Time Remapper clock hand, Remove Expressions eraser split/sweep,
+  Fit/New Null compact + modifier spacing, reduced motion); computed animation-name
+  audit 38/38 PASS; settings/compact/resize suite PASS 33/33; host settings unit
+  PASS 7/7; mock-AE Chain Layers harness PASS 24/24; zero console errors.
+- npm run test: Dev 1.3.0 rebuilt/installed, integrity PASS. npm run build:
+  staging 76 files, 1.3.0 PASS. Live After Effects runtime validation pending.

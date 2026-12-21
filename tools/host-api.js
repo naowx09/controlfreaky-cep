@@ -146,8 +146,10 @@
             presetDims: loadSetting("presetDims", ""),
             theme: loadSetting("theme", "Graphite"),
             uiScale: loadSetting("uiScale", "100"),
+            uiScaleAuto: loadSetting("uiScaleAuto", "1"),
             uiColumns: loadSetting("uiColumns", "2"),
             uiCompact: loadSetting("uiCompact", "0"),
+            uiFooterHidden: loadSetting("uiFooterHidden", "0"),
             uiColumnMode: loadSetting("uiColumnMode", "balanced"),
             uiColumnLayout: loadSetting("uiColumnLayout", "auto"),
             dimensionsLinked: linked,
@@ -161,7 +163,7 @@
     }
 
     function cfSaveSettings(p) {
-        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiColumns", "uiCompact", "uiColumnMode", "uiColumnLayout", "mode", "fill", "color"];
+        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiScaleAuto", "uiColumns", "uiCompact", "uiFooterHidden", "uiColumnMode", "uiColumnLayout", "mode", "fill", "color"];
         var i, key, value;
         for (i = 0; i < keys.length; i++) {
             key = keys[i];
@@ -260,6 +262,22 @@
 
     function cfParent(x) {
         return { summary: doParentChain(x.mode || "toLast") || "" };
+    }
+
+    function cfChainLayers(p) {
+        p = p || {};
+        var s = (p.state && typeof p.state === "object") ? cfState(p.state) : null;
+        var options = {
+            confirmed: p.confirmed === true,
+            useNulls: p.useNulls !== false,
+            expectedMode: p.expectedMode || "",
+            pinOrder: p.pinOrder || []
+        };
+        if (s) {
+            options.controllerPreset = CF_STATE.preset;
+            options.controllerStyle = cfOptionsFrom(s);
+        }
+        return doChainLayers(options);
     }
 
     function cfJointPads(x) {
@@ -406,6 +424,7 @@
                 case "switchSolver": data = cfSwitchSolver(x); break;
                 case "ikBlend": data = { ikBlend: cfSelectedIKFKBlendState() }; break;
                 case "parent": data = cfParent(x); break;
+                case "chainLayers": data = cfChainLayers(p); break;
                 case "jointPads": data = cfJointPads(x); break;
                 case "attachment": data = cfAttachment(x); break;
                 case "tag": data = cfTag(p, x); break;
@@ -422,6 +441,9 @@
                 case "springyInspect": data = cfSpringyInspect(p); break;
                 case "springyApply": data = cfSpringyApply(p); break;
                 case "springyRemove": data = cfSpringyRemove(p); break;
+                case "curvyApply": data = cfCurvyApply(p); break;
+                case "curvyApplyMulti": data = cfCurvyApplyMulti(p); break;
+                case "curvyImport": data = cfCurvyImport(p); break;
                 default: throw new Error("Unknown CONTROL FREAKY action: " + action);
             }
             if (data.ok === false) {

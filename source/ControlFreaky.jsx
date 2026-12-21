@@ -1219,10 +1219,10 @@
         if(!comp){alert("Open or select a composition first.",TOOL);return null;}
         layers=selectedLayersInSelectionOrder(comp);
         if(layers.length<2 && mode!=="unparent"){
-            alert("Select two or more layers.\n\nClick: parent all to last selected.\nShift-click: chain layers in selection order.\nAlt-click: remove parenting.",TOOL);
+            alert("Select two or more layers.\n\nClick: parent all to the last selected layer.\nShift-click: Chain Layers.\nAlt-click: unparent.",TOOL);
             return null;
         }
-        if(!layers.length){alert("Select one or more layers to remove parenting.",TOOL);return null;}
+        if(!layers.length){alert("Select one or more layers to unparent.",TOOL);return null;}
 
         app.beginUndoGroup(TOOL+" - Parent Chain");
         try{
@@ -1243,6 +1243,640 @@
         if(mode==="unparent") return layers.length+" layer"+(layers.length===1?"":"s")+" unparented";
         if(mode==="toLast") return (layers.length-1)+" layer"+(layers.length-1===1?"":"s")+" parented to last selected";
         return layers.length+" layers chained in selection order";
+    }
+
+    /* ======================================================================
+       CHAIN LAYERS (native)
+       Clean-room FK chain builder for multi-layer selections, shape path
+       points and puppet pins. Path point and pin chains use ES3-compatible
+       expressions and standard AE Slider Controls - no external scripts,
+       FFX files, file writes, or JavaScript expressions engine requirement.
+       ====================================================================== */
+    var CF_CHAIN_UNDO_LABEL = "Control Freaky - Chain Layers";
+    var CF_CHAIN_TANGENT_FX = "CF Tangent Scale";
+    var CF_CHAIN_ANGLE_FX = "CF Angle Offset";
+
+    function cfChainErrorText(err) {
+        if (!err) return "Unknown error";
+        return err.message ? String(err.message) : String(err);
+    }
+
+    function cfChainExprString(value) {
+        return '"' + String(value == null ? "" : value)
+            .replace(/\\/g, "\\\\")
+            .replace(/"/g, '\\"')
+            .replace(/\r/g, "\\r")
+            .replace(/\n/g, "\\n") + '"';
+    }
+
+    function cfChainPropNum(prop, name, fallback, time) {
+        try {
+            var p = prop.property(name);
+            if (!p) return fallback;
+            var v = time === undefined ? p.value : p.valueAtTime(time, false);
+            return typeof v === "number" ? v : fallback;
+        } catch (e) { return fallback; }
+    }
+
+    function cfChainPropPair(prop, name, fallback, time) {
+        try {
+            var p = prop.property(name);
+            if (!p) return fallback;
+            var v = time === undefined ? p.value : p.valueAtTime(time, false);
+            return (v && typeof v.length === "number") ? [v[0], v[1]] : fallback;
+        } catch (e) { return fallback; }
+    }
+
+    function cfChainCollectPaths(group, out, selectedOnly) {
+        if (!group) return;
+        var n = 0, i, p, mn;
+        try { n = group.numProperties; } catch (e) { return; }
+        for (i = 1; i <= n; i++) {
+            try { p = group.property(i); } catch (e1) { p = null; }
+            if (!p) continue;
+            try { mn = p.matchName; } catch (e2) { mn = ""; }
+            if (mn === "ADBE Vector Shape - Group") {
+                if (!selectedOnly || p.selected === true) out.push(p);
+            }
+            if (p.numProperties !== undefined) {
+                try { cfChainCollectPaths(p, out, selectedOnly); } catch (e3) {}
+            }
+        }
+    }
+
+    function cfChainPathGroups(layer, selectedOnly) {
+        var out = [], root = null;
+        try { root = layer.property("ADBE Root Vectors Group"); } catch (e) {}
+        if (root) cfChainCollectPaths(root, out, selectedOnly);
+        return out;
+    }
+
+    function cfChainPathShape(pathGroup, time) {
+        var pathProp = null, shape = null;
+        try { pathProp = pathGroup.property("ADBE Vector Shape"); } catch (e) {}
+        if (!pathProp) return null;
+        try { shape = pathProp.valueAtTime(time, false); } catch (e2) {
+            try { shape = pathProp.value; } catch (e3) { shape = null; }
+        }
+        return shape;
+    }
+
+    function cfChainPinPosition(pin) {
+        if (!pin) return null;
+        try { if (pin.position) return pin.position; } catch (e) {}
+        try { return pin.property("ADBE FreePin3 PosPin Position"); } catch (e2) {}
+        return null;
+    }
+
+    function cfChainPinId(pin, fallbackIndex) {
+        var parts = [], cur = pin, guard = 0;
+        try {
+            while (cur && guard < 12) {
+                if (typeof cur.propertyIndex === "number") parts.push(String(cur.propertyIndex));
+                cur = cur.parentProperty;
+                guard++;
+            }
+        } catch (e) {}
+        if (parts.length) return parts.join("/");
+        return "pin-" + String(fallbackIndex);
+    }
+
+    function cfChainPinItems(layer) {
+        var pins = allPuppetPositionPins(layer), out = [], i;
+        for (i = 0; i < pins.length; i++) {
+            out.push({
+                id: cfChainPinId(pins[i], i),
+                ordinal: i,
+                name: (pins[i] && pins[i].name) ? String(pins[i].name) : ("Pin " + (i + 1)),
+                pin: pins[i]
+            });
+        }
+        return out;
+    }
+
+    /* Adding effects to a layer can invalidate nested Effect Parade property
+       references (puppet pins live inside the FreePin3 effect). Re-acquire the
+       fresh pin groups after creating the Layer Controls. */
+    function cfChainReacquirePinItems(layer, pinItems) {
+        var fresh = cfChainPinItems(layer), byOrdinal = {}, byId = {}, byName = {}, out = [], i, item, found;
+        for (i = 0; i < fresh.length; i++) {
+            byOrdinal[fresh[i].ordinal] = fresh[i];
+            byId[fresh[i].id] = fresh[i];
+            if (!byName[fresh[i].name]) byName[fresh[i].name] = fresh[i];
+        }
+        for (i = 0; i < pinItems.length; i++) {
+            item = pinItems[i];
+            found = (typeof item.ordinal === "number" && item.ordinal >= 0) ? byOrdinal[item.ordinal] : null;
+            if (!found) found = byId[item.id];
+            if (!found) found = byName[item.name];
+            if (!found) throw new Error("could not reacquire puppet pin \"" + item.name + "\" after adding controls.");
+            out.push(found);
+        }
+        return out;
+    }
+
+    function cfChainOrderPinItems(items, order) {
+        var byId = {}, out = [], i, item;
+        for (i = 0; i < items.length; i++) byId[items[i].id] = items[i];
+        if (!order || order.length !== items.length) {
+            throw new Error("Chain Layers: the puppet pin selection changed. Select the pins again.");
+        }
+        for (i = 0; i < order.length; i++) {
+            item = byId[order[i]];
+            if (!item) throw new Error("Chain Layers: the puppet pin selection changed. Select the pins again.");
+            out.push(item);
+        }
+        return out;
+    }
+
+    function cfChainDetectSelection(comp) {
+        var selected = comp.selectedLayers || [], layer, allPins, selPins, wanted = {}, cand = [], i, allPaths, validPaths, shape;
+        if (!selected.length) {
+            return { mode: "none", error: "Chain Layers: select 2+ layers, a path with 2+ points, or 2+ puppet pins." };
+        }
+        if (selected.length >= 2) return { mode: "layers", layers: selected };
+        layer = selected[0];
+        allPins = cfChainPinItems(layer);
+        selPins = selectedPuppetPositionPins(layer);
+        if (selPins.length >= 2) {
+            for (i = 0; i < selPins.length; i++) wanted[cfChainPinId(selPins[i], i)] = true;
+            for (i = 0; i < allPins.length; i++) if (wanted[allPins[i].id]) cand.push(allPins[i]);
+            if (cand.length < 2) {
+                cand = [];
+                for (i = 0; i < selPins.length; i++) {
+                    cand.push({
+                        id: cfChainPinId(selPins[i], i),
+                        name: (selPins[i] && selPins[i].name) ? String(selPins[i].name) : ("Pin " + (i + 1)),
+                        pin: selPins[i]
+                    });
+                }
+            }
+            return { mode: "pins", layer: layer, pinItems: cand };
+        }
+        var selPaths = cfChainPathGroups(layer, true);
+        if (selPaths.length) return { mode: "paths", layer: layer, pathGroups: selPaths };
+        allPaths = cfChainPathGroups(layer, false);
+        validPaths = [];
+        for (i = 0; i < allPaths.length; i++) {
+            shape = cfChainPathShape(allPaths[i], comp.time);
+            if (shape && shape.vertices && shape.vertices.length >= 2) validPaths.push(allPaths[i]);
+        }
+        if (validPaths.length) return { mode: "paths", layer: layer, pathGroups: validPaths };
+        if (allPins.length >= 2) return { mode: "pins", layer: layer, pinItems: allPins };
+        if (allPaths.length) return { mode: "none", error: "Chain Layers: the selected path needs at least 2 points." };
+        return { mode: "none", error: "Chain Layers: select 2+ layers, a path with 2+ points, or 2+ puppet pins." };
+    }
+
+    function cfChainApplyLayers(comp, layers) {
+        var i;
+        app.beginUndoGroup(CF_CHAIN_UNDO_LABEL);
+        try {
+            /* Unparent first so selections containing existing parent-child pairs
+               never create a circular-parenting error. */
+            for (i = 0; i < layers.length; i++) layers[i].parent = null;
+            for (i = 1; i < layers.length; i++) layers[i].parent = layers[i - 1];
+        } catch (err) {
+            app.endUndoGroup();
+            throw new Error("Chain Layers could not chain the selected layers: " + cfChainErrorText(err));
+        }
+        app.endUndoGroup();
+        return { summary: "Chained " + layers.length + " layers (top layer is root)" };
+    }
+
+    function cfChainApplyGroupTransform(group, point, time) {
+        var tr = null;
+        try { tr = group.property("ADBE Vector Transform Group"); } catch (e) {}
+        if (!tr) return point;
+        var anchor = cfChainPropPair(tr, "ADBE Vector Anchor", [0, 0], time);
+        var pos = cfChainPropPair(tr, "ADBE Vector Position", [0, 0], time);
+        var scale = cfChainPropPair(tr, "ADBE Vector Scale", [100, 100], time);
+        var rot = cfChainPropNum(tr, "ADBE Vector Rotation", 0, time);
+        var x = point[0] - anchor[0], y = point[1] - anchor[1];
+        var sx = scale[0] === 0 ? 100 : scale[0], sy = scale[1] === 0 ? 100 : scale[1];
+        x = x * (sx / 100);
+        y = y * (sy / 100);
+        /* Shape group skew is not part of the generated expression's
+           coordinate mapping, so both sides deliberately use the same
+           anchor/scale/rotation/position transform. */
+        if (rot) {
+            var rad = rot * Math.PI / 180, cs = Math.cos(rad), sn = Math.sin(rad);
+            var xr = x * cs - y * sn;
+            var yr = x * sn + y * cs;
+            x = xr;
+            y = yr;
+        }
+        return [x + pos[0], y + pos[1]];
+    }
+
+    function cfChainPathGroupTransforms(pathGroup) {
+        var groups = [], cur = null, guard = 0, mn = "";
+        try { cur = pathGroup.parentProperty; } catch (e) {}
+        while (cur && guard < 100) {
+            try { mn = cur.matchName; } catch (e2) { mn = ""; }
+            if (mn === "ADBE Vector Group") groups.push(cur);
+            if (mn === "ADBE Root Vectors Group") break;
+            try { cur = cur.parentProperty; } catch (e3) { break; }
+            guard++;
+        }
+        return groups;
+    }
+
+    function cfChainPathPointToComp(layer, pathGroup, point, time) {
+        var groups = cfChainPathGroupTransforms(pathGroup), p = [point[0], point[1]], i, out;
+        for (i = 0; i < groups.length; i++) p = cfChainApplyGroupTransform(groups[i], p, time);
+        try {
+            out = layer.toComp([p[0], p[1]], time);
+            if (out && out.length >= 2) return [out[0], out[1]];
+        } catch (e) {}
+        try { return compSpacePoint(layer, p, layer.containingComp); } catch (e2) {}
+        return p;
+    }
+
+    function cfChainUniqueEffectName(effects, baseName) {
+        var used = {}, i, n;
+        try {
+            for (i = 1; i <= effects.numProperties; i++) {
+                try { used[String(effects.property(i).name).toLowerCase()] = true; } catch (e) {}
+            }
+        } catch (e1) {}
+        if (!used[String(baseName).toLowerCase()]) return baseName;
+        n = 2;
+        var candidate = baseName + " " + n;
+        while (used[candidate.toLowerCase()]) candidate = baseName + " " + (++n);
+        return candidate;
+    }
+
+    function cfChainCreateHelper(comp, layer, options, compPt, baseName, coreName) {
+        if (options && options.useNulls === false) {
+            if (!options.controllerPreset || !options.controllerStyle) {
+                throw new Error("Chain Layers: controller settings from Panel 1 are unavailable.");
+            }
+            var ctrlOpts = withName(options.controllerStyle, coreName);
+            ctrlOpts.position = [compPt[0], compPt[1]];
+            ctrlOpts.threeD = false;
+            return createControl(comp, options.controllerPreset, layer, ctrlOpts);
+        }
+        var nullLayer = comp.layers.addNull();
+        nullLayer.name = uniqueLayerName(comp, baseName);
+        var tg = nullLayer.property("ADBE Transform Group");
+        tg.property("ADBE Anchor Point").setValue([50, 50]);
+        tg.property("ADBE Position").setValue([compPt[0], compPt[1]]);
+        return nullLayer;
+    }
+
+    function cfChainPinCompPoint(layer, pin, time, comp) {
+        var pinPos = null, e1;
+        try { pinPos = pin.position.valueAtTime(time, false); } catch (e1) {
+            try { pinPos = pin.position.value; } catch (e2) { pinPos = null; }
+        }
+        if (!pinPos) throw new Error("Chain Layers: could not read puppet pin \"" + ((pin && pin.name) ? pin.name : "Pin") + "\".");
+        var cp = null;
+        try {
+            cp = layer.toComp([pinPos[0], pinPos[1]], time);
+            if (!cp || cp.length < 2) cp = null;
+        } catch (e3) { cp = null; }
+        if (!cp) cp = compSpacePoint(layer, [pinPos[0], pinPos[1]], comp);
+        return [cp[0], cp[1]];
+    }
+
+    function cfChainPinLayout(comp, layer, pinItems) {
+        var out = [], i;
+        for (i = 0; i < pinItems.length; i++) out.push(cfChainPinCompPoint(layer, pinItems[i].pin, comp.time, comp));
+        return out;
+    }
+
+    function cfChainAddLayerControl(layer, controlName, nullIndex) {
+        /* Re-acquire the parade and the newly added effect every time: After
+           Effects may invalidate Effect Parade references after addProperty. */
+        var parade = layer.property("ADBE Effect Parade");
+        if (!parade) throw new Error("Effect Parade is unavailable on \"" + layer.name + "\".");
+        parade.addProperty("ADBE Layer Control");
+        parade = layer.property("ADBE Effect Parade");
+        var fx = parade ? parade.property(parade.numProperties) : null;
+        if (!fx) throw new Error("could not reacquire newly added Layer Control \"" + controlName + "\".");
+        fx.name = controlName;
+        var ctrlProp = null;
+        try { ctrlProp = fx.property("ADBE Layer Control-0001"); } catch (e1) {}
+        if (!ctrlProp) { try { ctrlProp = fx.property(1); } catch (e2) {} }
+        if (!ctrlProp) throw new Error("missing Layer Control value property on \"" + controlName + "\".");
+        ctrlProp.setValue(nullIndex);
+    }
+
+    function cfChainRemoveEffectByName(layer, effectName) {
+        try {
+            var parade = layer.property("ADBE Effect Parade"), i, fx;
+            if (!parade) return;
+            for (i = parade.numProperties; i >= 1; i--) {
+                fx = parade.property(i);
+                if (fx && fx.name === effectName) { fx.remove(); return; }
+            }
+        } catch (e) {}
+    }
+
+    function cfChainAddTangentControls(nullLayer) {
+        /* Re-acquire the parade and newly added effect for each slider, for
+           the same Effect Parade invalidation reason as the Layer Controls. */
+        var parade = nullLayer.property("ADBE Effect Parade"), fx = null;
+        if (!parade) throw new Error("Effect Parade is unavailable on \"" + nullLayer.name + "\".");
+        parade.addProperty("ADBE Slider Control");
+        parade = nullLayer.property("ADBE Effect Parade");
+        fx = parade ? parade.property(parade.numProperties) : null;
+        if (!fx) throw new Error("could not reacquire Tangent Scale slider on \"" + nullLayer.name + "\".");
+        fx.name = CF_CHAIN_TANGENT_FX;
+        fx.property(1).setValue(100);
+        parade = nullLayer.property("ADBE Effect Parade");
+        parade.addProperty("ADBE Slider Control");
+        parade = nullLayer.property("ADBE Effect Parade");
+        fx = parade ? parade.property(parade.numProperties) : null;
+        if (!fx) throw new Error("could not reacquire Angle Offset slider on \"" + nullLayer.name + "\".");
+        fx.name = CF_CHAIN_ANGLE_FX;
+        fx.property(1).setValue(100);
+    }
+
+    function cfChainHasTangent(inV, outV) {
+        return !(inV[0] === 0 && inV[1] === 0 && outV[0] === 0 && outV[1] === 0);
+    }
+
+    function cfChainBuildPathExpression(controlNames, hasTangents) {
+        var names = [], flags = [], i, L = [];
+        for (i = 0; i < controlNames.length; i++) {
+            names.push(cfChainExprString(controlNames[i]));
+            flags.push(hasTangents[i] ? "true" : "false");
+        }
+        L.push("var CF_names = [" + names.join(",") + "];");
+        L.push("var CF_tangent = [" + flags.join(",") + "];");
+        L.push("var CF_path = thisProperty;");
+        L.push("var CF_pts = CF_path.points();");
+        L.push("var CF_ins = CF_path.inTangents();");
+        L.push("var CF_outs = CF_path.outTangents();");
+        L.push("var CF_nulls = [];");
+        L.push("var CF_i;");
+        L.push("for (CF_i = 0; CF_i < CF_names.length; CF_i++) {");
+        L.push("  try { CF_nulls.push(effect(CF_names[CF_i])(\"ADBE Layer Control-0001\")); } catch (CF_e0) { CF_nulls.push(null); }");
+        L.push("}");
+        L.push("function CF_toGroup(xy, group) {");
+        L.push("  var tr = group.transform;");
+        L.push("  var pv = tr.position;");
+        L.push("  var av = tr.anchorPoint;");
+        L.push("  var sv = tr.scale;");
+        L.push("  var rv = 0;");
+        L.push("  try { rv = tr.rotation; } catch (CF_eRot) {}");
+        L.push("  var dx = xy[0] - pv[0];");
+        L.push("  var dy = xy[1] - pv[1];");
+        L.push("  var sx = sv[0] === 0 ? 1 : sv[0] / 100;");
+        L.push("  var sy = sv[1] === 0 ? 1 : sv[1] / 100;");
+        L.push("  dx = dx / sx;");
+        L.push("  dy = dy / sy;");
+        L.push("  var ang = degreesToRadians(-rv);");
+        L.push("  var cs = Math.cos(ang), sn = Math.sin(ang);");
+        L.push("  var rx = dx * cs - dy * sn;");
+        L.push("  var ry = dx * sn + dy * cs;");
+        L.push("  return [rx + av[0], ry + av[1]];");
+        L.push("}");
+        L.push("function CF_tangent(tangent, localRot, worldRot, nullScale, orient, tScale) {");
+        L.push("  var ts = tScale / 100;");
+        L.push("  var ux = tangent[0] * ts, uy = tangent[1] * ts;");
+        L.push("  var nx = ux * (nullScale[0] / 100), ny = uy * (nullScale[1] / 100);");
+        L.push("  var pf = linear(orient, 0, 100, 1, 0);");
+        L.push("  var off = -localRot * pf;");
+        L.push("  var a = degreesToRadians(worldRot + off);");
+        L.push("  var c = Math.cos(a), s = Math.sin(a);");
+        L.push("  return [nx * c - ny * s, nx * s + ny * c];");
+        L.push("}");
+        L.push("function CF_worldRot(layer) {");
+        L.push("  var r = layer.rotation.value;");
+        L.push("  var cur = layer;");
+        L.push("  while (cur.hasParent) { cur = cur.parent; r += cur.rotation.value; }");
+        L.push("  return r;");
+        L.push("}");
+        L.push("for (CF_i = 0; CF_i < CF_nulls.length; CF_i++) {");
+        L.push("  var CF_n = CF_nulls[CF_i];");
+        L.push("  if (!CF_n || CF_n.index === thisLayer.index) continue;");
+        L.push("  var CF_target = fromCompToSurface(CF_n.toComp(CF_n.anchorPoint));");
+        L.push("  var CF_grp = CF_path.propertyGroup(3);");
+        L.push("  var CF_stack = [];");
+        L.push("  var CF_guard = 60;");
+        L.push("  while (--CF_guard && !(CF_grp instanceof Layer)) {");
+        L.push("    if (CF_grp.transform && CF_grp.transform.position) CF_stack.unshift(CF_grp);");
+        L.push("    CF_grp = CF_grp.propertyGroup(1);");
+        L.push("  }");
+        L.push("  for (var CF_g = 0; CF_g < CF_stack.length; CF_g++) CF_target = CF_toGroup(CF_target, CF_stack[CF_g]);");
+        L.push("  CF_pts[CF_i] = CF_target;");
+        L.push("  if (CF_tangent[CF_i]) {");
+        L.push("    try {");
+        L.push("      var CF_ts = CF_n.effect(\"" + CF_CHAIN_TANGENT_FX + "\")(1);");
+        L.push("      var CF_or = CF_n.effect(\"" + CF_CHAIN_ANGLE_FX + "\")(1);");
+        L.push("      var CF_lr = CF_n.rotation.value;");
+        L.push("      var CF_wr = CF_worldRot(CF_n);");
+        L.push("      var CF_ns = CF_n.scale.value;");
+        L.push("      CF_ins[CF_i] = CF_tangent(CF_ins[CF_i], CF_lr, CF_wr, CF_ns, CF_or, CF_ts);");
+        L.push("      CF_outs[CF_i] = CF_tangent(CF_outs[CF_i], CF_lr, CF_wr, CF_ns, CF_or, CF_ts);");
+        L.push("    } catch (CF_e1) {}");
+        L.push("  }");
+        L.push("}");
+        L.push("createPath(CF_pts, CF_ins, CF_outs, CF_path.isClosed());");
+        return L.join("\n");
+    }
+
+    function cfChainValidatePathGroups(comp, pathGroups) {
+        var time = comp.time, records = [], i;
+        for (i = 0; i < pathGroups.length; i++) {
+            var group = pathGroups[i], pathProp = null, shape = null, existing = "";
+            var groupName = (group && group.name) ? String(group.name) : ("Path " + (i + 1));
+            try { pathProp = group.property("ADBE Vector Shape"); } catch (e0) {}
+            if (!pathProp) throw new Error("Chain Layers: \"" + groupName + "\" has no path property.");
+            shape = cfChainPathShape(group, time);
+            if (!shape || !shape.vertices || shape.vertices.length < 2) {
+                throw new Error("Chain Layers: \"" + groupName + "\" needs at least 2 points.");
+            }
+            try { existing = pathProp.expression || ""; } catch (e1) {}
+            if (String(existing).replace(/\s+/g, "") !== "") {
+                throw new Error("Chain Layers: \"" + groupName + "\" already has an expression. Remove it before chaining.");
+            }
+            records.push({ group: group, prop: pathProp, shape: shape });
+        }
+        return records;
+    }
+
+    function cfChainApplyPaths(comp, layer, pathGroups, options) {
+        var time = comp.time, records = cfChainValidatePathGroups(comp, pathGroups), createdNulls = [], addedEffectNames = [], addedExpressions = [], i, j;
+        app.beginUndoGroup(CF_CHAIN_UNDO_LABEL);
+        try {
+            for (i = 0; i < records.length; i++) {
+                var rec = records[i], rshape = rec.shape;
+                var points = rshape.vertices, inTs = rshape.inTangents || [], outTs = rshape.outTangents || [];
+                var nulls = [], nullNames = [], hasTangents = [], groupName2 = (rec.group.name) ? String(rec.group.name) : ("Path " + (i + 1));
+                for (j = 0; j < points.length; j++) {
+                    var baseName = layer.name + " - " + groupName2 + " - Point " + (j + 1);
+                    var coreName = safeLayerName(layer.name) + " " + groupName2 + " " + (j + 1);
+                    var compPt = cfChainPathPointToComp(layer, rec.group, points[j], time);
+                    var nullLayer = cfChainCreateHelper(comp, layer, options, compPt, baseName, coreName);
+                    nulls.push(nullLayer);
+                    nullNames.push(nullLayer.name);
+                    createdNulls.push(nullLayer);
+                    var inV = inTs[j] || [0, 0], outV = outTs[j] || [0, 0];
+                    hasTangents.push(cfChainHasTangent(inV, outV));
+                }
+                for (j = 1; j < nulls.length; j++) nulls[j].parent = nulls[j - 1];
+                for (j = nulls.length - 1; j >= 0; j--) nulls[j].moveBefore(layer);
+                for (j = 0; j < nulls.length; j++) if (hasTangents[j]) cfChainAddTangentControls(nulls[j]);
+                var controlNames = [];
+                for (j = 0; j < nulls.length; j++) {
+                    var ctrlName = cfChainUniqueEffectName(layer.property("ADBE Effect Parade"), nullNames[j]);
+                    cfChainAddLayerControl(layer, ctrlName, nulls[j].index);
+                    addedEffectNames.push(ctrlName);
+                    controlNames.push(ctrlName);
+                }
+                var livePathProp = null;
+                try { livePathProp = rec.group.property("ADBE Vector Shape"); } catch (ePath) {}
+                if (!livePathProp) livePathProp = rec.prop;
+                livePathProp.expression = cfChainBuildPathExpression(controlNames, hasTangents);
+                livePathProp.expressionEnabled = true;
+                addedExpressions.push(livePathProp);
+            }
+        } catch (err) {
+            for (i = addedExpressions.length - 1; i >= 0; i--) {
+                try { addedExpressions[i].expression = ""; addedExpressions[i].expressionEnabled = false; } catch (e2) {}
+            }
+            for (i = addedEffectNames.length - 1; i >= 0; i--) cfChainRemoveEffectByName(layer, addedEffectNames[i]);
+            for (i = createdNulls.length - 1; i >= 0; i--) { try { createdNulls[i].remove(); } catch (e4) {} }
+            app.endUndoGroup();
+            throw new Error("Chain Layers could not chain the path points: " + cfChainErrorText(err));
+        }
+        app.endUndoGroup();
+        return { summary: "Chained " + records.length + (records.length === 1 ? " path" : " paths") + " into FK point chains on \"" + layer.name + "\"" };
+    }
+
+    function cfChainBuildPinExpression(controlName) {
+        return "var CF_ctrl = effect(" + cfChainExprString(controlName) + ")(\"ADBE Layer Control-0001\");\n" +
+            "if (CF_ctrl.index !== thisLayer.index) {\n" +
+            "  var CF_nullPos = CF_ctrl.toComp(CF_ctrl.anchorPoint);\n" +
+            "  fromComp(CF_nullPos);\n" +
+            "} else {\n" +
+            "  value;\n" +
+            "}";
+    }
+
+    function cfChainValidatePins(pinItems) {
+        var i, item, posProp, existing;
+        for (i = 0; i < pinItems.length; i++) {
+            item = pinItems[i];
+            posProp = cfChainPinPosition(item.pin);
+            if (!posProp) throw new Error("Chain Layers: could not read puppet pin \"" + item.name + "\".");
+            try { existing = posProp.expression || ""; } catch (e0) { existing = ""; }
+            if (String(existing).replace(/\s+/g, "") !== "") {
+                throw new Error("Chain Layers: puppet pin \"" + item.name + "\" already has an expression. Remove it before chaining.");
+            }
+        }
+    }
+
+    function cfChainApplyPins(comp, layer, pinItems, options) {
+        var time = comp.time, createdNulls = [], addedEffectNames = [], addedExpressions = [], i;
+        cfChainValidatePins(pinItems);
+        app.beginUndoGroup(CF_CHAIN_UNDO_LABEL);
+        try {
+            var nulls = [], nullNames = [];
+            for (i = 0; i < pinItems.length; i++) {
+                var item2 = pinItems[i], pin2 = item2.pin;
+                var baseName = layer.name + " - " + item2.name;
+                var coreName = safeLayerName(layer.name) + " " + (item2.name || ("Pin " + (i + 1)));
+                var compPt = cfChainPinCompPoint(layer, pin2, time, comp);
+                var nullLayer = cfChainCreateHelper(comp, layer, options, compPt, baseName, coreName);
+                nulls.push(nullLayer);
+                nullNames.push(nullLayer.name);
+                createdNulls.push(nullLayer);
+            }
+            for (i = 1; i < nulls.length; i++) nulls[i].parent = nulls[i - 1];
+            for (i = nulls.length - 1; i >= 0; i--) nulls[i].moveBefore(layer);
+            var controlNames = [];
+            for (i = 0; i < nulls.length; i++) {
+                var ctrlName = cfChainUniqueEffectName(layer.property("ADBE Effect Parade"), nullNames[i]);
+                cfChainAddLayerControl(layer, ctrlName, nulls[i].index);
+                addedEffectNames.push(ctrlName);
+                controlNames.push(ctrlName);
+            }
+            /* Layer Controls live in the same Effect Parade as the FreePin3
+               puppet effect; re-acquire all pin groups before setting expressions. */
+            var freshPins = cfChainReacquirePinItems(layer, pinItems);
+            for (i = 0; i < freshPins.length; i++) {
+                var posProp2 = cfChainPinPosition(freshPins[i].pin);
+                if (!posProp2) {
+                    throw new Error("could not reacquire puppet pin \"" + pinItems[i].name + "\" after adding controls.");
+                }
+                posProp2.expression = cfChainBuildPinExpression(controlNames[i]);
+                posProp2.expressionEnabled = true;
+                addedExpressions.push(posProp2);
+            }
+        } catch (err) {
+            for (i = addedExpressions.length - 1; i >= 0; i--) {
+                try { addedExpressions[i].expression = ""; addedExpressions[i].expressionEnabled = false; } catch (e4) {}
+            }
+            for (i = addedEffectNames.length - 1; i >= 0; i--) cfChainRemoveEffectByName(layer, addedEffectNames[i]);
+            for (i = createdNulls.length - 1; i >= 0; i--) { try { createdNulls[i].remove(); } catch (e6) {} }
+            app.endUndoGroup();
+            throw new Error("Chain Layers could not chain the puppet pins: " + cfChainErrorText(err));
+        }
+        app.endUndoGroup();
+        return { summary: "Chained " + pinItems.length + " puppet pins on \"" + layer.name + "\" (first pin is root)" };
+    }
+
+    function doChainLayers(options) {
+        options = options || {};
+        var comp = activeComp();
+        if (!comp) throw new Error("Open or select a composition first.");
+        var info = cfChainDetectSelection(comp);
+        if (info.mode === "none") throw new Error(info.error);
+        if (options.confirmed === true && options.expectedMode && info.mode !== options.expectedMode) {
+            throw new Error("Chain Layers: the selection changed. Select the items again.");
+        }
+        if (info.mode === "layers") return cfChainApplyLayers(comp, info.layers);
+        var i, list;
+        if (info.mode === "paths") {
+            var records = cfChainValidatePathGroups(comp, info.pathGroups);
+            if (options.confirmed !== true) {
+                var pathInfo = [], pointCount = 0;
+                for (i = 0; i < records.length; i++) {
+                    list = records[i].shape.vertices.length;
+                    pathInfo.push({ name: (records[i].group && records[i].group.name) ? String(records[i].group.name) : ("Path " + (i + 1)), points: list });
+                    pointCount += list;
+                }
+                return {
+                    needsChainModal: true,
+                    mode: "paths",
+                    layerName: info.layer.name,
+                    pathCount: records.length,
+                    pointCount: pointCount,
+                    paths: pathInfo
+                };
+            }
+            return cfChainApplyPaths(comp, info.layer, info.pathGroups, options);
+        }
+        if (info.mode === "pins") {
+            cfChainValidatePins(info.pinItems);
+            var layout = cfChainPinLayout(comp, info.layer, info.pinItems);
+            if (options.confirmed !== true) {
+                var modalPins = [];
+                for (i = 0; i < info.pinItems.length; i++) {
+                    modalPins.push({
+                        id: info.pinItems[i].id,
+                        name: info.pinItems[i].name,
+                        x: layout[i][0],
+                        y: layout[i][1]
+                    });
+                }
+                return {
+                    needsChainModal: true,
+                    mode: "pins",
+                    layerName: info.layer.name,
+                    pins: modalPins
+                };
+            }
+            if (!options.pinOrder || !options.pinOrder.length) {
+                throw new Error("Chain Layers: the puppet pin order is missing. Run Chain Layers again.");
+            }
+            return cfChainApplyPins(comp, info.layer, cfChainOrderPinItems(info.pinItems, options.pinOrder), options);
+        }
+        throw new Error("Chain Layers: nothing to chain.");
     }
 
     function allPuppetPositionPins(layer){
