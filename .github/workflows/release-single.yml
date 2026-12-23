@@ -1,0 +1,155 @@
+name: Release (single platform-neutral ZXP)
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release version without the v prefix (tag vX.Y.Z must exist)
+        required: true
+        default: '1.4.0'
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release-single-${{ inputs.version }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build and sign single ZXP
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Stamp version from tag
+        env:
+          GITHUB_REF_NAME: v${{ inputs.version }}
+        run: node tools/stamp-version.js
+
+      - name: Generate update config
+        env:
+          GITHUB_REF_NAME: v${{ inputs.version }}
+        run: node tools/build-config.js
+
+      - name: Build host engine
+        run: node tools/build-host.js
+
+      - name: Build shape previews
+        run: node tools/build-shapes.js
+
+      - name: Build paint masks
+        run: node tools/build-paint-icons.js
+
+      - name: Stage production package
+        run: node tools/build-package.js
+
+      - name: Prepare signing certificate
+        shell: bash
+        env:
+          CERT_B64: ${{ secrets.ZXP_CERT_P12 }}
+        run: node -e "require('fs').writeFileSync('cert.p12', Buffer.from(process.env.CERT_B64 || '', 'base64'))"
+
+      - name: Sign and verify single platform-neutral ZXP
+        shell: pwsh
+        env:
+          ZXP_CERT_PASSWORD: ${{ secrets.ZXP_CERT_PASSWORD }}
+        run: ./tools/sign-zxp.ps1 -Platform windows -CertPath cert.p12 -Output dist/ControlFreaky_CEP.zxp
+
+      - name: Upload signed artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: signed-single-zxp
+          if-no-files-found: error
+          path: |
+            dist/ControlFreaky_CEP.zxp
+            dist/ControlFreaky_CEP.zxp.sha256
+
+  release:
+    name: Publish release and Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ inputs.version }}
+
+      - name: Download signed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: signed-single-zxp
+          path: artifacts
+
+      - name: Build single-asset update manifest
+        env:
+          RELEASE_VERSION: ${{ inputs.version }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          node - <<'NODE'
+          const fs = require('fs');
+          const crypto = require('crypto');
+          const version = String(process.env.RELEASE_VERSION || '').replace(/^v/i, '');
+          const repo = process.env.GITHUB_REPOSITORY;
+          const tag = 'v' + version;
+          const file = 'ControlFreaky_CEP.zxp';
+          const bytes = fs.readFileSync('artifacts/' + file);
+          const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+          const hashFile = 'artifacts/' + file + '.sha256';
+          const sidecar = fs.existsSync(hashFile) ? fs.readFileSync(hashFile, 'utf8').trim().split(/\s+/)[0].toLowerCase() : '';
+          if (sidecar !== sha) throw new Error('Hash sidecar mismatch: ' + sidecar + ' vs ' + sha);
+          const rawNotes = fs.existsSync('RELEASE_NOTES.md') ? fs.readFileSync('RELEASE_NOTES.md', 'utf8').trim() : '';
+          const notes = rawNotes
+            .replace(/^#+\s*/gm, '')
+            .replace(/\*\*(.*?)\*\*/g, '$1')
+            .replace(/`([^`]+)`/g, '$1')
+            .trim();
+          const data = {
+            version: version,
+            published: new Date().toISOString(),
+            releaseUrl: 'https://github.com/' + repo + '/releases/tag/' + tag,
+            notes: notes,
+            downloads: {
+              windows: { file: file, url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + file, sha256: sha },
+              macos: { file: file, url: 'https://github.com/' + repo + '/releases/download/' + tag + '/' + file, sha256: sha }
+            }
+          };
+          fs.mkdirSync('pages', { recursive: true });
+          fs.writeFileSync('pages/updates.json', JSON.stringify(data, null, 2) + '\n', 'utf8');
+          console.log('Wrote pages/updates.json for', version, sha);
+          NODE
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ inputs.version }}
+          name: v${{ inputs.version }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            artifacts/ControlFreaky_CEP.zxp
+            artifacts/ControlFreaky_CEP.zxp.sha256
+            pages/updates.json
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+      - name: Deploy Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
