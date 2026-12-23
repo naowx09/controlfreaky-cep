@@ -28,10 +28,11 @@
         </div>
       </div>
       <div class="top-actions">
+        <span id="buildBadge" class="build-badge" aria-label="Control Freaky version"></span>
         <nav class="page-tabs" role="tablist" aria-label="Control Freaky pages">
-          <button class="page-tab active" type="button" role="tab" aria-selected="true" data-page="1" data-tip="Page 1 · Rigging&#10;Control Freaky rigging tools">1</button>
-          <button class="page-tab" type="button" role="tab" aria-selected="false" data-page="2" data-tip="Page 2 · Utility&#10;Rig, align, shape, project and system scripts">2</button>
-          <button class="page-tab" type="button" role="tab" aria-selected="false" data-page="3" data-tip="Page 3 · Animate&#10;Springs, timing, keys, eases and effects">3</button>
+          <button class="page-tab active" type="button" role="tab" aria-selected="true" aria-label="Page 1 · Rigging" data-page="1" data-tip="Page 1 · Rigging&#10;Control Freaky rigging tools"><span class="page-tab-plain">1</span><span class="page-tab-slot" aria-hidden="true"><span class="page-tab-num">I</span><span class="page-tab-pips"><i></i></span></span></button>
+          <button class="page-tab" type="button" role="tab" aria-selected="false" aria-label="Page 2 · Utility" data-page="2" data-tip="Page 2 · Utility&#10;Rig, align, shape, project and system scripts"><span class="page-tab-plain">2</span><span class="page-tab-slot" aria-hidden="true"><span class="page-tab-num">II</span><span class="page-tab-pips"><i></i><i></i></span></span></button>
+          <button class="page-tab" type="button" role="tab" aria-selected="false" aria-label="Page 3 · Animate" data-page="3" data-tip="Page 3 · Animate&#10;Springs, timing, keys, eases and effects"><span class="page-tab-plain">3</span><span class="page-tab-slot" aria-hidden="true"><span class="page-tab-num">III</span><span class="page-tab-pips"><i></i><i></i><i></i></span></span></button>
         </nav>
         <button id="themeBtn" class="icon-btn" type="button" data-tip="Settings" aria-label="Settings" aria-haspopup="menu" aria-expanded="false" aria-controls="settingsMenu">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -46,11 +47,11 @@
 
     <div id="updateBanner" class="update-banner" hidden>
       <div class="update-copy">
-        <strong>Update available</strong>
+        <strong id="updateTitle">Update available</strong>
         <span id="updateVersionLabel">Version 1.1.1</span>
       </div>
       <div class="update-actions">
-        <button id="updateDownloadBtn" class="update-action" type="button" data-tip="Open the release page">Download</button>
+        <button id="updateDownloadBtn" class="update-action" type="button" data-tip="Download and verify the update">Download update</button>
         <button id="updateLaterBtn" class="update-action" type="button" data-tip="Hide until you reopen the panel">Dismiss</button>
       </div>
     </div>
@@ -72,8 +73,8 @@
         </div>
         <div id="presetGrid" class="preset-grid" role="group" aria-label="Controller shapes"></div>
         <div id="modeRow" class="mode-row" role="group" aria-label="Paint mode">
-          <button type="button" data-mode="fill">FILL</button>
-          <button type="button" data-mode="stroke">STROKE</button>
+          <button type="button" data-mode="fill">Fill</button>
+          <button type="button" data-mode="stroke">Stroke</button>
         </div>
       </section>
       <section class="panel colors-panel">
@@ -134,8 +135,8 @@
           <div id="opacityDrag" class="drag-field" data-label="Opacity" data-min="1" data-max="100" data-step="1" data-decimals="0" data-unit="%" role="slider" tabindex="0"></div>
         </div>
         <div class="mini-actions">
-          <button id="matchBtn" class="btn small" type="button" data-tip="Click: Match controller values only&#10;SHIFT + Click: Match complete visual recipe" data-title-tip="Match values only · Shift: full recipe">MATCH</button>
-          <button id="resetBtn" class="btn small" type="button" data-tip="Click: Reset controller values only&#10;SHIFT + Click: Reset the complete creation recipe" data-title-tip="Reset values only · Shift: full recipe">RESET</button>
+          <button id="matchBtn" class="btn small" type="button" data-tip="Click: Match controller values only&#10;SHIFT + Click: Match complete visual recipe" data-title-tip="Match values only · Shift: full recipe">Match</button>
+          <button id="resetBtn" class="btn small" type="button" data-tip="Click: Reset controller values only&#10;SHIFT + Click: Reset the complete creation recipe" data-title-tip="Reset values only · Shift: full recipe">Reset</button>
         </div>
       </section>
 
@@ -148,8 +149,8 @@
     </main>
 
     <section class="action-pad">
-      <button id="createBtn" class="btn primary create-btn" type="button" data-tip="Click: Create one controller and parent the selection&#10;SHIFT + Click: Create one controller for each target&#10;ALT + Click: Create in place without parenting&#10;ALT + SHIFT + Click: Create one for each without parenting">CREATE CONTROLLERS</button>
-      <button id="extractBtn" class="btn extract-btn" type="button" data-tip="Click: Extract controls from the selected character precomp&#10;ALT + Click: Remove the selected extraction">EXTRACT CONTROLS</button>
+      <button id="createBtn" class="btn primary create-btn" type="button" data-tip="Click: Create one controller and parent the selection&#10;SHIFT + Click: Create one controller for each target&#10;ALT + Click: Create in place without parenting&#10;ALT + SHIFT + Click: Create one for each without parenting">Create Controllers</button>
+      <button id="extractBtn" class="btn extract-btn" type="button" data-tip="Click: Extract controls from the selected character precomp&#10;ALT + Click: Remove the selected extraction">Extract Controls</button>
     </section>
 
 <div id="suitePage2" class="suite-page" role="tabpanel" aria-label="Page 2 UTILITY" hidden><section class="suite-section" style="--cat:#43c6d8"><div class="suite-head"><span>ANCHOR &amp; ALIGN</span></div><div class="anchor-align">
@@ -202,8 +203,8 @@
     <button type="button" class="suite-tile" data-name="Fit to Comp (menu command)" data-tip="Fit to Comp · Shift: Width · Ctrl/Cmd: Height" aria-label="Fit to Comp. Shift: Fit Width. Ctrl/Cmd: Fit Height." data-alt-shift="Fit Width" data-alt-meta="Fit Height"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="suite-label">Fit to Comp</span></button>
     <button type="button" class="suite-tile" data-name="New Null" data-tip="Parent at anchor · none: comp center" aria-label="New Null. With layers selected: parents them to a null at their anchor center. No selection: creates a null at comp center"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3a2 2 0 0 0-2 2"/><path d="M19 3a2 2 0 0 1 2 2"/><path d="M21 19a2 2 0 0 1-2 2"/><path d="M5 21a2 2 0 0 1-2-2"/><path d="M9 3h1"/><path d="M9 21h1"/><path d="M14 3h1"/><path d="M14 21h1"/><path d="M3 9v1"/><path d="M21 9v1"/><path d="M3 14v1"/><path d="M21 14v1"/><path d="M8 12h8"/><path d="M12 8v8"/></svg><span class="suite-label">New Null</span></button>
   </div>
-</section><section class="suite-section" style="--cat:#e7a35e"><div class="suite-head"><span>SHAPE</span></div><div class="suite-shape-rows"><div class="suite-grid suite-caps-row"><button type="button" class="suite-tile" data-name="Click: Round cap" data-cap="Round" data-tip="Round cap · Shift: round join" aria-label="Click: Round cap. Shift: Round join" data-alt-shift="Round Join"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.99 12H14"/><path d="M2 12h2"/><path d="M2 4h12a8 8 0 0 1 0 16H2"/><path d="M8 12h2"/></svg><span class="suite-label">Round Cap</span></button><button type="button" class="suite-tile" data-name="Click: Butt cap" data-cap="Butt" data-tip="Butt cap · Shift: miter join" aria-label="Click: Butt cap. Shift: Miter join" data-alt-shift="Miter Join"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 12h2"/><path d="M2 12h2"/><path d="M2 4h14.5A1.5 1.5 0 0 1 18 5.5v13a1.5 1.5 0 0 1-1.5 1.5H2"/><path d="M8 12h2"/></svg><span class="suite-label">Butt Cap</span></button><button type="button" class="suite-tile" data-name="Click: Projecting cap" data-cap="Projecting" data-tip="Projecting cap · Shift: bevel join" aria-label="Click: Projecting cap. Shift: Bevel join" data-alt-shift="Bevel Join"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.99 12H14"/><path d="M2 12h2"/><path d="M2 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2"/><path d="M8 12h2"/></svg><span class="suite-label">Projecting Cap</span></button></div><div class="suite-grid suite-pair-row"><button type="button" class="suite-tile planned" data-name="Trim Paths modal — trims, offset, dashes, easing" data-tip="Trim Paths — planned" aria-label="Trim Paths modal — trims, offset, dashes, easing. Planned for a later build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.42 9.42 8 12"/><circle cx="4" cy="8" r="2"/><path d="m14 6-8.58 8.58"/><circle cx="4" cy="16" r="2"/><path d="M10.8 14.8 14 18"/><path d="M16 12h-2"/><path d="M22 12h-2"/></svg><span class="suite-future">SOON</span><span class="suite-label">Trim Paths</span></button><button type="button" class="suite-tile planned" data-name="End Arrows — arrowheads, tapers, easing" data-tip="End Arrows — planned" aria-label="End Arrows — arrowheads, tapers, easing. Planned for a later build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8L22 12L18 16"/><path d="M2 12H22"/></svg><span class="suite-future">SOON</span><span class="suite-label">End Arrows</span></button></div><div class="suite-grid suite-actions-row"><button type="button" class="suite-tile" data-name="Click: All fills/strokes only" data-tip="All fills/strokes · Shift: swap each" aria-label="Click: All fills/strokes only. Shift: Swap individually" data-alt-shift="Swap Individually"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="cf-tf-fill" cx="9" cy="9" r="5" fill="currentColor"/><circle class="cf-tf-ring" cx="15" cy="15" r="5"/></svg><span class="suite-label">Toggle Fill/Stroke</span></button><button type="button" class="suite-tile" data-name="Convert Shape ↔ Mask" data-tip="Shape → mask · Ctrl/Cmd: mask → shape" aria-label="Convert Shape to Mask. Ctrl/Cmd: Mask to Shape" data-alt-meta="Mask → Shape"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-vp-fill"><path d="M10.6 2 21.8 7.2 15.6 21.9 2 13.4Z" fill="currentColor" stroke="none"/></g><g class="cf-vp-vector"><path d="m12.828 4.813 5.344 2.375"/><path d="m15.769 18.153 3.461-8.306"/><path d="m5.687 14.074 7.625 4.852"/><path d="M9.772 5.579 5.228 11.42"/><circle cx="11" cy="4" r="2"/><circle cx="15" cy="20" r="2"/><circle cx="20" cy="8" r="2"/><circle cx="4" cy="13" r="2"/></g></svg><span class="suite-label">Shape ↔ Mask</span></button><button type="button" class="suite-tile" data-name="Explode shape groups into layers" data-tip="Explode shape groups to layers" aria-label="Explode shape groups into layers"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-ico cf-ico-explode"><g class="cf-shape cf-shape-circle"><circle cx="8" cy="8" r="4"/></g><g class="cf-shape cf-shape-square"><rect x="12.5" y="4" width="8" height="8" rx="1.5"/></g><g class="cf-shape cf-shape-tri"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z" transform="translate(0 10)" fill="currentColor"/></g></g></svg><span class="suite-label">Explode</span></button><button type="button" class="suite-tile" data-name="Merge shape layers into one" data-tip="Merge shape layers into one" aria-label="Merge shape layers into one"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-ico cf-ico-merge"><g class="cf-shape cf-shape-circle"><circle cx="7" cy="7" r="4"/></g><g class="cf-shape cf-shape-square"><rect x="13" y="3" width="8" height="8" rx="1.5"/></g><g class="cf-shape cf-shape-tri"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z" transform="translate(0 11.5)"/></g></g></svg><span class="suite-label">Merge</span></button></div></div></section><section class="suite-section" style="--cat:#e282ae"><div class="suite-head"><span>PROJECT</span></div><div class="suite-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Visual Parenting" data-tip="Parent to last selected · Alt: unparent" aria-label="Visual Parenting. Click: parent to last selected. Alt: unparent" data-alt-alt="Unparent"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M2 5h2.5l1.632 4.897a6 6 0 0 0 5.693 4.103h2.675a5.5 5.5 0 0 0 0-11h-.5v6"/><path d="M6 9h14"/><path d="M9 17l1-3"/><path d="M16 14l1 3"/></svg><span class="suite-label">Visual Parenting</span></button><button type="button" class="suite-tile" data-name="Chain Layers — chain layers, path points or puppet pins" data-tip="Chain Layers · layers, paths or puppet pins" aria-label="Chain Layers. Chain selected layers, path points or puppet pins"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-rig-glyph cf-rig-glyph-chain"><circle class="cf-rig-chain-node cf-rig-chain-n1" cx="18" cy="5" r="3"/><circle class="cf-rig-chain-node cf-rig-chain-n2" cx="6" cy="12" r="3"/><circle class="cf-rig-chain-node cf-rig-chain-n3" cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></g></svg><span class="suite-label">Chain Layers</span></button><button type="button" class="suite-tile" data-name="Click: Track Matte" data-tip="Shift: Set Matte · Alt: Remove" aria-label="Track Matte. Click: Track Matte. Shift: Set Matte. Alt: Remove Mattes" data-alt-shift="Set Matte" data-alt-alt="Remove Mattes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74z"/><path d="m20 14.285 1.5.845a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74l1.5-.845"/></svg><span class="suite-label">Track Matte</span></button><button type="button" class="suite-tile" data-name="Add z depth to selected layers while retaining visual positions" data-tip="Add Z depth · keep visual position" aria-label="Add z depth to selected layers while retaining visual positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg><span class="suite-label">Depth Camera</span></button><button type="button" class="suite-tile" data-name="Click: Precompose" data-tip="Precompose · Shift: padding · Alt: decomp" aria-label="Click: Precompose. Shift: Precompose with padding. Alt: Decomp" data-alt-shift="Precomp with Padding" data-alt-alt="Decomp"><svg class="cf-ico-anim cf-ico-pre" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-pre-frame"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></g><g class="cf-pre-sun"><circle cx="9" cy="9" r="2.8"/></g><g class="cf-pre-mtn"><path d="M6 21 L14.6 11.1 a2 2 0 0 1 2.8 0 L20.5 21 Z"/></g></svg><span class="suite-label">Precompose</span></button><button type="button" class="suite-tile planned" data-name="Quick Renamer — planned for a later build" data-tip="Quick Renamer — planned" aria-label="Quick Renamer — planned for a later build. Planned for a later build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h-1a2 2 0 0 1-2-2 2 2 0 0 1-2 2H6"/><path d="M13 8h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-7"/><path d="M5 16H4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h1"/><path d="M6 4h1a2 2 0 0 1 2 2 2 2 0 0 1 2-2h1"/><path d="M9 6v12"/></svg><span class="suite-future">SOON</span><span class="suite-label">Quick Renamer</span></button><button type="button" class="suite-tile" data-name="Create Folder Structure" data-tip="Create folder structure" aria-label="Create Folder Structure"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-tree-lines"><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/></g><g class="cf-tree-folder cf-tree-f1"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/></g><g class="cf-tree-folder cf-tree-f2"><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/></g></svg><span class="suite-label">Create Folder Structure</span></button><button type="button" class="suite-tile" data-name="Comp Packager — package selected comps" data-tip="Package selected comps" aria-label="Comp Packager — package selected comps"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-pkg-open"><path d="M12 22v-9"/><path d="M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.66 1.66 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z"/><path d="M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13"/><path d="M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.64 1.64 0 0 0 1.63 0z"/></g><g class="cf-pkg-closed"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></g></svg><span class="suite-label">Comp Packager</span></button><button type="button" class="suite-tile" data-name="True Comp Duplicator — duplicate a comp hierarchy" data-tip="Duplicate comps &amp; relink" aria-label="True Comp Duplicator. Duplicates a comp and its subcomps, relinking every reference"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="suite-label">True Comp Duplicator</span></button></div></section><section class="suite-section" style="--cat:#ef6b66"><div class="suite-head"><span>SYSTEM</span></div><div class="suite-grid" style="grid-template-columns:repeat(2, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Purge All Memory &amp; Disk Cache" data-tip="Purge cache (asks first)" aria-label="Purge All Memory &amp; Disk Cache. Asks for confirmation first"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="suite-label">Purge Disk &amp; Memory Cache</span></button><button type="button" class="suite-tile planned" data-name="Dispatch — render queue presets (ProRes, H.264, PNG)" data-tip="Dispatch — planned" aria-label="Dispatch — render queue presets (ProRes, H.264, PNG). Planned for a later build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg><span class="suite-future">SOON</span><span class="suite-label">Dispatch</span></button></div></section></div>
-<div id="suitePage3" class="suite-page" role="tabpanel" aria-label="Page 3 ANIMATE" hidden><section class="suite-section" style="--cat:#e7c95a"><div class="suite-head"><span>SPRINGY</span></div><div class="suite-grid" style="grid-template-columns:repeat(5, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Springy Overshoot — Springs past each key and settles" data-tip="Overshoot spring · Alt: remove" aria-label="Springy Overshoot. Springs past each key and settles. Alt: Remove Springy." data-springy="overshoot" data-alt-alt="Overshoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg><span class="suite-label">Overshoot</span></button><button type="button" class="suite-tile" data-name="Springy Bounce — Hits each key and rebounds like a dropped ball" data-tip="Bounce spring · Alt: remove" aria-label="Springy Bounce. Hits each key and rebounds like a dropped ball. Alt: Remove Springy." data-springy="bounce" data-alt-alt="Bounce"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span class="suite-label">Bounce</span></button><button type="button" class="suite-tile" data-name="Springy Loop — Repeats the keys after the last one" data-tip="Loop spring · Alt: remove" aria-label="Springy Loop. Repeats the keys after the last one. Alt: Remove Springy." data-springy="loop" data-alt-alt="Loop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span class="suite-label">Loop</span></button><button type="button" class="suite-tile" data-name="Springy Wiggle — Organic noise" data-tip="Wiggle spring · Alt: remove" aria-label="Springy Wiggle. Organic noise. Alt: Remove Springy." data-springy="wiggle" data-alt-alt="Wiggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg><span class="suite-label">Wiggle</span></button><button type="button" class="suite-tile" data-name="Springy Squash — Stretches Scale with Position speed, keeping volume" data-tip="Squash spring · Alt: remove" aria-label="Springy Squash. Stretches Scale with Position speed, keeping volume. Alt: Remove Springy." data-springy="squash" data-alt-alt="Squash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/></svg><span class="suite-label">Squash</span></button></div></section><section class="suite-section curvy-section" style="--cat:#43c6d8"><div class="suite-head"><span>CURVY</span></div><div class="curvy-card"><div class="curvy-stage"><svg id="curvyGraph" class="curvy-graph" viewBox="0 0 520 260" preserveAspectRatio="xMidYMid meet" aria-label="Curvy ease curve editor"></svg><svg id="curvyPreview" class="curvy-graph curvy-preview" viewBox="0 0 520 260" preserveAspectRatio="xMidYMid meet" aria-label="Curve animation preview" hidden></svg></div><div class="curvy-side">
+</section><section class="suite-section" style="--cat:#e7a35e"><div class="suite-head"><span>SHAPE</span></div><div class="suite-shape-rows"><div class="suite-grid suite-caps-row"><button type="button" class="suite-tile" data-name="Click: Round cap" data-cap="Round" data-tip="Round cap · Shift: round join" aria-label="Click: Round cap. Shift: Round join" data-alt-shift="Round Join"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.99 12H14"/><path d="M2 12h2"/><path d="M2 4h12a8 8 0 0 1 0 16H2"/><path d="M8 12h2"/></svg><span class="suite-label">Round Cap</span></button><button type="button" class="suite-tile" data-name="Click: Butt cap" data-cap="Butt" data-tip="Butt cap · Shift: miter join" aria-label="Click: Butt cap. Shift: Miter join" data-alt-shift="Miter Join"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 12h2"/><path d="M2 12h2"/><path d="M2 4h14.5A1.5 1.5 0 0 1 18 5.5v13a1.5 1.5 0 0 1-1.5 1.5H2"/><path d="M8 12h2"/></svg><span class="suite-label">Butt Cap</span></button><button type="button" class="suite-tile" data-name="Click: Projecting cap" data-cap="Projecting" data-tip="Projecting cap · Shift: bevel join" aria-label="Click: Projecting cap. Shift: Bevel join" data-alt-shift="Bevel Join"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.99 12H14"/><path d="M2 12h2"/><path d="M2 4h18a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H2"/><path d="M8 12h2"/></svg><span class="suite-label">Projecting Cap</span></button></div><div class="suite-grid suite-pair-row"><button type="button" class="suite-tile" data-name="Trim Paths — trims, offset, taper, stroke width, animation" data-tip="Trim Paths — trims, offset, taper, width, animation" aria-label="Trim Paths. Trims, offset, taper, stroke width and draw-on animation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cf-tr-rail" d="M3 12h18" stroke-dasharray="1.5 2.6" opacity=".35"/><rect class="cf-tr-body" x="6" y="11" width="11" height="2" rx="1" fill="currentColor" stroke="none"/><path class="cf-tr-handle-l" d="M6 8.2v7.6"/><path class="cf-tr-handle-r" d="M17 8.2v7.6"/></svg><span class="suite-label">Trim Paths</span></button><button type="button" class="suite-tile" data-name="End Arrows — arrowheads, stroke width, dashes, caps" data-tip="End Arrows — arrowheads, width, dashes, caps" aria-label="End Arrows. Arrowheads, stroke width, dashes, caps and marching dashes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="cf-ea-dot cf-ea-dot1" cx="3.6" cy="12" r="2" fill="currentColor" stroke="none"/><circle class="cf-ea-dot cf-ea-dot2" cx="8.4" cy="12" r="2" fill="currentColor" stroke="none"/><circle class="cf-ea-dot cf-ea-dot3" cx="13.2" cy="12" r="2" fill="currentColor" stroke="none"/><path class="cf-ea-head" d="M15.4 4.6 22.6 12 15.4 19.4Z" fill="currentColor" stroke="none"/></svg><span class="suite-label">End Arrows</span></button></div><div class="suite-grid suite-actions-row"><button type="button" class="suite-tile" data-name="Click: All fills/strokes only" data-tip="All fills/strokes · Shift: swap each" aria-label="Click: All fills/strokes only. Shift: Swap individually" data-alt-shift="Swap Individually"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="cf-tf-fill" cx="9" cy="9" r="5" fill="currentColor"/><circle class="cf-tf-ring" cx="15" cy="15" r="5"/></svg><span class="suite-label">Toggle Fill/Stroke</span></button><button type="button" class="suite-tile" data-name="Convert Shape ↔ Mask" data-tip="Shape → mask · Ctrl/Cmd: mask → shape" aria-label="Convert Shape to Mask. Ctrl/Cmd: Mask to Shape" data-alt-meta="Mask → Shape"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-vp-fill"><path d="M10.6 2 21.8 7.2 15.6 21.9 2 13.4Z" fill="currentColor" stroke="none"/></g><g class="cf-vp-vector"><path d="m12.828 4.813 5.344 2.375"/><path d="m15.769 18.153 3.461-8.306"/><path d="m5.687 14.074 7.625 4.852"/><path d="M9.772 5.579 5.228 11.42"/><circle cx="11" cy="4" r="2"/><circle cx="15" cy="20" r="2"/><circle cx="20" cy="8" r="2"/><circle cx="4" cy="13" r="2"/></g></svg><span class="suite-label">Shape ↔ Mask</span></button><button type="button" class="suite-tile" data-name="Explode shape groups into layers" data-tip="Explode shape groups to layers" aria-label="Explode shape groups into layers"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-ico cf-ico-explode"><g class="cf-shape cf-shape-circle"><circle cx="8" cy="8" r="4"/></g><g class="cf-shape cf-shape-square"><rect x="12.5" y="4" width="8" height="8" rx="1.5"/></g><g class="cf-shape cf-shape-tri"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z" transform="translate(0 10)" fill="currentColor"/></g></g></svg><span class="suite-label">Explode</span></button><button type="button" class="suite-tile" data-name="Merge shape layers into one" data-tip="Merge shape layers into one" aria-label="Merge shape layers into one"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-ico cf-ico-merge"><g class="cf-shape cf-shape-circle"><circle cx="7" cy="7" r="4"/></g><g class="cf-shape cf-shape-square"><rect x="13" y="3" width="8" height="8" rx="1.5"/></g><g class="cf-shape cf-shape-tri"><path d="M8.3 10a.7.7 0 0 1-.626-1.079L11.4 3a.7.7 0 0 1 1.198-.043L16.3 8.9a.7.7 0 0 1-.572 1.1Z" transform="translate(0 11.5)"/></g></g></svg><span class="suite-label">Merge</span></button></div></div></section><section class="suite-section" style="--cat:#e282ae"><div class="suite-head"><span>PROJECT</span></div><div class="suite-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Visual Parenting" data-tip="Parent to last selected · Alt: unparent" aria-label="Visual Parenting. Click: parent to last selected. Alt: unparent" data-alt-alt="Unparent"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="19" r="2"/><circle cx="18" cy="19" r="2"/><path d="M2 5h2.5l1.632 4.897a6 6 0 0 0 5.693 4.103h2.675a5.5 5.5 0 0 0 0-11h-.5v6"/><path d="M6 9h14"/><path d="M9 17l1-3"/><path d="M16 14l1 3"/></svg><span class="suite-label">Visual Parenting</span></button><button type="button" class="suite-tile" data-name="Chain Layers — chain layers, path points or puppet pins" data-tip="Chain Layers · layers, paths or puppet pins" aria-label="Chain Layers. Chain selected layers, path points or puppet pins"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-rig-glyph cf-rig-glyph-chain"><circle class="cf-rig-chain-node cf-rig-chain-n1" cx="18" cy="5" r="3"/><circle class="cf-rig-chain-node cf-rig-chain-n2" cx="6" cy="12" r="3"/><circle class="cf-rig-chain-node cf-rig-chain-n3" cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></g></svg><span class="suite-label">Chain Layers</span></button><button type="button" class="suite-tile" data-name="Click: Track Matte" data-tip="Shift: Set Matte · Alt: Remove" aria-label="Track Matte. Click: Track Matte. Shift: Set Matte. Alt: Remove Mattes" data-alt-shift="Set Matte" data-alt-alt="Remove Mattes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 13.74a2 2 0 0 1-2 0L2.5 8.87a1 1 0 0 1 0-1.74L11 2.26a2 2 0 0 1 2 0l8.5 4.87a1 1 0 0 1 0 1.74z"/><path d="m20 14.285 1.5.845a1 1 0 0 1 0 1.74L13 21.74a2 2 0 0 1-2 0l-8.5-4.87a1 1 0 0 1 0-1.74l1.5-.845"/></svg><span class="suite-label">Track Matte</span></button><button type="button" class="suite-tile" data-name="Add z depth to selected layers while retaining visual positions" data-tip="Add Z depth · keep visual position" aria-label="Add z depth to selected layers while retaining visual positions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg><span class="suite-label">Depth Camera</span></button><button type="button" class="suite-tile" data-name="Click: Precompose" data-tip="Precompose · Shift: padding · Alt: decomp" aria-label="Click: Precompose. Shift: Precompose with padding. Alt: Decomp" data-alt-shift="Precomp with Padding" data-alt-alt="Decomp"><svg class="cf-ico-anim cf-ico-pre" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-pre-frame"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></g><g class="cf-pre-sun"><circle cx="9" cy="9" r="2.8"/></g><g class="cf-pre-mtn"><path d="M6 21 L14.6 11.1 a2 2 0 0 1 2.8 0 L20.5 21 Z"/></g></svg><span class="suite-label">Precompose</span></button><button type="button" class="suite-tile" data-name="Quick Renamer — batch rename with side &amp; limb tokens" data-tip="Batch rename selected layers or items · side/limb aware" aria-label="Quick Renamer. Batch rename selected layers or project items with side and limb token awareness"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="1" y="8" width="21" height="8" rx="2"/><g class="cf-qr-caret"><rect class="cf-qr-mask" x="4.7" y="6" width="8.6" height="12"/><path d="M6 4h1a2 2 0 0 1 2 2 2 2 0 0 1 2-2h1"/><path d="M9 6v12"/><path d="M12 20h-1a2 2 0 0 1-2-2 2 2 0 0 1-2 2H6"/></g></svg><span class="suite-label">Quick Renamer</span></button><button type="button" class="suite-tile" data-name="Create Folder Structure" data-tip="Create folder structure" aria-label="Create Folder Structure"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-tree-lines"><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/></g><g class="cf-tree-folder cf-tree-f1"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/></g><g class="cf-tree-folder cf-tree-f2"><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/></g></svg><span class="suite-label">Create Folder Structure</span></button><button type="button" class="suite-tile" data-name="Comp Packager — package selected comps" data-tip="Package selected comps" aria-label="Comp Packager — package selected comps"><svg class="cf-ico-anim" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-pkg-open"><path d="M12 22v-9"/><path d="M15.17 2.21a1.67 1.67 0 0 1 1.63 0L21 4.57a1.93 1.93 0 0 1 0 3.36L8.82 14.79a1.66 1.66 0 0 1-1.64 0L3 12.43a1.93 1.93 0 0 1 0-3.36z"/><path d="M20 13v3.87a2.06 2.06 0 0 1-1.11 1.83l-6 3.08a1.93 1.93 0 0 1-1.78 0l-6-3.08A2.06 2.06 0 0 1 4 16.87V13"/><path d="M21 12.43a1.93 1.93 0 0 0 0-3.36L8.83 2.2a1.64 1.64 0 0 0-1.63 0L3 4.57a1.93 1.93 0 0 0 0 3.36l12.18 6.86a1.64 1.64 0 0 0 1.63 0z"/></g><g class="cf-pkg-closed"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/></g></svg><span class="suite-label">Comp Packager</span></button><button type="button" class="suite-tile" data-name="True Comp Duplicator — duplicate a comp hierarchy" data-tip="Duplicate comps &amp; relink" aria-label="True Comp Duplicator. Duplicates a comp and its subcomps, relinking every reference"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="suite-label">True Comp Duplicator</span></button></div></section><section class="suite-section" style="--cat:#ef6b66"><div class="suite-head"><span>SYSTEM</span></div><div class="suite-grid" style="grid-template-columns:repeat(2, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Purge All Memory &amp; Disk Cache" data-tip="Purge cache (asks first)" aria-label="Purge All Memory &amp; Disk Cache. Asks for confirmation first"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 11v6"/><path d="M14 11v6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg><span class="suite-label">Purge Disk &amp; Memory Cache</span></button><button type="button" class="suite-tile" data-name="Dispatch — render queue presets (ProRes, H.264, PNG)" data-tip="Render queue presets · ProRes, H.264, PNG" aria-label="Dispatch — render queue presets (ProRes, H.264, PNG)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg><span class="suite-label">Dispatch</span></button></div></section></div>
+<div id="suitePage3" class="suite-page" role="tabpanel" aria-label="Page 3 ANIMATE" hidden><section class="suite-section" style="--cat:#e7c95a"><div class="suite-head"><span>SPRINGY</span></div><div class="suite-grid" style="grid-template-columns:repeat(5, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Springy Overshoot — Springs past each key and settles" data-tip="Overshoot spring · Alt: remove" aria-label="Springy Overshoot. Springs past each key and settles. Alt: Remove Springy." data-springy="overshoot" data-alt-alt="Overshoot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></svg><span class="suite-label">Overshoot</span></button><button type="button" class="suite-tile" data-name="Springy Bounce — Hits each key and rebounds like a dropped ball" data-tip="Bounce spring · Alt: remove" aria-label="Springy Bounce. Hits each key and rebounds like a dropped ball. Alt: Remove Springy." data-springy="bounce" data-alt-alt="Bounce"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg><span class="suite-label">Bounce</span></button><button type="button" class="suite-tile" data-name="Springy Loop — Repeats the keys after the last one" data-tip="Loop spring · Alt: remove" aria-label="Springy Loop. Repeats the keys after the last one. Alt: Remove Springy." data-springy="loop" data-alt-alt="Loop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span class="suite-label">Loop</span></button><button type="button" class="suite-tile" data-name="Springy Wiggle — Organic noise" data-tip="Wiggle spring · Alt: remove" aria-label="Springy Wiggle. Organic noise. Alt: Remove Springy." data-springy="wiggle" data-alt-alt="Wiggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg><span class="suite-label">Wiggle</span></button><button type="button" class="suite-tile" data-name="Springy Squash — Stretches Scale with Position speed, keeping volume" data-tip="Squash spring · Alt: remove" aria-label="Springy Squash. Stretches Scale with Position speed, keeping volume. Alt: Remove Springy." data-springy="squash" data-alt-alt="Squash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 10 7-7"/><path d="M20 10h-6V4"/><path d="m3 21 7-7"/><path d="M4 14h6v6"/></svg><span class="suite-label">Squash</span></button></div></section><section class="suite-section curvy-section" style="--cat:#4a7df2"><div class="suite-head"><span>CURVY</span></div><div class="curvy-card"><div class="curvy-stage"><svg id="curvyGraph" class="curvy-graph" viewBox="0 0 520 260" preserveAspectRatio="xMidYMid meet" aria-label="Curvy ease curve editor"></svg><svg id="curvyPreview" class="curvy-graph curvy-preview" viewBox="0 0 520 260" preserveAspectRatio="xMidYMid meet" aria-label="Curve animation preview" hidden></svg></div><div class="curvy-side">
           <div class="curvy-toolbar" role="toolbar" aria-label="Curve actions">
             <button type="button" id="curvyUndoBtn" class="curvy-preset curvy-tool" aria-label="Undo curve change" data-tip="Undo curve change" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
             <button type="button" id="curvyRedoBtn" class="curvy-preset curvy-tool" aria-label="Redo curve change" data-tip="Redo curve change" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
@@ -224,13 +225,13 @@
             <div id="curvyMultiPresets" class="curvy-presets curvy-multi-presets" role="tabpanel" aria-label="Multi-keyframe curve presets" hidden></div>
             <div id="curvySavedPresets" class="curvy-presets curvy-saved-presets" role="tabpanel" aria-label="Saved curve presets" hidden></div>
           </div>
-        </div></section><section class="suite-section" style="--cat:#76d88f"><div class="suite-head"><span>KEYS &amp; EASE</span></div><div class="suite-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Copy Ease" data-tip="Copy keyframe ease" aria-label="Copy Ease"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="15" x2="15" y1="12" y2="18"/><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="suite-label">Copy Ease</span></button><button type="button" class="suite-tile" data-name="Paste Ease" data-tip="Paste keyframe ease · Ctrl/Cmd: paste values" aria-label="Paste Ease. Ctrl/Cmd: Paste Values." data-alt-meta="Paste Values"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="suite-label">Paste Ease</span></button><button type="button" class="suite-tile planned" data-name="Keymaster — move keys to playhead" data-tip="Move keys to playhead — planned" aria-label="Keymaster — move keys to playhead. Planned for a later build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 12H3"/><path d="m11 18 6-6-6-6"/><path d="M21 5v14"/></svg><span class="suite-future">SOON</span><span class="suite-label">To Playhead</span></button><button type="button" class="suite-tile planned" data-name="Keymaster — clone keys" data-tip="Clone keys — planned" aria-label="Keymaster — clone keys. Planned for a later build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="suite-future">SOON</span><span class="suite-label">Clone</span></button><button type="button" class="suite-tile planned" data-name="Keymaster — reverse keys" data-tip="Reverse keys — planned" aria-label="Keymaster — reverse keys. Planned for a later build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg><span class="suite-future">SOON</span><span class="suite-label">Reverse Keys</span></button><button type="button" class="suite-tile planned" data-name="Keymaster — stretch key timing" data-tip="Stretch key timing — planned" aria-label="Keymaster — stretch key timing. Planned for a later build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="6" x="2" y="4" rx="2"/><rect width="20" height="6" x="2" y="14" rx="2"/></svg><span class="suite-future">SOON</span><span class="suite-label">Stretch Keys</span></button><button type="button" class="suite-tile" data-name="Fade In'N'Out — 20f fade" data-tip="Fade in/out 20f · Ctrl/Cmd: markers" aria-label="Fade In'N'Out — 20f fade. Ctrl/Cmd: add markers to control fade in &amp; out" data-alt-meta="Add Fade Markers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></svg><span class="suite-label">Fade In'N'Out</span></button><button type="button" class="suite-tile" data-name="Remove expressions from selected layers" data-tip="Remove expressions" aria-label="Remove expressions from selected layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cf-erase-line" d="M21 21H8"/><g class="cf-erase-body"><path d="M8 21a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21Z"/><path d="m5.082 11.09 8.828 8.828"/></g></svg><span class="suite-label">Remove Expressions</span></button></div></section><section class="suite-section" style="--cat:#e282ae"><div class="suite-head"><span>TIMING</span></div><div class="suite-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Extend All Layers to Playhead" data-tip="Extend to playhead · Shift: precomps" aria-label="Extend All Layers to Playhead. Shift: include precomps" data-alt-shift="Include Precomps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 12H3"/><path d="m11 18 6-6-6-6"/><path d="M21 5v14"/></svg><span class="suite-label">Extend to Playhead</span></button><button type="button" class="suite-tile" data-name="Time Remapper — trims and adds time remapping keyframes" data-tip="Trim + time remap keys" aria-label="Time Remapper — trims and adds time remapping keyframes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg><span class="suite-label">Time Remapper</span></button><button type="button" class="suite-tile" data-name="Freeze on Last Frame" data-tip="Freeze on last frame" aria-label="Freeze on Last Frame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="14" y="3" width="5" height="18" rx="1"/><rect x="5" y="3" width="5" height="18" rx="1"/></svg><span class="suite-label">Freeze Last Frame</span></button><button type="button" class="suite-tile" data-name="Time Reverse Keyframes" data-tip="Reverse keyframes" aria-label="Time Reverse Keyframes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg><span class="suite-label">Time Reverse Keys</span></button><button type="button" class="suite-tile" data-name="Snap Selected Keyframes to whole frames" data-tip="Snap keys to whole frames" aria-label="Snap Selected Keyframes to whole frames"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 15 4 4"/><path d="M2.352 10.648a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.029-6.029a1 1 0 1 1 3 3l-6.029 6.029a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.365-6.367A1 1 0 0 0 8.716 4.282z"/><path d="m5 8 4 4"/></svg><span class="suite-label">Snap Selected Keys</span></button><button type="button" class="suite-tile" data-name="Add 5 seconds to the active comp" data-tip="Add 5s · Ctrl/Cmd: +10s" aria-label="Add 5 seconds to the active comp. Ctrl/Cmd: Add 10 seconds" data-alt-meta="+10s Duration"><svg viewBox="0 0 400 400" fill="currentColor" stroke="none" aria-hidden="true"><path d="M292.43,116.91l-141.3-.23c-46.74-.08-84,37.01-84.36,82.83-.37,45.89,36.68,83.29,83.19,83.89,9.38.12,16.59,7.64,16.56,16.29s-6.58,16.74-15.69,16.83c-64.61.62-116.6-51.6-117.42-115.04-.83-64.1,50.57-117.98,115.81-118.09l143.48-.24-22.05-22.74c-6.17-6.35-4.95-16.9,1.4-22.62,6.18-5.56,16.4-6.23,22.96.31l49.49,49.35c6.58,6.56,7.77,17.16.85,24.07l-50.32,50.3c-6.44,6.44-16.41,6.04-22.39.85-6.43-5.59-8.52-16.31-2.5-22.58L292.43,116.91Z"/><path d="M251.4,349.75l-35.11.02c-9.37,0-16.11-7.71-16.19-16.28-.07-8.59,6.58-16.55,15.89-16.59l33.98-.17v-16.68s-33.69-.25-33.69-.25c-9.31-.07-16.25-7.58-16.24-16.79l.06-49.96c0-8.53,7.06-16.16,15.89-16.14l51.92.14c9.23.02,15.52,8.35,15.28,16.36-.27,8.96-6.78,16.38-16.32,16.43l-33.62.2v16.69s17.8.12,17.8.12c17.67.13,32.13,14.36,32.08,32.11l-.05,19.08C283.04,335.2,269.13,349.74,251.4,349.75Z"/></svg><span class="suite-label">+5s Duration</span></button></div></section><section class="suite-section" style="--cat:#b08ce8"><div class="suite-head"><span>SPECIAL EFFECTS</span></div><div class="suite-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Easy Smoke — procedural smoke rig" data-tip="Add procedural smoke rig" aria-label="Easy Smoke — procedural smoke rig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span class="suite-label">Smoke</span></button><button type="button" class="suite-tile" data-name="String Physics Rig" data-tip="Create String Physics rig" aria-label="String Physics Rig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg><span class="suite-label">String</span></button><button type="button" class="suite-tile" data-name="Sweat Spray — procedural sweat controls" data-tip="Create Sweat Spray controls" aria-label="Sweat Spray — procedural sweat controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><span class="suite-label">Sweat</span></button></div></section></div>
+        </div></section><section class="suite-section" style="--cat:#76d88f"><div class="suite-head"><span>KEYS &amp; EASE</span></div><div class="suite-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Copy Ease" data-tip="Copy keyframe ease" aria-label="Copy Ease"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="15" x2="15" y1="12" y2="18"/><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="suite-label">Copy Ease</span></button><button type="button" class="suite-tile" data-name="Paste Ease" data-tip="Paste keyframe ease · Ctrl/Cmd: paste values" aria-label="Paste Ease. Ctrl/Cmd: Paste Values." data-alt-meta="Paste Values"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" x2="18" y1="15" y2="15"/><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg><span class="suite-label">Paste Ease</span></button><button type="button" class="suite-tile" data-name="Keymaster — move keys to playhead" data-tip="Move selected keys to playhead" aria-label="Move selected keys to playhead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cf-tp-key" d="M7 7.8 11.2 12 7 16.2 2.8 12Z" fill="currentColor" stroke="none"/><path class="cf-tp-trail" d="M12.4 12h4.4" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 2.4" opacity=".8"/><path d="M18.2 2.8h3.6v3.4l-1.8 2.2-1.8-2.2z" fill="currentColor" stroke="none" opacity=".55"/><path d="M20 8.4v12.6" stroke-width="1.6" opacity=".55"/></svg><span class="suite-label">To Playhead</span></button><button type="button" class="suite-tile" data-name="Keymaster — clone keys" data-tip="Clone selected keys at playhead" aria-label="Clone selected keys at playhead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cf-clp-key" d="M7 7.8 11.2 12 7 16.2 2.8 12Z" fill="currentColor" stroke="none"/><g class="cf-clp-plus"><path d="M17 8.4v7.2"/><path d="M13.4 12h7.2"/></g><path class="cf-clp-copy" d="M17 7.8 21.2 12 17 16.2 12.8 12Z" fill="currentColor" stroke="none"/></svg><span class="suite-label">Clone</span></button><button type="button" class="suite-tile" data-name="Time Reverse Keyframes" data-tip="Reverse keyframes" aria-label="Time Reverse Keyframes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cf-rv-line" d="M2 12h20" opacity=".4"/><path class="cf-rv-key cf-rv-key-l" d="M7 7.8 11.2 12 7 16.2 2.8 12Z" fill="currentColor" stroke="none"/><path class="cf-rv-key cf-rv-key-r" d="M17 7.8 21.2 12 17 16.2 12.8 12Z" fill="none" stroke="currentColor"/></svg><span class="suite-label">Time Reverse Keys</span></button><button type="button" class="suite-tile" data-name="Keymaster — stretch key timing" data-tip="Stretch selected key timing" aria-label="Stretch selected keyframe timing"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cf-km-line" d="M2 12h20"/><path class="cf-km-start cf-km-key" d="M6 7.5 10.5 12 6 16.5 1.5 12Z" fill="currentColor" stroke="none"/><g class="cf-km-end"><path class="cf-km-end-key cf-km-key" d="M18 7.5 22.5 12 18 16.5 13.5 12Z" fill="currentColor" stroke="none"/></g></svg><span class="suite-label">Stretch Keys</span></button><button type="button" class="suite-tile" data-name="Fade In'N'Out — 20f fade" data-tip="Fade in/out 20f · Ctrl/Cmd: markers" aria-label="Fade In'N'Out — 20f fade. Ctrl/Cmd: add markers to control fade in &amp; out" data-alt-meta="Add Fade Markers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 2.182a10 10 0 0 1 3.8 0"/><path d="M13.9 21.818a10 10 0 0 1-3.8 0"/><path d="M17.609 3.721a10 10 0 0 1 2.69 2.7"/><path d="M2.182 13.9a10 10 0 0 1 0-3.8"/><path d="M20.279 17.609a10 10 0 0 1-2.7 2.69"/><path d="M21.818 10.1a10 10 0 0 1 0 3.8"/><path d="M3.721 6.391a10 10 0 0 1 2.7-2.69"/><path d="M6.391 20.279a10 10 0 0 1-2.69-2.7"/></svg><span class="suite-label">Fade In'N'Out</span></button><button type="button" class="suite-tile" data-name="Remove expressions from selected layers" data-tip="Remove expressions" aria-label="Remove expressions from selected layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="cf-erase-line" d="M21 21H8"/><g class="cf-erase-body"><path d="M8 21a2 2 0 0 1-1.42-.587l-3.994-3.999a2 2 0 0 1 0-2.828l10-10a2 2 0 0 1 2.829 0l5.999 6a2 2 0 0 1 0 2.828L12.834 21Z"/><path d="m5.082 11.09 8.828 8.828"/></g></svg><span class="suite-label">Remove Expressions</span></button></div></section><section class="suite-section" style="--cat:#f5862a"><div class="suite-head"><span>TIMING</span></div><div class="suite-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Extend All Layers to Playhead" data-tip="Extend to playhead · Shift: precomps" aria-label="Extend All Layers to Playhead. Shift: include precomps" data-alt-shift="Include Precomps"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="cf-ep-bar" x="2.5" y="8.8" width="8" height="6.4" rx="1.6" fill="currentColor" stroke="none"/><path class="cf-ep-ext" d="M12 12h5.2" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="0.1 2.4"/><path d="M18.2 2.8h3.6v3.4l-1.8 2.2-1.8-2.2z" fill="currentColor" stroke="none" opacity=".55"/><path d="M20 8.4v12.6" stroke-width="1.6" opacity=".55"/></svg><span class="suite-label">Extend to Playhead</span></button><button type="button" class="suite-tile" data-name="Time Remapper — trims and adds time remapping keyframes" data-tip="Trim + time remap keys" aria-label="Time Remapper — trims and adds time remapping keyframes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/></svg><span class="suite-label">Time Remapper</span></button><button type="button" class="suite-tile" data-name="Freeze on Last Frame" data-tip="Freeze on last frame" aria-label="Freeze on Last Frame"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="cf-fz2-flake"><path d="M9.4 7.6v8.8"/><path d="m5.6 9.8 7.6 4.4"/><path d="m13.2 9.8-7.6 4.4"/></g><g class="cf-fz2-stop"><path d="M19.2 4v16"/><path d="M16.2 4h3M16.2 20h3"/></g></svg><span class="suite-label">Freeze Last Frame</span></button><button type="button" class="suite-tile" data-name="Sequence Layers — stagger selected layers in time" data-tip="Sequence selected layers · stagger in time" aria-label="Sequence Layers. Staggers the selected layers in time using an offset, step and order." data-suite-action="sequenceLayers"><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect class="cf-seq-bar cf-seq-bar1" x="1" y="16.2" width="14" height="5"/><rect class="cf-seq-bar cf-seq-bar2" x="5.4" y="9.5" width="14" height="5"/><rect class="cf-seq-bar cf-seq-bar3" x="9.8" y="2.8" width="14" height="5"/></svg><span class="suite-label">Sequence Layers</span></button><button type="button" class="suite-tile" data-name="Snap Selected Keyframes to whole frames" data-tip="Snap keys to whole frames" aria-label="Snap Selected Keyframes to whole frames"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 15 4 4"/><path d="M2.352 10.648a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.029-6.029a1 1 0 1 1 3 3l-6.029 6.029a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0 1.704 0l6.365-6.367A1 1 0 0 0 8.716 4.282z"/><path d="m5 8 4 4"/></svg><span class="suite-label">Snap Selected Keys</span></button><button type="button" class="suite-tile" data-name="Add 5 seconds to the active comp" data-tip="Add 5s · Ctrl/Cmd: +10s" aria-label="Add 5 seconds to the active comp. Ctrl/Cmd: Add 10 seconds" data-alt-meta="+10s Duration"><svg viewBox="0 0 400 400" fill="currentColor" stroke="none" aria-hidden="true"><path d="M292.43,116.91l-141.3-.23c-46.74-.08-84,37.01-84.36,82.83-.37,45.89,36.68,83.29,83.19,83.89,9.38.12,16.59,7.64,16.56,16.29s-6.58,16.74-15.69,16.83c-64.61.62-116.6-51.6-117.42-115.04-.83-64.1,50.57-117.98,115.81-118.09l143.48-.24-22.05-22.74c-6.17-6.35-4.95-16.9,1.4-22.62,6.18-5.56,16.4-6.23,22.96.31l49.49,49.35c6.58,6.56,7.77,17.16.85,24.07l-50.32,50.3c-6.44,6.44-16.41,6.04-22.39.85-6.43-5.59-8.52-16.31-2.5-22.58L292.43,116.91Z"/><path d="M251.4,349.75l-35.11.02c-9.37,0-16.11-7.71-16.19-16.28-.07-8.59,6.58-16.55,15.89-16.59l33.98-.17v-16.68s-33.69-.25-33.69-.25c-9.31-.07-16.25-7.58-16.24-16.79l.06-49.96c0-8.53,7.06-16.16,15.89-16.14l51.92.14c9.23.02,15.52,8.35,15.28,16.36-.27,8.96-6.78,16.38-16.32,16.43l-33.62.2v16.69s17.8.12,17.8.12c17.67.13,32.13,14.36,32.08,32.11l-.05,19.08C283.04,335.2,269.13,349.74,251.4,349.75Z"/></svg><span class="suite-label">+5s Duration</span></button></div></section><section class="suite-section" style="--cat:#b08ce8"><div class="suite-head"><span>SPECIAL EFFECTS</span></div><div class="suite-grid" style="grid-template-columns:repeat(3, minmax(0, 1fr))"><button type="button" class="suite-tile" data-name="Easy Smoke — procedural smoke rig" data-tip="Add procedural smoke rig" aria-label="Easy Smoke — procedural smoke rig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg><span class="suite-label">Smoke</span></button><button type="button" class="suite-tile" data-name="String Physics Rig" data-tip="Create String Physics rig" aria-label="String Physics Rig"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><path d="M5 17A12 12 0 0 1 17 5"/></svg><span class="suite-label">String</span></button><button type="button" class="suite-tile" data-name="Sweat Spray — procedural sweat controls" data-tip="Create Sweat Spray controls" aria-label="Sweat Spray — procedural sweat controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><span class="suite-label">Sweat</span></button></div></section></div>
 
       </div>
     </div>
 
     <footer class="statusbar">
-      <span id="statusText" class="status-text">No composition selected.</span>
+      <span id="statusText" class="status-text"></span>
       <div class="footer-controls">
         <button id="compactToggleBtn" class="mode-btn compact-btn" type="button" aria-label="Compact layout" aria-pressed="false" data-tip="Compact layout">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
@@ -244,14 +245,21 @@
         </button>
         <div class="scale-control" hidden>
           <span class="scale-label">SIZE</span>
-          <input id="uiScaleSlider" class="scale-slider" type="range" min="72" max="130" step="1" value="100" aria-label="Panel scale" data-tip="Panel scale — double-click to reset to 100%">
+          <input id="uiScaleSlider" class="scale-slider" type="range" min="72" max="150" step="1" value="100" aria-label="Panel scale" data-tip="Panel scale — double-click to reset to 100%">
           <span id="uiScaleValue" class="scale-value">100%</span>
         </div>
       </div>
     </footer>
+    <div id="duCorners" class="du-corners" aria-hidden="true">
+      <span class="du-corner tl"></span>
+      <span class="du-corner tr"></span>
+      <span class="du-corner bl"></span>
+      <span class="du-corner br"></span>
+    </div>
   </div>
 
   <div id="settingsMenu" class="settings-menu" role="menu" aria-label="Settings" hidden></div>
+  <div id="footerMenu" class="settings-menu footer-menu" role="menu" aria-label="Footer" hidden></div>
 
   <!-- Shared SVG goo filter + knife clip for the Unparent stab/splash animation -->
   <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
@@ -323,8 +331,8 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button id="namingCancel" class="btn" type="button">CANCEL</button>
-        <button id="namingConfirm" class="btn primary" type="button">CREATE</button>
+        <button id="namingCancel" class="btn" type="button">Cancel</button>
+        <button id="namingConfirm" class="btn primary" type="button">Create</button>
       </div>
     </div>
   </div>
@@ -352,9 +360,9 @@
         <ol id="pinOrderList" class="pin-order-list"></ol>
       </div>
       <div class="modal-actions">
-        <button id="pinOrderReverse" class="btn" type="button">REVERSE</button>
-        <button id="pinOrderCancel" class="btn" type="button">CANCEL</button>
-        <button id="pinOrderConfirm" class="btn primary" type="button">CHAIN</button>
+        <button id="pinOrderReverse" class="btn" type="button">Reverse</button>
+        <button id="pinOrderCancel" class="btn" type="button">Cancel</button>
+        <button id="pinOrderConfirm" class="btn primary" type="button">Chain</button>
       </div>
     </div>
   </div>
@@ -393,13 +401,494 @@
         </div>
       </div>
       <div class="modal-actions column">
-        <button id="appApplyBtn" class="btn primary wide" type="button">APPLY</button>
-        <button id="appCancelBtn" class="btn wide" type="button">CANCEL</button>
+        <button id="appApplyBtn" class="btn primary wide" type="button">Apply</button>
+        <button id="appCancelBtn" class="btn wide" type="button">Cancel</button>
       </div>
     </div>
   </div>
 
-  <!-- ===================== Springy parameters modal ===================== -->
+  <!-- ===================== Quick Renamer modal ===================== -->
+<div id="quickRenamerOverlay" class="overlay" hidden>
+<div class="modal quick-renamer-modal" role="dialog" aria-modal="true" aria-labelledby="quickRenamerTitle">
+<div class="modal-head">
+<h2 id="quickRenamerTitle">QUICK RENAMER</h2>
+<button id="quickRenamerCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">x</button>
+</div>
+<div class="modal-body">
+<div id="quickRenamerTarget" class="quick-renamer-target">—</div>
+<div class="quick-renamer-grid">
+<label class="quick-renamer-field"><span>Find</span><input id="quickRenamerFind" class="text" type="text" autocomplete="off" spellcheck="false" placeholder="Find text"></label>
+<label class="quick-renamer-field"><span>Replace</span><input id="quickRenamerReplace" class="text" type="text" autocomplete="off" spellcheck="false" placeholder="Replace with"></label>
+<label class="quick-renamer-field"><span>Prefix</span><input id="quickRenamerPrefix" class="text" type="text" autocomplete="off" spellcheck="false" placeholder="None"></label>
+<label class="quick-renamer-field"><span>Suffix</span><input id="quickRenamerSuffix" class="text" type="text" autocomplete="off" spellcheck="false" placeholder="None"></label>
+<label class="quick-renamer-field"><span>Side token</span><span class="quick-renamer-select"><select id="quickRenamerSide" class="select"><option>Auto</option><option>None</option><option>L</option><option>R</option><option>C</option></select></span></label>
+<label class="quick-renamer-field"><span>Limb token</span><span class="quick-renamer-select"><select id="quickRenamerLimb" class="select"><option>Auto</option><option>None</option><option>Arm</option><option>Leg</option><option>Tail</option></select></span></label>
+</div>
+<div class="quick-renamer-number is-disabled">
+<div class="quick-renamer-number-head">
+<div class="quick-renamer-number-copy">
+<span class="quick-renamer-number-title">Numbering</span>
+<span class="quick-renamer-number-sub">Append a sequence to each renamed item</span>
+</div>
+<label class="quick-renamer-switch" data-tip="Add numbering">
+<input id="quickRenamerNumber" type="checkbox" aria-label="Add numbering">
+<span class="quick-renamer-switch-track" aria-hidden="true"></span>
+</label>
+</div>
+<div class="quick-renamer-number-body">
+<label class="quick-renamer-mini"><span>Start</span><input id="quickRenamerStart" class="text" type="number" step="1" value="1"></label>
+<label class="quick-renamer-mini"><span>Step</span><input id="quickRenamerStep" class="text" type="number" step="1" value="1"></label>
+<label class="quick-renamer-mini"><span>Pad</span><input id="quickRenamerPad" class="text" type="number" min="1" max="6" step="1" value="2"></label>
+</div>
+</div>
+<div class="quick-renamer-preview-head"><span>Preview</span><span id="quickRenamerSummary"></span></div>
+<div id="quickRenamerPreview" class="quick-renamer-preview" aria-live="polite"></div>
+</div>
+<div class="modal-actions">
+<button id="quickRenamerCancelBtn" class="btn" type="button">Cancel</button>
+<button id="quickRenamerApplyBtn" class="btn primary" type="button">Rename</button>
+</div>
+</div>
+</div>
+
+<!-- ===================== Sequence Layers modal ===================== -->
+<div id="sequenceLayersOverlay" class="overlay" hidden>
+  <div class="modal sequence-layers-modal" role="dialog" aria-modal="true" aria-labelledby="sequenceLayersTitle">
+    <div class="modal-head">
+      <h2 id="sequenceLayersTitle">SEQUENCE LAYERS</h2>
+      <button id="sequenceLayersCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div id="sequenceLayersTarget" class="quick-renamer-target seq-target">-</div>
+      <div id="sequenceLayersPreview" class="quick-renamer-preview seq-preview" aria-hidden="true">
+        <div id="seqRows" class="seq-rows"></div>
+      </div>
+      <div class="seq-fields">
+        <div id="seqOffsetDrag" class="drag-field" data-label="Offset" data-min="1" data-max="120" data-step="1" data-decimals="0" data-unit="f" role="slider" tabindex="0"></div>
+        <div id="seqStepDrag" class="drag-field" data-label="Step" data-min="1" data-max="10" data-step="1" data-decimals="0" data-unit="layers" role="slider" tabindex="0"></div>
+      </div>
+      <div class="seq-order-block">
+        <span class="seq-order-label">Order</span>
+        <div id="seqOrderGroup" class="springy-segments seq-order" role="radiogroup" aria-label="Sequence order">
+          <label class="springy-segment" title="Top to bottom"><input type="radio" name="seqOrder" value="down" checked aria-label="Top to bottom"><span><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="1" y="3" width="10.4" height="4.8"/><rect x="7.2" y="9.6" width="10.4" height="4.8"/><rect x="13.4" y="16.2" width="10.4" height="4.8"/></svg></span></label>
+          <label class="springy-segment" title="Bottom to top"><input type="radio" name="seqOrder" value="up" aria-label="Bottom to top"><span><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="13.4" y="3" width="10.4" height="4.8"/><rect x="7.2" y="9.6" width="10.4" height="4.8"/><rect x="1" y="16.2" width="10.4" height="4.8"/></svg></span></label>
+          <label class="springy-segment" title="Random order"><input type="radio" name="seqOrder" value="random" aria-label="Random order"><span><svg viewBox="0 0 24 24" fill="currentColor" stroke="none" aria-hidden="true"><rect x="8.6" y="2.2" width="10.8" height="4"/><rect x="2.2" y="7.4" width="10.8" height="4"/><rect x="11.6" y="12.6" width="10.8" height="4"/><rect x="5.4" y="17.8" width="10.8" height="4"/></svg></span></label>
+        </div>
+      </div>
+      <p id="seqHint" class="seq-hint">Each layer starts <b>3f</b> later every <b>1</b> layer in order. The first layer stays put; repeat Apply to add another cascade step.</p>
+    </div>
+    <div class="modal-actions">
+      <button id="sequenceLayersCancelBtn" class="btn" type="button">Close</button>
+      <button id="sequenceLayersApplyBtn" class="btn primary" type="button">Apply</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Update Ready / Failed modals ===================== -->
+<div id="updateReadyOverlay" class="overlay" hidden>
+  <div class="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="updateReadyTitle">
+    <div class="modal-head">
+      <h2 id="updateReadyTitle">UPDATE READY</h2>
+      <button id="updateReadyCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="updateReadyMessage" class="upd-message"></p>
+      <p class="upd-hint">Open the installer to update the panel, then fully quit and reopen After Effects. Your current version keeps working until you install.</p>
+      <div class="upd-path-label">SAVED TO</div>
+      <div id="updateReadyPath" class="upd-path" tabindex="0" aria-label="Saved update file path"></div>
+    </div>
+    <div class="modal-actions upd-actions">
+      <button id="updateReadyReleaseBtn" class="btn upd-release" type="button">Release Page</button>
+      <button id="updateReadyRevealBtn" class="btn" type="button">Show in Folder</button>
+      <button id="updateReadyInstallBtn" class="btn primary" type="button">Open Installer</button>
+    </div>
+  </div>
+</div>
+<div id="updateFailedOverlay" class="overlay" hidden>
+  <div class="modal update-modal" role="dialog" aria-modal="true" aria-labelledby="updateFailedTitle">
+    <div class="modal-head">
+      <h2 id="updateFailedTitle">UPDATE FAILED</h2>
+      <button id="updateFailedCloseX" class="x-btn" type="button" data-tip="Close" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <p id="updateFailedMessage" class="upd-message"></p>
+    </div>
+    <div class="modal-actions upd-actions">
+      <button id="updateFailedReleaseBtn" class="btn upd-release" type="button">Release Page</button>
+      <button id="updateFailedCloseBtn" class="btn" type="button">Close</button>
+      <button id="updateFailedRetryBtn" class="btn primary" type="button">Try Again</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== True Comp Duplicator modal ===================== -->
+<div id="trueCompOverlay" class="overlay" hidden>
+  <div class="modal true-comp-modal" role="dialog" aria-modal="true" aria-labelledby="trueCompTitle">
+    <div class="modal-head">
+      <h2 id="trueCompTitle">TRUE COMP DUPLICATOR</h2>
+      <button id="tcCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="tc-target"><span class="tc-target-dot" aria-hidden="true"></span><span id="tcTargetText">Selected: …</span></div>
+      <div class="tc-card">
+        <div class="tc-row">
+          <span class="tc-row-label">Copies</span>
+          <span class="tc-stepper">
+            <button id="tcCopiesMinus" class="tc-step-btn" type="button" aria-label="Fewer copies">−</button>
+            <input id="tcCopies" class="tc-num" type="number" min="1" step="1" value="1" aria-label="Number of copies">
+            <button id="tcCopiesPlus" class="tc-step-btn" type="button" aria-label="More copies">+</button>
+          </span>
+        </div>
+        <div class="tc-row">
+          <span class="tc-row-label tc-rename-label">Rename</span>
+          <div id="tcRenameSeg" class="tc-segments" role="radiogroup" aria-label="Rename duplicates">
+            <label class="tc-seg"><input type="radio" name="tcRenameMode" value="none" checked><span>None</span></label>
+            <label class="tc-seg"><input type="radio" name="tcRenameMode" value="prefix"><span>Prefix</span></label>
+            <label class="tc-seg"><input type="radio" name="tcRenameMode" value="suffix"><span>Suffix</span></label>
+          </div>
+        </div>
+        <div id="tcRenameReveal" class="tc-reveal" hidden>
+          <input id="tcRenameText" class="tc-input" type="text" placeholder="Suffix text — e.g. _Copy" aria-label="Prefix or suffix text" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="tc-preview-strip">
+          <span id="tcPreview" class="tc-preview"></span>
+          <span class="tc-sel-note">new copies selected</span>
+        </div>
+      </div>
+      <div class="tc-card">
+        <label class="tc-toggle-row" for="tcExpressions">
+          <span class="tc-toggle-title">Update Expressions</span>
+          <span class="tc-switch"><input id="tcExpressions" type="checkbox" checked><span class="tc-switch-track" aria-hidden="true"></span></span>
+        </label>
+        <label class="tc-toggle-row" for="tcGroupFolder">
+          <span class="tc-toggle-title">Group into folder</span>
+          <span class="tc-switch"><input id="tcGroupFolder" type="checkbox"><span class="tc-switch-track" aria-hidden="true"></span></span>
+        </label>
+        <div id="tcFolderReveal" class="tc-reveal" hidden>
+          <input id="tcFolderName" class="tc-input" type="text" placeholder="Folder name — e.g. Duplicated Comps" aria-label="Folder name" autocomplete="off" spellcheck="false">
+        </div>
+      </div>
+      <div id="tcError" class="tc-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-actions">
+      <button id="tcCancelBtn" class="btn" type="button">Cancel</button>
+      <button id="tcDuplicateBtn" class="btn primary" type="button">Duplicate Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Comp Packager modal ===================== -->
+<div id="compPackagerOverlay" class="overlay" hidden>
+  <div class="modal comp-packager-modal" role="dialog" aria-modal="true" aria-labelledby="compPackagerTitle">
+    <div class="modal-head">
+      <h2 id="compPackagerTitle">COMP PACKAGER</h2>
+      <button id="cpCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="cp-comp-head"><span class="cp-group-label">Compositions</span><span id="cpCount" class="cp-count">—</span></div>
+      <div id="cpCompList" class="cp-comp-list" role="listbox" aria-label="Selected compositions"></div>
+      <label class="cp-field"><span>Export name <em class="cp-label-tag">new folder + .aep</em></span><input id="cpName" class="text cp-input" type="text" autocomplete="off" spellcheck="false" placeholder="Package name"></label>
+      <div class="cp-field">
+        <label for="cpFolder">Create new folder in</label>
+        <div class="cp-folder-row">
+          <input id="cpFolder" class="text cp-input" type="text" autocomplete="off" spellcheck="false" placeholder="Choose a folder">
+          <button id="cpBrowseBtn" class="btn cp-browse" type="button">Browse</button>
+        </div>
+        <div class="cp-dest-preview">
+          <span class="cp-dest-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></span>
+          <div class="cp-dest-copy">
+            <span class="cp-dest-label">New folder will be created — must not already exist</span>
+            <div class="cp-dest-path"><span id="cpDestParent" class="cp-dest-parent">…</span><span id="cpDestName" class="cp-dest-name">Project</span><span class="cp-dest-slash">\</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="cp-options-card">
+        <label class="cp-option-row" for="cpCollect">
+          <span class="cp-option-copy">
+            <span class="cp-option-title">Collect source footage</span>
+            <span class="cp-option-sub">Copies and relinks file-backed media into the package.</span>
+          </span>
+          <span class="quick-renamer-switch cp-switch"><input id="cpCollect" type="checkbox" checked><span class="quick-renamer-switch-track" aria-hidden="true"></span></span>
+        </label>
+        <label class="cp-option-row" id="cpProxiesRow" for="cpProxies">
+          <span class="cp-option-copy">
+            <span class="cp-option-title">Include proxies</span>
+            <span class="cp-option-sub">Brings proxy files along when footage is collected.</span>
+          </span>
+          <span class="quick-renamer-switch cp-switch"><input id="cpProxies" type="checkbox" checked><span class="quick-renamer-switch-track" aria-hidden="true"></span></span>
+        </label>
+        <label class="cp-option-row" for="cpFonts">
+          <span class="cp-option-copy">
+            <span class="cp-option-title">Collect fonts <em>· best effort</em></span>
+            <span class="cp-option-sub">Copies locatable fonts into 03 Documents/Fonts — check licenses before sharing.</span>
+          </span>
+          <span class="quick-renamer-switch cp-switch"><input id="cpFonts" type="checkbox"><span class="quick-renamer-switch-track" aria-hidden="true"></span></span>
+        </label>
+        <label class="cp-option-row" for="cpOpen">
+          <span class="cp-option-copy">
+            <span class="cp-option-title">Open folder after export</span>
+            <span class="cp-option-sub">Shows the finished package in Explorer / Finder.</span>
+          </span>
+          <span class="quick-renamer-switch cp-switch"><input id="cpOpen" type="checkbox" checked><span class="quick-renamer-switch-track" aria-hidden="true"></span></span>
+        </label>
+      </div>
+      <div class="cp-save-note">Please save your current project before exporting.</div>
+      <div id="cpError" class="cp-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-actions">
+      <button id="cpCancelBtn" class="btn" type="button">Cancel</button>
+      <button id="cpExportBtn" class="btn primary" type="button">Export</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Dispatch modals ===================== -->
+<div id="dispatchOverlay" class="overlay" hidden>
+  <div class="modal dispatch-modal" role="dialog" aria-modal="true" aria-labelledby="dispatchTitle">
+    <div class="modal-head">
+      <h2 id="dispatchTitle">DISPATCH</h2>
+      <button id="dpCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="dp-comp-head"><span class="dp-group-label">Compositions</span><span id="dpCount" class="dp-count">—</span></div>
+      <div id="dpCompList" class="dp-comp-list" role="listbox" aria-label="Selected compositions"></div>
+      <div id="dpPresetRow" class="dp-preset-row" role="radiogroup" aria-label="Dispatch preset"></div>
+      <div class="dp-field">
+        <label for="dpFolder">Output folder</label>
+        <div class="dp-folder-row">
+          <input id="dpFolder" class="text dp-input is-default" type="text" autocomplete="off" spellcheck="false" readonly>
+          <button id="dpBrowseBtn" class="btn dp-browse" type="button">Browse</button>
+        </div>
+        <div id="dpFolderNote" class="dp-folder-note"></div>
+      </div>
+      <div id="dpError" class="dp-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-actions">
+      <button id="dpCancelBtn" class="btn" type="button">Cancel</button>
+      <button id="dpQueueBtn" class="btn" type="button">Queue only</button>
+      <button id="dpRenderBtn" class="btn primary" type="button">Render now</button>
+    </div>
+  </div>
+</div>
+<div id="dpPresetMenu" class="dp-preset-menu" role="menu" hidden></div>
+
+<div id="dispatchPresetOverlay" class="overlay" hidden>
+  <div class="modal dispatch-preset-modal" role="dialog" aria-modal="true" aria-labelledby="dpeTitle">
+    <div class="modal-head">
+      <h2 id="dpeTitle">PRESET EDITOR</h2>
+      <button id="dpeCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="dp-field"><label for="dpeName">Name</label><input id="dpeName" class="text dp-input" type="text" autocomplete="off" spellcheck="false" placeholder="Preset name"></div>
+      <div class="dp-field"><label for="dpeFolder">Folder template</label><input id="dpeFolder" class="text dp-input dp-mono" type="text" autocomplete="off" spellcheck="false" placeholder="Renders"></div>
+      <div class="dp-field"><label for="dpeFile">File template</label><input id="dpeFile" class="text dp-input dp-mono" type="text" autocomplete="off" spellcheck="false" placeholder="{comp}_v{index}"><div id="dpeTokens" class="dp-token-row"></div></div>
+      <div class="dp-field"><label for="dpeOutput">Output module template</label><input id="dpeOutput" class="text dp-input" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. Apple ProRes 422 HQ"></div>
+      <div class="dp-field"><label for="dpeRender">Render settings</label><input id="dpeRender" class="text dp-input" type="text" autocomplete="off" spellcheck="false" placeholder="Best Settings"></div>
+      <div class="dp-field"><span class="dp-field-label">Range</span>
+        <div id="dpeRangeRow" class="dp-range-row">
+          <label class="dp-range-pill is-on"><input type="radio" name="dpeRange" value="fullcomp" checked><span>Full comp</span></label>
+          <label class="dp-range-pill"><input type="radio" name="dpeRange" value="workarea"><span>Work area</span></label>
+        </div>
+      </div>
+      <div id="dpePreview" class="dp-editor-preview"></div>
+      <div id="dpeError" class="dp-error" role="alert" hidden></div>
+    </div>
+    <div class="modal-actions">
+      <button id="dpeResetBtn" class="btn" type="button">Reset built-in</button>
+      <button id="dpeCancelBtn" class="btn" type="button">Cancel</button>
+      <button id="dpeSaveBtn" class="btn primary" type="button">Save preset</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Keymaster Stretch Keys modal ===================== -->
+<div id="keyStretchOverlay" class="overlay" hidden>
+<div class="modal key-stretch-modal" role="dialog" aria-modal="true" aria-labelledby="keyStretchTitle">
+<div class="modal-head">
+<h2 id="keyStretchTitle">STRETCH KEYS</h2>
+<button id="keyStretchCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">x</button>
+</div>
+<div class="modal-body">
+<div class="key-stretch-visual">
+<div id="keyStretchTrack" class="key-stretch-track" role="slider" tabindex="0" aria-label="Stretch percentage" aria-valuemin="25" aria-valuemax="400" aria-valuenow="100" aria-valuetext="Stretch 100%">
+<div class="key-stretch-rail"></div>
+<div id="keyStretchKeys" class="key-stretch-keys"></div>
+</div>
+<div id="keyStretchLabel" class="key-stretch-label">Stretch 100%</div>
+</div>
+<p id="keyStretchNote" class="key-stretch-note">Drag the last keyframe or click the rail to stretch the selected keys from their start. Values and easing stay intact.</p>
+</div>
+<div class="modal-actions">
+<button id="keyStretchCancelBtn" class="btn" type="button">Cancel</button>
+<button id="keyStretchApplyBtn" class="btn primary" type="button">Stretch</button>
+</div>
+</div>
+</div>
+
+<!-- ===================== Trim Paths modal ===================== -->
+<div id="trimPathsOverlay" class="overlay" hidden>
+<div class="modal cfs-modal" role="dialog" aria-modal="true" aria-labelledby="trimPathsTitle">
+<div class="modal-head">
+<h2 id="trimPathsTitle">TRIM PATHS</h2>
+<button id="trimPathsCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">x</button>
+</div>
+<div class="modal-body">
+<div class="cfs-stage">
+<svg id="tpsStage" viewBox="0 0 420 190" aria-label="Trim Paths interactive preview">
+<path id="tpsGhostPath" class="stage-ghost" d="M44 76 L 228 72 L 376 146"/>
+<g id="tpsRibbon"></g>
+<g id="tpsGrips" aria-label="Taper grips"></g>
+<g id="tpsHandles">
+<circle id="tpsStartHandle" class="cfs-handle start" r="5" cx="44" cy="76"/>
+<circle id="tpsEndHandle" class="cfs-handle end" r="5" cx="376" cy="146"/>
+</g>
+</svg>
+<label id="tpsTaperToggle" class="cfs-stage-toggle" title="Enable taper">
+<span class="cfs-stage-toggle-label">Taper</span>
+<span id="tpsTaperState" class="cfs-stage-toggle-state">Off</span>
+<span class="cfs-switch"><input id="tpsTaperOn" type="checkbox" aria-label="Enable taper"><span class="cfs-switch-track"></span></span>
+</label>
+</div>
+<div class="cfs-helper">
+<span><b>Trim</b> drag the yellow / white dots on the preview · <b>More</b> right-click preview</span>
+<span><b>Taper</b> ● width below · ◆ length &amp; ◉ ease above · <kbd>Shift</kbd> mirrors</span>
+</div>
+<div class="cfs-row">
+<div id="tpsStrokeWidth" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Stroke width" data-unit="px" data-min="0.1" data-max="40" data-step="0.1" data-decimals="1"></div>
+</div>
+<div class="cfs-inline-seg">
+<span class="cfs-inline-label">Caps</span>
+<div id="tpsCaps" class="springy-segments cfs-segments" role="radiogroup" aria-label="Line caps">
+<label class="springy-segment"><input type="radio" name="tpsCap" value="butt" checked><span>Butt</span></label>
+<label class="springy-segment"><input type="radio" name="tpsCap" value="round"><span>Round</span></label>
+</div>
+</div>
+<div class="cfs-animate-block">
+<div class="cfs-inline-seg">
+<span class="cfs-inline-label">Animate</span>
+<div id="tpsAnimate" class="springy-segments cfs-segments" role="radiogroup" aria-label="Draw-on animation">
+<label class="springy-segment"><input type="radio" name="tpsAnimate" value="Off" checked><span>Off</span></label>
+<label class="springy-segment"><input type="radio" name="tpsAnimate" value="End"><span>End</span></label>
+<label class="springy-segment"><input type="radio" name="tpsAnimate" value="Start"><span>Start</span></label>
+<label class="springy-segment"><input type="radio" name="tpsAnimate" value="Offset"><span>Offset</span></label>
+</div>
+</div>
+<div id="tpsAnimHint" class="cfs-hint"></div>
+</div>
+<div id="tpsMorePop" class="cfs-more" role="dialog" aria-label="More Trim Paths settings" hidden>
+<div class="cfs-more-head">
+<span>MORE SETTINGS</span>
+<button id="tpsMoreCloseBtn" class="cfs-more-close" type="button" aria-label="Close more settings">x</button>
+</div>
+<div class="cfs-more-body">
+<div class="cfs-row">
+<div id="tpsStart" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Start" data-unit="%" data-min="0" data-max="100" data-step="1" data-decimals="0"></div>
+<div id="tpsEnd" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="End" data-unit="%" data-min="0" data-max="100" data-step="1" data-decimals="0"></div>
+</div>
+<div class="cfs-row">
+<div id="tpsOffset" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Offset" data-unit="°" data-min="-360" data-max="360" data-step="1" data-decimals="0"></div>
+<label class="cfs-selectbox" title="Trim multiple shapes">
+<span class="cfs-select-prefix">Multiple</span>
+<select id="tpsMultiple" class="cfs-select-native" aria-label="Trim multiple shapes"><option>Simultaneously</option><option>Individually</option></select>
+<span class="cfs-select-caret" aria-hidden="true"></span>
+</label>
+</div>
+<div class="cfs-more-title">TAPER</div>
+<div class="cfs-taper-body" id="tpsTaperBody">
+<div class="cfs-row">
+<div id="tpsTaperStartLength" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Start length" data-unit="%" data-min="0" data-max="100" data-step="1" data-decimals="0"></div>
+<div id="tpsTaperEndLength" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="End length" data-unit="%" data-min="0" data-max="100" data-step="1" data-decimals="0"></div>
+</div>
+<div class="cfs-row">
+<div id="tpsTaperStartWidth" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Start width" data-unit="%" data-min="0" data-max="100" data-step="1" data-decimals="0"></div>
+<div id="tpsTaperEndWidth" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="End width" data-unit="%" data-min="0" data-max="100" data-step="1" data-decimals="0"></div>
+</div>
+<div class="cfs-row">
+<div id="tpsTaperStartEase" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Start ease" data-unit="±" data-min="-100" data-max="100" data-step="1" data-decimals="0"></div>
+<div id="tpsTaperEndEase" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="End ease" data-unit="±" data-min="-100" data-max="100" data-step="1" data-decimals="0"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-actions">
+<button id="trimPathsResetBtn" class="btn cfs-reset" type="button" title="Reset Trim Paths controls to defaults">Reset</button>
+<button id="trimPathsCancelBtn" class="btn" type="button">Cancel</button>
+<button id="trimPathsApplyBtn" class="btn primary" type="button">Apply</button>
+</div>
+</div>
+</div>
+
+<!-- ===================== End Arrows modal ===================== -->
+<div id="endArrowsOverlay" class="overlay" hidden>
+<div class="modal cfs-modal" role="dialog" aria-modal="true" aria-labelledby="endArrowsTitle">
+<div class="modal-head">
+<h2 id="endArrowsTitle">END ARROWS</h2>
+<button id="endArrowsCloseBtn" class="x-btn" type="button" data-tip="Close" aria-label="Close">x</button>
+</div>
+<div class="modal-body">
+<div class="cfs-stage" id="easStageWrap">
+<svg id="easStage" viewBox="0 0 420 190" aria-label="End Arrows interactive preview">
+<path id="easGhostLine" class="stage-ghost" d="M44 76 L 228 72 L 376 146"/>
+<path id="easLine" d="M44 76 L 228 72 L 376 146"/>
+<path id="easDashHit" d="M44 76 L 228 72 L 376 146"><title>Click: cycle Solid / Dashed / Long dash · Drag: dash length · Shift-drag: gap</title></path>
+<g id="easShapes"></g>
+<g id="easHits"></g>
+</svg>
+<div id="easSizePop" class="cfs-more cfs-size-pop" role="dialog" aria-label="Arrow size" hidden>
+<div class="cfs-more-head">
+<span>ARROW SIZE</span>
+<button id="easSizeCloseBtn" class="cfs-more-close" type="button" aria-label="Close arrow size">x</button>
+</div>
+<div id="easSizeSlider" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Size" data-unit="×w" data-min="1" data-max="20" data-step="0.5" data-decimals="1"></div>
+<div id="easRoundnessRow" class="cfs-size-round-row" hidden>
+<div id="easRoundnessSlider" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Roundness" data-unit="%" data-min="0" data-max="100" data-step="1" data-decimals="0"></div>
+</div>
+</div>
+</div>
+<div class="cfs-helper">
+<span><b>Tips</b> click cycles both · <kbd>Shift</kbd>-click single · <kbd>Alt</kbd>-click removes · drag resizes · right-click size · <span id="easSizeLabel">4×w</span></span>
+<span><b>Line</b> click cycles Solid → Dashed → Long dash · drag = dash length · <kbd>Shift</kbd>-drag = gap</span>
+</div>
+<div class="cfs-row">
+<div id="easStrokeWidth" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Stroke width" data-unit="px" data-min="0.1" data-max="40" data-step="0.1" data-decimals="1"></div>
+</div>
+<div class="cfs-dash" id="easDashCard">
+<div class="cfs-card-head">
+<div class="cfs-card-copy"><span class="cfs-card-title">Dashes</span><span class="cfs-card-sub">Dash pattern and marching motion</span></div>
+<label class="cfs-switch" title="Enable dashes"><input id="easDashOn" type="checkbox" aria-label="Enable dashes"><span class="cfs-switch-track"></span></label>
+</div>
+<div class="cfs-dash-body" id="easDashBody">
+<div class="cfs-row">
+<div id="easDashLength" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Dash" data-unit="px" data-min="0.1" data-max="60" data-drag-max="200" data-hard-max="1000" data-step="0.1" data-decimals="1"></div>
+<div id="easDashGap" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Gap" data-unit="px" data-min="1" data-max="60" data-drag-max="200" data-hard-max="1000" data-step="1" data-decimals="0"></div>
+</div>
+<div class="cfs-inline-seg">
+<span class="cfs-inline-label">Caps</span>
+<div id="easDashCaps" class="springy-segments cfs-segments" role="radiogroup" aria-label="Line caps">
+<label class="springy-segment"><input type="radio" name="easDashCap" value="butt" checked><span>Butt</span></label>
+<label class="springy-segment"><input type="radio" name="easDashCap" value="round"><span>Round</span></label>
+</div>
+</div>
+<div class="cfs-march-row">
+<label class="cfs-switch-inline">
+<span class="cfs-switch"><input id="easMarchOn" type="checkbox" aria-label="Marching dashes"><span class="cfs-switch-track"></span></span>
+<span>Marching</span>
+</label>
+<div id="easMarchSpeed" class="drag-field cfs-drag" role="slider" tabindex="0" data-label="Speed" data-unit="px/s" data-min="-500" data-max="500" data-step="1" data-decimals="0"></div>
+</div>
+</div>
+</div>
+</div>
+<div class="modal-actions">
+<button id="endArrowsResetBtn" class="btn cfs-reset" type="button" title="Reset End Arrows controls to defaults">Reset</button>
+<button id="endArrowsCancelBtn" class="btn" type="button">Cancel</button>
+<button id="endArrowsApplyBtn" class="btn primary" type="button">Apply</button>
+</div>
+</div>
+</div>
+
+<!-- ===================== Springy parameters modal ===================== -->
   <div id="springyOverlay" class="overlay" hidden>
     <div class="modal springy-modal" role="dialog" aria-modal="true" aria-labelledby="springyTitle">
       <div class="modal-head">
@@ -413,13 +902,13 @@
         </div>
         <div id="springyExisting" class="springy-existing" hidden>
           <span id="springyExistingText"></span>
-          <button id="springyRemoveBtn" class="springy-remove-link" type="button" hidden>REMOVE</button>
+          <button id="springyRemoveBtn" class="springy-remove-link" type="button" hidden>Remove</button>
         </div>
         <div id="springyFields" class="springy-fields"></div>
       </div>
       <div class="modal-actions">
-        <button id="springyCancelBtn" class="btn" type="button">CANCEL</button>
-        <button id="springyApplyBtn" class="btn primary" type="button">APPLY</button>
+        <button id="springyCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="springyApplyBtn" class="btn primary" type="button">Apply</button>
       </div>
     </div>
   </div>
@@ -435,8 +924,8 @@
         <p id="springyOverrideMsg" class="message-body"></p>
       </div>
       <div class="modal-actions">
-        <button id="springyOverrideCancelBtn" class="btn" type="button">CANCEL</button>
-        <button id="springyOverrideOkBtn" class="btn primary" type="button">OVERRIDE</button>
+        <button id="springyOverrideCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="springyOverrideOkBtn" class="btn primary" type="button">Override</button>
       </div>
     </div>
   </div>
@@ -458,7 +947,7 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button id="themeCloseBtn" class="btn primary" type="button">DONE</button>
+        <button id="themeCloseBtn" class="btn primary" type="button">Done</button>
       </div>
     </div>
   </div>
@@ -485,7 +974,7 @@
             <label for="colorHexInput" class="color-hex-label">HEX</label>
             <input id="colorHexInput" class="text hex-input" type="text" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Hex color">
           </div>
-          <button id="colorCopyBtn" class="btn small color-copy-btn" type="button" data-tip="Copy hex value">COPY</button>
+          <button id="colorCopyBtn" class="btn small color-copy-btn" type="button" data-tip="Copy hex value">Copy</button>
         </div>
         <div id="colorHexError" class="color-error" hidden></div>
         <div class="color-section">
@@ -500,8 +989,8 @@
         </div>
       </div>
       <div class="modal-actions">
-        <button id="colorCancelBtn" class="btn" type="button">CANCEL</button>
-        <button id="colorDoneBtn" class="btn primary" type="button">DONE</button>
+        <button id="colorCancelBtn" class="btn" type="button">Cancel</button>
+        <button id="colorDoneBtn" class="btn primary" type="button">Done</button>
       </div>
     </div>
   </div>
@@ -526,6 +1015,7 @@
   <div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 
   <script src="js/CSInterface.js"></script>
+  <script src="js/update-bridge.js"></script>
   <script src="js/shapes.js"></script>
   <script src="js/paint-icons.js"></script>
   <script src="js/config.js"></script>
@@ -533,5 +1023,6 @@
   <script src="js/main.js"></script>
   <script src="js/suite.js"></script>
   <script src="js/springy.js"></script>
+  <script src="js/shape-tools.js"></script>
 </body>
 </html>

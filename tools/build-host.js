@@ -8,6 +8,10 @@ const SUITE_DATA = fs.readFileSync(path.join(__dirname, 'suite-data.json'), 'utf
 const SUITE_HOST = fs.readFileSync(path.join(__dirname, 'suite-host.js'), 'utf8');
 const CURVY_HOST = fs.readFileSync(path.join(__dirname, 'curvy-host.js'), 'utf8');
 const SPRINGY_HOST = fs.readFileSync(path.join(__dirname, 'springy-host.js'), 'utf8');
+const SHAPE_HOST = fs.readFileSync(path.join(__dirname, 'shape-host.js'), 'utf8');
+const COMP_PACKAGER_HOST = fs.readFileSync(path.join(__dirname, 'comp-packager-host.js'), 'utf8');
+const DISPATCH_HOST = fs.readFileSync(path.join(__dirname, 'dispatch-host.js'), 'utf8');
+const TRUE_COMP_HOST = fs.readFileSync(path.join(__dirname, 'true-comp-host.js'), 'utf8');
 const JSON2 = fs.readFileSync(path.join(__dirname, 'json2.min.js'), 'utf8');
 
 let src = fs.readFileSync(SRC, 'utf8').replace(/\r\n/g, '\n');
@@ -100,7 +104,7 @@ const puppetHelper = `
     }
 `;
 
-let host = '/* JSON polyfill - After Effects ExtendScript has no native JSON. */\n' + JSON2 + '\n' + core + '\n' + '\nvar CF_SUITE_DATA = ' + SUITE_DATA + ';\n' + SUITE_HOST + '\n' + CURVY_HOST + '\n' + SPRINGY_HOST + '\n' + puppetHelper + '\n' + API + tail;
+let host = '/* JSON polyfill - After Effects ExtendScript has no native JSON. */\n' + JSON2 + '\n' + core + '\n' + '\nvar CF_SUITE_DATA = ' + SUITE_DATA + ';\n' + SUITE_HOST + '\n' + CURVY_HOST + '\n' + SPRINGY_HOST + '\n' + SHAPE_HOST + '\n' + COMP_PACKAGER_HOST + '\n' + DISPATCH_HOST + '\n' + TRUE_COMP_HOST + '\n' + puppetHelper + '\n' + API + tail;
 
 // Ensure the IIFE still closes exactly once.
 if (!/\}\)\(this\);\s*$/.test(host)) throw new Error('IIFE tail looks wrong');

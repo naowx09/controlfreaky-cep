@@ -1,8 +1,38 @@
 CONTROL FREAKY - CEP WINDOWS BUILDER
 Build: ControlFreaky_CEP_DEV
-Version: 1.3.0
+Version: 1.4.0
 Original baseline: B258_ReleaseHardening
 Original release fix: Joint Pad red fallback and floating UI repaint recovery
+
+CHANGES IN 1.4.0
+----------------
+- Added the in-panel updater (js/update-bridge.js): re-fetches the update
+  manifest on action, picks the platform ZXP from downloads.windows/macos,
+  downloads the .sha256 + ZXP over HTTPS (<=5 redirects, 30 s timeout, 40 MB
+  ZXP cap, small checksum cap), verifies SHA-256 before saving to Downloads
+  (temp fallback), and opens themed Update Ready / Update Failed modals
+  (Release Page, Show in Folder, Open Installer, restart hint, Try Again).
+- Added the missing-file guard: Node bridge fileExists(), preview bridge mock
+  with removable saved paths, ready-state pruning at render/focus/check, and
+  exact Update Failed message "The downloaded update file is missing. It may
+  have been moved or deleted." with no launch/ toast on miss and no hidden
+  download from Install update. Install update reopens the ready modal.
+- Added --mixed-context and --enable-nodejs to CSXS/manifest.xml; added the
+  visible header version badge (#buildBadge, e.g. v1.4.0, full version on
+  hover) and Graphite/Durge styles for .build-badge, Update Ready/Failed.
+- Feature batch since 1.3.0: True Comp Duplicator, Dispatch and Comp Packager
+  native modals; Quick Renamer modal; Trim Paths + End Arrows shape tools;
+  Sequence Layers modal; Durge theme rename + full modal/menu theming and
+  spell-slot tabs; footer helper line; manual SIZE up to 150% with remembered
+  manual scale; Curvy x Copy Ease bridge; Curvy Multi selection fix; pointer
+  drag fixes; icon refresh.
+- Release preparation: bumped package/manifest/config/host/builder to 1.4.0,
+  rewrote RELEASE_NOTES.md, updated README, pages/index.html and docs.
+- Tests: update-bridge-test.mjs 43/43 (HTTPS-only, redirects, timeout, size
+  caps, verify-before-save, temp fallback, Windows/macOS commands, preview
+  bridge); update-ui-test.mjs 42/42 (banner/busy/ready/failed, retry, release
+  page, no-hijack toast, missing-file guard, Durge overrides); existing
+  harnesses stay green. Live AE runtime validation pending.
 
 CHANGES IN 1.1.3
 ----------------
@@ -1804,3 +1834,566 @@ Validation:
   PASS 7/7; mock-AE Chain Layers harness PASS 24/24; zero console errors.
 - npm run test: Dev 1.3.0 rebuilt/installed, integrity PASS. npm run build:
   staging 76 files, 1.3.0 PASS. Live After Effects runtime validation pending.
+
+Keymaster tools: To Playhead, Clone, Nudge Keys, Stretch Keys (21 Dec 2026, local 1.4.0 work)
+- index.html: activated the four Page 3 KEYS & EASE planned tiles (removed
+  planned/SOON); Reverse Keys repurposed as Nudge Keys (data-tip plus Shift +10f
+  / Alt -1f previews); Stretch Keys modal is a live visual slider
+  (#keyStretchTrack/#keyStretchKeys/#keyStretchLabel) with keyframe diamonds,
+  always anchored at the earliest selected key (no percent input/anchor radios).
+- Icons: Nudge Keys = larger centre filled keyframe (10 x 10) with fainter
+  left/right arrows (opacity .5); on hover the arrows fade out and shift
+  outward while the keyframe itself plays cfKmNudgeKey (left -> right -> left
+  with a springy settle). Stretch Keys = larger start/end keyframes (9 x 9) on
+  a fainter timeline line (opacity .4); on hover the end key first compresses
+  toward the start key (cfKmStretchAnticipate, -3 px), then the outer group
+  slides right 2.2 px with a 0.14 s delay/spring and stays stretched, returning
+  smoothly on unhover.
+- js/suite.js: ACTIONS entries keyToPlayhead/keyClone/keyNudge/keyStretch;
+  click routing to host action "keymaster" payloads {op:"toPlayhead"},
+  {op:"clone"}, {op:"nudge", frames:1|10|-1}; Stretch calls
+  window.CF_KEYSTRETCH.open().
+- js/main.js: CF_KEYSTRETCH.open() calls host stretchBegin and renders the
+  rail; rail pointer drag (pointer capture) and Arrow/Home/End keys (Shift =
+  10%) update label/diamonds immediately; host stretchPreview is sent ONLY on
+  pointerup / keyup release (slider stays visual during drag); Cancel/Close/
+  Backdrop/Escape call stretchCancel; Apply calls stretchCommit; mockHost
+  handles keymaster ops in preview mode. Host session keeps the untouched
+  originals for re-stretch/cancel, and Apply returns to originals then applies
+  the final percent in one undo group.
+- css/styles.css: .key-stretch-modal rail/diamond/label/note/error styles
+  (anchor #f3c64e, gray keys, handle highlight while dragging); Nudge hover
+  hides arrows + cfKmNudgeKey path motion; Stretch hover cfKmStretchAnticipate
+  inner end-key + delayed 2.2 px outer .cf-km-end spring with smooth return.
+- tools/suite-host.js: cfKeymaster(p) + helpers: selected-key collection across
+  selected layers and selectedProperties (deduped); capture/recreate preserving
+  values, interpolation, temporal/spatial ease/tangents, continuous/auto flags,
+  labels, roving and selection; collision/duplicate-target/before-time-0
+  preflight; balanced undo groups; layer + keyframe selection reasserted after
+  every operation so repeated multi-layer Nudge clicks keep all selected keys.
+  Stretch session CF_KM_PREVIEW: stretchBegin returns normalized points;
+  stretchPreview incrementally rescales the current preview keys (or applies
+  from originals at baseline) anchored at range.min, keeping the previous
+  preview on collision; stretchCancel restores originals; stretchCommit
+  restores originals then applies once inside one undo group; requires selected
+  keys at two or more different times.
+- tools/host-api.js: CF_api case "keymaster" -> cfKeymaster(p).
+- Jitter handling: the temporary literal-expression value pin was removed after
+  live AE feedback showed it could leave expressions/undo broken; key edits no
+  longer touch expressions at all. Stretch preview still rescales the current
+  preview keys in one remove/add cycle (cfKmRescaleSessionSnaps +
+  cfKmCheckIncrementalSnaps) instead of restoring originals first, and main.js
+  sends preview only on slider release (pointerup/keyup); stretchCommit
+  restores originals then applies the final percent inside one undo group so
+  Undo returns to the originals.
+- Tests: keymaster-host-test.mjs PASS 40/40 (multi-layer multi-key nudge +
+  reselect/repeat, value/ease/label/spatial preservation, collisions/negative
+  guards, no expression added on edits + existing expression preserved,
+  stretch begin/preview/incremental one-cycle 6-mutation check/re-stretch/
+  cancel/collision/commit/100% restore/single-time error, undo balance);
+  keymaster-ui-test.mjs PASS 16/16 (tiles, actions/payloads, modifier labels/
+  badges, new icon markup + hover animations, live slider focused rail/
+  defaults/keyboard/drag/cancel/apply). Existing UI 61/61, semantic animations
+  19/19, settings 33/33. npm run test + npm run build PASS. Live AE runtime
+  validation pending.
+
+Release 1.3.0 (21 Dec 2026)
+- Published via npm run release -- 1.3.0 after user directed releasing without
+  waiting for AE runtime checks. Commit 727a53a "Release v1.3.0", tag v1.3.0
+  pushed to origin/main. GitHub Actions run 50776817233 success: signed
+  Windows/macOS ZXPs, GitHub Release v1.3.0 (ControlFreaky_CEP-Windows.zxp,
+  ControlFreaky_CEP-macOS.zxp + sha256, updates.json); GitHub Pages updated
+  and updates.json reports version 1.3.0.
+
+Quick Renamer (21 Dec 2026, local 1.4.0 work)
+- index.html: Quick Renamer tile activated (removed planned/SOON; data-name/tip/
+  aria updated); added #quickRenamerOverlay modal with target summary, Find,
+  Replace, Prefix, Suffix, Side token select (Auto/None/L/R/C), Limb token
+  select (Auto/None/Arm/Leg/Tail), Add numbering checkbox + Start/Step/Pad
+  fields (disabled when off), live PREVIEW list/count, CANCEL/RENAME buttons.
+- css/styles.css: .quick-renamer-modal width 440 px max, target strip, 2-column
+  field grid, numbering row, preview scroll panel and old -> new rows with
+  unchanged styling.
+- js/main.js: quickRenamer modal logic + window.CF_QUICK_RENAMER.open():
+  inspect via callHost("quickRenamer",{op:"inspect"}), reset fields on open,
+  focus Find, live preview transform (side tokens split from body and
+  reattached uppercase after prefix/suffix; Find/Replace case-insensitive
+  literal on body; Limb Auto/None/Arm/Leg/Tail preserving Upper/Lower
+  modifiers and never appending to names without a limb token; numbering
+  appended last with Start/Step/Pad 1-6; trimmed names fallback Layer),
+  cancel/close/backdrop/Escape close, Rename closes and runs
+  run("quickRenamer",{op:"apply", names}); mockHost returns sample layers for
+  preview mode; input/change wiring.
+- js/suite.js: action === "quickRenamer" click opens CF_QUICK_RENAMER modal
+  (ACTIONS already mapped Quick Renamer).
+- tools/suite-host.js + tools/host-api.js: cfQuickRenamer(p) / case
+  "quickRenamer": inspect selected comp layers first else project selection
+  items (returns kind/count/label/names or friendly no-selection error); apply
+  validates names array length against current selection, trims/rejects empty,
+  renames inside balanced undo group. Legacy Quick Namer payload left unused
+  in tools/suite-data.json.
+- Tests: quick-renamer-host-test.mjs PASS 9/9 (inspect layers priority/items
+  fallback/no-selection error, apply layers/items trims+undo, count mismatch,
+  empty name, missing names, unknown op); quick-renamer-ui-test.mjs PASS 17/17
+  (tile active + Page 2 planned now 3, modal defaults/focus, live Find/Replace
+  preview, Prefix/Suffix side placement, Side None/R, Limb Leg/None, numbering
+  enable/sequence, Cancel/reset/Escape/backdrop/Apply, zero errors). Keymaster
+  UI 16/16 updated for Page 2 planned count 3; existing UI 61/61; semantic
+  19/19; settings 33/33. npm run test + npm run build PASS. Live AE runtime
+  validation pending.
+
+Trim Paths + End Arrows (21 Dec 2026, local 1.4.0 work)
+- tools/shape-host.js (new, inlined by tools/build-host.js) + tools/host-api.js
+  cases trimPaths / arrow: cfTrimPaths (CF Trim Paths operator, stroke width
+  scaling, native taper, End/Start/Offset linear keyframes over layer in->out,
+  session preview/restore/apply one undo group) and cfArrow (CF Arrow End /
+  CF Arrow Start generated shape groups with style/size readback, arrowheads
+  follow static or keyed CF Trim Paths, stroke width, dashes, caps, marching
+  expression, arrowhead re-sync from Trim Paths, same session semantics).
+- index.html: Trim Paths + End Arrows tiles active (Dispatch still planned);
+  #trimPathsOverlay and #endArrowsOverlay modals (cfs- prefixed markup: stage,
+  1-D taper grips, stroke/taper/animate fields, Dashes card, Reset/Cancel/Apply);
+  js/shape-tools.js added after springy.js.
+- css/styles.css: cfs- styles for modal, stage, handles, dim-at-rest grips
+  that pop on hover/drag, range rows, cards, switches, arrow tip shapes.
+- js/shape-tools.js: stage interactions ported from the approved mockup,
+  host sync (begin / preview queue / cancel / apply), demoJoint set from the
+  selected path, Reset defaults, Escape/backdrop/X cancel.
+- js/main.js: mockHost trimPaths/arrow branches for browser preview,
+  CF_BRIDGE.openOverlay/closeOverlay, Escape + backdrop cancel hooks.
+- js/suite.js: ACTIONS + click routing for Trim Paths / End Arrows.
+- Tests: shape-tools-host-test.mjs 55/55; shape-tools-ui-test.mjs 29/29;
+  existing UI 61/61; Keymaster UI 16/16; Quick Renamer UI 17/17 (planned count
+  updated to Dispatch only); semantic 19/19; settings 33/33; keymaster host
+  40/40; quick-renamer host 9/9. npm run test: Dev rebuilt/installed,
+  71 embedded files, integrity PASS. npm run build: staging 77 files, 1.3.0.
+  Live AE runtime validation pending.
+- tools/install-dev.js + tools/build-windows-builder.js: added js/shape-tools.js
+  to the fixed Dev install / builder file lists (71 embedded entries).
+
+Shape tools AE runtime fixes (22 Dec 2026, local 1.4.0 work)
+- tools/shape-host.js: AE invalidates shape Contents references after add/remove,
+  so sessions no longer hold stroke/operator property references. Every preview
+  and apply re-resolves strokes, taper, dashes and the CF Trim Paths operator
+  fresh by index path from the layer root; snapshots (values, keys, expressions)
+  store index paths; a preview-created operator is removed by scanning root on
+  Cancel (indices may shift when arrow groups are rebuilt); dash children created
+  on demand (stock Dashes group is empty in AE) are tracked and removed on Cancel.
+- CF Arrow groups are now expression-driven: canonical geometry at the origin
+  pointing +X; group Transform Position/Rotation/Scale expressions use
+  pointOnPath()/tangentOnPath() on the source path and read the Trim Paths
+  start/end/offset properties at time (path-group transforms baked into the
+  expression), so arrowheads follow edited path ends and animated Trim Paths.
+  Arrow groups are appended below the root Trim operator so Trim never clips them,
+  and are rebuilt (expressions included) whenever Trim Paths previews/applies.
+  Empty trim range collapses via the Scale expression. Kept fallback for
+  pre-existing static CF Arrow groups: descriptors read from geometry/names and
+  rebuilt with expressions on the next preview/apply.
+- No UI changes. shape-tools-host-test.mjs rewritten for the mock AE tree with
+  expression evaluation (pointOnPath/tangentOnPath mock): 63/63 PASS.
+  shape-tools-ui-test.mjs 29/29 PASS. Dev + staging rebuilt.
+
+Shape tools compact redesign + round 2 fixes (22 Dec 2026, local 1.4.0 work)
+- index.html: Trim Paths + End Arrows modals rebuilt with compact drag-field
+  slider rows (Panel 1 CONTROLLER .drag-field look), Taper/Dashes sections always
+  visible, Trim Caps Butt/Round, End Arrows caps/dashes/speed sliders, arrow size
+  field removed (helper shows size; right-click tip opens inline input), helper
+  text updated.
+- css/styles.css: cfs- block rewritten for compact rows, select box, inline
+  segmented rows, reserved hint line, always-visible sections, disabled drag
+  fields, inline size editor; removed collapsing card body and old grid styles.
+- js/shape-tools.js: local drag-field widget (scrub, zero-centered fill, typed
+  edit on right-click/double-click, keyboard, disabled); all trim/taper/dash/
+  speed/width values driven by sliders; caps radios; initial live preview on
+  End Arrows open; right-click tip size editor; reset keeps opening width/cap.
+- tools/shape-host.js: trim state cap applied to every stroke (captured and
+  restored); End Arrows cap always applied; rotation expression now uses
+  one-sided pointOnPath finite difference (jitter fix, no tangentOnPath);
+  dash ensure sets values directly on addProperty result with match/name
+  fallback and creates Offset for marching.
+- Tests: shape-tools-host-test 71/71, shape-tools-ui-test 40/40 rewritten;
+  existing UI 61/61, Keymaster UI 16/16, Quick Renamer UI 17/17, semantic
+  19/19. Dev + staging rebuilt. Live AE retest pending.
+
+Shape tools round 3 + dashes root-cause fix (22 Dec 2026, local 1.4.0 work)
+- tools/shape-host.js: cfShEnsureDashChild now checks canAddProperty, calls
+  addProperty first to reveal AE's hidden Dash 1/Gap 1 children, sets the value
+  on the returned property with fresh re-resolution fallbacks, and only records
+  truly session-added props so pre-existing user dashes survive preview/cancel.
+- index.html: Trim Paths main modal keeps stage, helper, Stroke width, Caps,
+  Animate and Taper toggle; Start/End/Offset/Multiple and Taper sliders moved
+  into #tpsMorePop over the preview; helper mentions right-click preview.
+- css/styles.css: .cfs-more tiny popover styles; modal-body relative; bipolar
+  sliders reuse Edit Appearance .drag-indicator-layer/.drag-center/.
+  drag-indicator (inset bar + centre tick) instead of fill.
+- js/shape-tools.js: drag-field auto-selects indicator visual when min < 0 <
+  max (Trim Offset, Taper Ease, End Arrows Speed); right-click preview opens/
+  toggles More settings; x / click outside / Escape close popover first;
+  Escape hook in main.js; Apply/Cancel close popover.
+- Tests: shape-tools-host-test 76/76 (hidden dash children reveal + user dash
+  preservation), shape-tools-ui-test 50/50 (compact main modal, popover,
+  indicator bars, no height jump, Escape layering); regression UI 61/61,
+  Keymaster UI 16/16, Quick Renamer UI 17/17, semantic 19/19. Dev + staging
+  rebuilt. Live AE retest pending.
+
+Shape tools round 4 + arrow flicker fix (22 Dec 2026, local 1.4.0 work)
+- tools/shape-host.js: added arrow plan/sync helpers; cfShSyncArrows skips
+  arrow work when dash/gap/cap/taper/trim change, mutates arrow geometry and
+  stroke width in place for size/width changes (same group object), and only
+  removes/re-adds groups on style/end/binding changes. Restore/rebuild resets
+  keys so Apply still rebuilds final state.
+- js/shape-tools.js: stage render key avoids wiping arrow tip/hit DOM on dash,
+  gap, cap, speed changes; right-click tip opens tiny #easSizePop with
+  drag-field Size slider (×w, 1-20 step 0.5); Escape-first hook; old inline
+  text editor removed.
+- index.html / css/styles.css: #easSizePop marker + slider inside stage wrap,
+  compact .cfs-size-pop styling, helper copy "right-click size".
+- js/main.js: Escape closes size popover before cancelling End Arrows.
+- Tests: shape-tools-host-test 85/85, shape-tools-ui-test 56/56; regression
+  UI 61/61, Keymaster 16/16, Quick Renamer 17/17, semantic 19/19. Dev +
+  staging rebuilt. Live AE retest pending.
+
+Shape tools round 5 (22 Dec 2026, local 1.4.0 work)
+- tools/shape-host.js: cfShBuildArrowPlan geoKey now includes style name so
+  in-place geometry updates happen for every style change (Dot -> Square ->
+  Bar -> Triangle); prevents cycling stuck on Dot in AE.
+- css/styles.css + js/shape-tools.js: arrow hit polygon outline:none for
+  focus/focus-visible, right-button mousedown preventDefault, blur on opening
+  the size popover (no square focus outline around the arrowhead).
+- Tests: shape-tools-host-test 87/87, shape-tools-ui-test 56/56. Dev +
+  staging rebuilt. Live AE retest pending.
+
+Shape tools round 6 (22 Dec 2026, local 1.4.0 work)
+- tools/shape-host.js: track initially-visible dash children in
+  le.dashExisting at End Arrows begin; cfShEnsureDashChild skips addProperty
+  for them and never records them in addedProps, so reopening an already
+  dashed layer and cancelling preserves the applied dashes/values.
+- css/styles.css: removed accent fill/stroke override on dragging arrow tips;
+  ghost/outline arrowheads keep their outline look with only a subtle
+  drop-shadow/opacity drag cue.
+- Tests: shape-tools-host-test 89/89, shape-tools-ui-test 57/57; regression UI
+  61/61, Keymaster 16/16, Quick Renamer 17/17, semantic 19/19. Dev + staging
+  rebuilt. Live AE retest pending.
+
+Shape tools round 7 (22 Dec 2026, local 1.4.0 work)
+- tools/shape-host.js: added cfShDashPropRevealed using prop.canSetExpression
+  (hidden=false, revealed=true) with Offset expression/value fallback; begin
+  dashExisting and ensure pre-add checks use it, removing the faulty
+  value/canAddProperty heuristic that blocked fresh dash reveal. Fresh dashes
+  addProperty + record; pre-existing applied dashes skip add and are never
+  removed on Cancel. cfShReadMarchSpeed reads Offset expression even when
+  canSetExpression is false.
+- css/styles.css: arrow drag highlight uses theme accent matched to shape:
+  filled tips accent fill; chevron fill:none + accent stroke; ghost keeps
+  transparent fill + accent dashed stroke/opacity .75; drop-shadow glow gone.
+- Tests: shape-tools-host-test 91/91, shape-tools-ui-test 57/57; regression UI
+  61/61, Keymaster 16/16, Quick Renamer 17/17, semantic 19/19. Dev + staging
+  rebuilt. Live AE retest pending.
+
+Shape tools round 8 (22 Dec 2026, local 1.4.0 work)
+- index.html: easDashLength/easDashGap carry data-max=60, data-drag-max=200,
+  data-hard-max=1000.
+- js/shape-tools.js: drag-field supports soft track max, drag overflow
+  (data-drag-max) past right edge, and hard max (data-hard-max) for typed
+  input/keyboard; fill caps at 100% with is-overflow class; arrowApplyInfo
+  readback clamps dash/gap to 1000.
+- tools/shape-host.js: cfShArrowState dash 0.1-1000, gap 1-1000; begin
+  readback clamps to 1000. Stage line gesture keeps 200 drag cap.
+- Tests: shape-tools-host-test 94/94, shape-tools-ui-test 64/64; regression
+  UI 61/61, Keymaster 16/16, Quick Renamer 17/17, semantic 19/19. Dev +
+  staging rebuilt. Live AE retest pending.
+
+Shape tools round 9 (22 Dec 2026, local 1.4.0 work)
+- js/shape-tools.js: drag-field overflow-memory relative drag via virtual
+  position mapping; click without drag keeps overflow value; piecewise
+  normal/overflow rates crossing 60; ceiling max(200, start value).
+  Trim ribbon adds round cap circles at chunk ends when cap=round; Caps
+  radio re-renders preview. Taper toggle UI sync moved to preview pill.
+- index.html / css/styles.css: Taper pill tpsTaperToggle inside Trim Paths
+  stage (Taper + On/Off + compact switch); bottom taper card removed;
+  cfs-ribbon-cap fill; cfs-stage-toggle styles.
+- Tests: shape-tools-ui-test 67/67, host 94/94; regression UI 61/61,
+  Keymaster 16/16, Quick Renamer 17/17, semantic 19/19. Dev + staging
+  rebuilt. Live AE retest pending.
+
+Shape tools round 10 (22 Dec 2026, local 1.4.0 work)
+- js/shape-tools.js: STYLE_CYCLE adds Rounded Triangle after Triangle; stage
+  tip renders curved Q-corner rounded triangle path (0.16L cuts).
+- tools/shape-host.js: cfShArrowGeo Rounded Triangle filled 6-vertex shape with
+  corner handles; cfShArrowState accepts it; describe/readback detects 6-vertex
+  tangent fill and computes len from shortened base segment / 0.52.
+- Tests: shape-tools-host-test 97/97, shape-tools-ui-test 69/69; regression
+  UI 61/61, Keymaster 16/16, Quick Renamer 17/17, semantic 19/19. Dev +
+  staging rebuilt. Live AE retest pending.
+
+Shape tools round 11 (22 Dec 2026, local 1.4.0 work)
+- index.html / css/styles.css: easRoundnessRow with Roundness drag-field slider
+  (0-100%, default 50) inside easSizePop; popover width 190px.
+- js/shape-tools.js: ARROW_DEFAULTS roundness 50; stage rounded triangle cut
+  uses roundness; renderKey includes roundness; popover tracks clicked tip and
+  shows Roundness only for Rounded Triangle; read/apply/reset state include it.
+- tools/shape-host.js: cfShArrowGeo roundness param (0.32L * r/100 cut); state
+  clamps 0-100; plan geoKey includes roundness; describe detects 6-vertex fill
+  and recovers roundness from base/side segment lengths; begin readback returns
+  roundness; le.arrows preserves it for Trim sync.
+- Tests: shape-tools-host-test 100/100, shape-tools-ui-test 71/71; regression
+  UI 61/61, Keymaster 16/16, Quick Renamer 17/17, semantic 19/19. Dev +
+  staging rebuilt. Live AE retest pending.
+
+Dark Urge theme + layout refresh + footer menu (22 Dec 2026, local 1.4.0 work)
+- js/main.js: THEMES key Dark Urge (id dark-fantasy); migration Dark Fantasy ->
+  Dark Urge; refreshThemeLayout() on user theme change (autoFitCache clear,
+  cancel resize work, refreshResponsiveLayout, then fonts.load remeasure);
+  updateDuCorners() positions #duCorners over .app-scroll on layout/resize;
+  footer right-click menu render/open/close + Hide footer action; Escape and
+  outside-click handling.
+- index.html: #footerMenu settings-menu popup; #duCorners overlay with four
+  .du-corner spans.
+- css/styles.css: Dark Urge block appended: embedded subtle leather texture,
+  translucent double gold-frame panels/sections, soft gold titles, gold
+  spear-diamond dividers, vibrant category colours, duCorners gold filigree,
+  header/footer gold trim + header diamond, BG3 sharp-pointed hexagon buttons
+  with ridge pseudo layers (blue FILL/Create/Extract; dark STROKE/MATCH/RESET)
+  and Georgia 400 labels. Footer menu min-width.
+- Tests: dark-urge-prod-test 15/15; settings-prod-test 33/33; prod-ui 61/61;
+  Keymaster UI 16/16; Quick Renamer UI 17/17; shape-tools UI 71/71; semantic
+  19/19; host suites 100/100, 40/40, 9/9, 24/24, 7/7. Dev + staging rebuilt.
+  Live AE retest pending.
+
+Dark Urge polish round 2 (22 Dec 2026, local 1.4.0 work)
+- css/styles.css: removed app-header::before center diamond; appended Dark Urge
+  darker recessed controls (#1a1311 preset/rig/suite/inactive mode buttons,
+  bronze #564433 borders, hover #291f1a; drag fields #100c0a, tracks #241b16,
+  inputs #1a1311; active/mod-active/rig special states preserved).
+- Mockups (untracked reference): dark-urge-buttons-mockup.html with real Page 2/3
+  suite tiles; dark-urge-tabs-mockup.html with spell-slot tabs comparison.
+- Tests: dark-urge-prod-test 16/16 (darker colors asserted), regression green;
+  Dev + staging rebuilt. Live AE retest pending.
+
+Dark Urge texture visibility fix (22 Dec 2026, local 1.4.0 work)
+- css/styles.css: replaced embedded leather texture PNG with new higher-contrast
+  deep mottled tile (#14..#43), background-size 280px, panel opacity .68 /
+  suite .66, header overlays .74/.88, footer .86 so texture shows through.
+- Spell-slot tabs not implemented (skipped by user).
+- Tests: dark-urge-prod-test 16/16; Dev + staging rebuilt.
+
+Dark Urge compact spell-slot page tabs (22 Dec 2026, local 1.4.0 work)
+- index.html: page-tab buttons keep .page-tab/data-page; add .page-tab-plain
+  (1/2/3 Graphite) + aria-hidden .page-tab-slot with Roman I/II/III and
+  1/2/3 pips; aria-label per tab.
+- css/styles.css: Dark Urge page-tab overrides: 26x22 square beveled slot,
+  numeral top:-5px straddling border, centered pips (#173542 idle, #66d8ff
+  active glow), active bronze-gold frame + cyan halo; Graphite unchanged.
+- Tests: dark-urge-prod-test 17/17; regression UI 61/61, Keymaster 16/16,
+  Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19, settings 33/33.
+  Dev + staging rebuilt. Live AE retest pending.
+
+Durge rename + modal theme mockup (22 Dec 2026, local 1.4.0 work)
+- js/main.js: THEMES key "Durge" (id dark-fantasy); THEME_MIGRATIONS maps
+  "Dark Fantasy" and "Dark Urge" to "Durge"; comments updated.
+- css/styles.css: comments updated to Durge (no production visual change yet).
+- Mockups (untracked reference): durge-modals-mockup.html (interactive, toolbar
+  to open every modal) + docs/previews/durge-modals-mockup.png (gallery).
+  Proposed modal overrides live in durge-modal-theme.css (temp) until approved.
+- docs/README/HANDOVER updated; roadmap priority queue: 1 modal theme pass,
+  2 Comp Packager HTML modal, 3 Dispatch, 4 1.4.0 release prep.
+- Tests: dark-urge-prod-test 18/18, settings-prod-test 33/33; Dev/staging rebuilt.
+
+Durge modal theme applied (22 Dec 2026, local 1.4.0 work)
+- css/styles.css: removed old grey pixel-corner/divider rules from earlier Durge
+  block; appended approved modal theme (espresso gradient + gold gradient border
+  + inner gold outline + gold filigree corners, gold diamond divider, Georgia
+  BG3 ridge buttons, recessed fields/cards, blue-ridge segments/toggles, themed
+  colour picker, Chain Layers, Stretch Keys, shape-tool stage/popovers, and
+  espresso settings/variant/Curvy/colour menus). Graphite untouched.
+- Tests: dark-urge-prod-test 22/22 (new modal theme checks); regression green;
+  Dev + staging rebuilt. Live AE retest pending.
+
+Durge button polish (22 Dec 2026, local 1.4.0 work)
+- css/styles.css: main + modal Durge ridge buttons: softer sheen 40-56%,
+  blue centre #0f4052, lighter brown #4a3b2e/#362a20/#1e1712, hover
+  brightness(1.38) saturate(1.08) + #fff8ea label, dark outline ring via
+  multi-layer text-shadow + stronger drop shadow; Georgia 400 unchanged.
+  Base uppercase transform for Graphite (mode-row, mini-actions, create/extract,
+  modal .btn, springy-remove-link); Durge text-transform none.
+- index.html + js/main.js: sentence-case button labels (Fill, Stroke, Match,
+  Reset, Create Controllers, Extract Controls, modal Cancel/Apply/Done/Create/
+  Rename/Chain/Stretch/Override/Reverse/Copy/Copied/Remove; dynamic modifier
+  labels too).
+- Mockup refreshed: durge-buttons-soft-mockup.html + preview PNG.
+- Tests: dark-urge-prod-test 26/26 + full regression green; Dev/staging rebuilt.
+
+Durge button typography unified (22 Dec 2026, local 1.4.0 work)
+- css/styles.css: Durge main buttons (.mode-row button, .mini-actions .btn,
+  #createBtn, #extractBtn) now 15px / letter-spacing .7px; modal .btn 14px /
+  .6px; heights unchanged; Georgia 400, outline ring, drop shadow, soft sheen,
+  lighter brown, hover 1.38x unchanged. Graphite untouched.
+- Mockup: durge-buttons-type-mockup.html + preview PNG updated to unified sizes.
+- Tests: dark-urge-prod-test 26/26 (asserts 15px/.7px main, 14px/.6px modal);
+  full regression green; Dev/staging rebuilt.
+
+Distinct category colours + brighter Durge (22 Dec 2026, local 1.4.0 work)
+- index.html: Curvy --cat #43c6d8 -> #4a7df2; Timing --cat #e282ae -> #de7a36
+  (Graphite base colours).
+- css/styles.css: removed stale Retro-vibrant block; Vibrant category colours
+  block now 9 unique Durge hues: #4bb8ff Anchor, #ff9f3d Shape, #ff62a6 Project,
+  #ff5c55 System, #ffcf4a Springy, #6494ff Curvy, #46de85 Keys, #ee7628 Timing,
+  #b07fff Special.
+- Mockups: durge-colors-try-mockup.html + docs/previews/durge-colors-try-mockup.png
+  (also earlier options mockups kept as reference).
+- Tests: dark-urge-prod-test 28/28 (both themes 9 distinct colours); regression
+  green; Dev/staging rebuilt.
+
+Sequence Layers + Page 3 button moves + Graphite Timing orange (22 Dec 2026)
+- index.html: Timing --cat #de7a36 -> #f5862a; Nudge Keys tile removed;
+  Time Reverse Keys moved to KEYS & EASE row 2 first; Sequence Layers tile
+  added in TIMING row 2 first (3 chunky sharp bars x=1/5.4/9.8 y=16.2/9.5/2.8
+  w14 h5) + #sequenceLayersOverlay modal markup.
+- css/styles.css: Timing Durge selector follows #f5862a -> #ee7628; Nudge Keys
+  animation removed; cfSeqStep tile hover animation (delays 0/.09/.18s); new
+  Sequence Layers modal CSS section.
+- js/main.js + js/suite.js: Sequence Layers modal logic, preview bars, random
+  ranks, prefs cfSequenceLayersPrefsV1, mockHost branch, routing; Nudge click
+  branch removed.
+- tools/suite-host.js + tools/host-api.js: cfSequenceLayers inspect/apply.
+- Tests: sequence host 15/15, sequence UI 21/21, keymaster UI 14/14,
+  dark-urge 28/28, settings 33/33, UI 61/61, Quick Renamer 17/17,
+  shape-tools UI 71/71, semantic 19/19, host suites green; Dev/staging rebuilt.
+
+Sequence Layers preview + repeat-Apply fix (22 Dec 2026)
+- js/main.js: preview pxPerFrame = maxShift / (maxFrames + 4) so Offset
+  visibly stretches bars; Apply keeps the modal open for cumulative repeat
+  Apply; button Cancel -> Close.
+- css/styles.css: removed .seq-bar transform transition (live drag updates
+  instantly).
+- index.html: Sequence Layers secondary button text Close.
+- Tests: sequence UI 26/26 (live drag, offset stretch, repeat Apply, Close),
+  sequence host 15/15; Dev/staging rebuilt.
+
+Durge icon fills (22 Dec 2026)
+- css/styles.css: Durge overrides so Precompose sun circle + mountain path fills
+  follow brown tile surfaces (#1a1311 rest, #291f1a hover/focus, #2c211b
+  mod-active) and Set Matte mod-active ellipses fill #2c211b (rest + hover)
+  instead of graphite --control / --hover. Graphite rules unchanged.
+- Tests: icon-refresh-ui-test 25/25 (new computed-fill checks in Durge); Dev/staging
+  rebuilt.
+
+Time Reverse Keys + Freeze Last Frame Option B + Durge destructive rig (22 Dec 2026)
+- index.html: Time Reverse Keys -> rail + filled left diamond + outlined right
+  diamond; Freeze Last Frame -> snowflake group + end-stop bracket (Option B).
+- css/styles.css: replaced cfFreezeBars/cfSpinReverse with cfTimeReverseL/R and
+  cfFreezeFlake/cfFreezeStop; Durge destructive rig buttons now share brown tile
+  surfaces (#1a1311 rest, #291f1a hover) while keeping red danger border; hover
+  border specificity fix.
+- Footer helper mockup: helper-footer-mockup.html + docs/previews/helper-footer-mockup.png
+  (not implemented in production).
+- Tests: icon-refresh-ui-test 31/31, dark-urge 30/30; Dev/staging rebuilt.
+
+Footer helper line (22 Dec 2026)
+- index.html: #statusText starts empty (no "No composition selected." idle text).
+- js/main.js: footer status/hint state machine; transient Working.../error
+  priority over helper hints; selection status updates removed; helper
+  eligibility/suppression integrated into tooltip/hint event handlers and
+  cfrefresh-tip; rig button hints refreshed via updateRigIcons.
+- css/styles.css: .status-text.is-hint single-line flex hint formatting with
+  segment ellipsis; Durge statusbar hint-key chip uses brown #2c211b with
+  #6b5537 border.
+- Mockup approved: helper-footer-mockup.html + preview PNG.
+- Tests: helper-footer-ui-test 21/21; existing UI suites all green; Dev/staging
+  rebuilt.
+
+Durge compact shape picker + footer mockup v2 (22 Dec 2026)
+- css/styles.css: Durge overrides for .app-content.compact .shape-row (gold framed
+  brown card), #shapePicker (#1a1311), overlaid modeChip/currentSwatchBtn
+  (#2c211b/#6b5537), and .shape-popover/.shape-pop-tile brown palette.
+- helper-footer-mockup.html + docs/previews/helper-footer-mockup.png: narrowed
+  footer helper scope + hidden-labels label prefix example (mockup only).
+- Tests: dark-urge 31/31; Dev/staging rebuilt.
+
+Footer helper scope + hidden labels + Curvy flow mockup (22 Dec 2026)
+- js/main.js: FOOTER_HINT_EXCLUDE_SELECTOR excludes colour swatches/picker
+  controls, shape presets/carousel/popover, curve preset tiles/tabs,
+  CREATE/EXTRACT; kept curvy toolbar actions. Added label prefix helpers for
+  hide-labels (in-scope controls only) with duplicate-label collapse; wired into
+  footer, suite-head hints, title hints and rigHint; cflabels refresh event.
+- js/suite.js: applyLabels dispatches cfrefresh-labels.
+- css/styles.css: .hint-label styling (footer ellipsis + suite/title hints).
+- curvy-copy-ease-mockup.html + docs/previews/curvy-copy-ease-mockup.png
+  created (mockup only, awaiting approval).
+- Tests: helper-footer-ui-test 31/31; all UI suites green; Dev/staging rebuilt.
+
+Curvy x Copy Ease bridge (22 Dec 2026)
+- tools/curvy-host.js: cfCurvyImportClipboard reads EaseCopy clipboard JSON,
+  groups records, converts first supported property into Curvy nodes; skipped
+  errors for Hold/limit/bad data; host-api case curvyImportClipboard.
+- js/suite.js: copyEaseWithCurvy() chains copyEase then clipboard conversion;
+  CF_CURVY.loadCopiedEase loads graph noAuto + source pill label; loadNodes
+  clears pill unless sourceLabel; restoreHistory clears pill.
+- index.html + css/styles.css: #curvySourcePill overlay pill + Graphite/Durge
+  styles.
+- js/main.js: mockHost curvyImportClipboard branch.
+- Tests: curvy-clipboard-host-test 11/11, curvy-copy-ease-ui-test 14/14; UI
+  regression green; Dev/staging rebuilt.
+
+Copy Ease feedback tweak + Clone icon mockup (22 Dec 2026)
+- index.html/css/styles.css/js/suite.js: removed #curvySourcePill overlay, added
+  .curvy-graph.is-copied-flash 0.9s border pulse (cleared after 1s; reduced-motion
+  disables animation); loadCopiedEase triggers noAuto load + pulse.
+- icon-refresh-mockup.html + docs/previews/icon-refresh-mockup.png: Clone
+  alternatives card (Option A keyframe + plus, Option B copy sheets + keyframe;
+  mockup only).
+- Tests: curvy-copy-ease-ui-test 12/12, curvy-clipboard-host-test 11/11;
+  Dev/staging rebuilt.
+
+Clone icon Option A + key bounce (22 Dec 2026)
+- index.html: Clone tile SVG -> cf-clp-key + cf-clp-plus + cf-clp-copy.
+- css/styles.css: cfClonePlusOut .42s, cfCloneCopyMorph .54s .1s, cfCloneKeyBounce
+  .54s for hover/focus; hidden copy at rest.
+- Tests: icon-refresh-ui-test 33/33; icon mockup v13 preview updated;
+  Dev/staging rebuilt.
+
+Copy Ease feedback v2 (22 Dec 2026)
+- js/suite.js: curvy-curve gets pathLength="1"; .is-copied-load class for 1250ms.
+- css/styles.css: removed cfCurvyGraphFlash glow; added cfCurvyEdgeOutline
+  (1.5px accent outline fade) + cfCurvyCurveDraw (.72s stroke-dash draw);
+  reduced-motion overrides keep curve fully visible.
+- Tests: curvy-copy-ease-ui-test 13/13; Dev/staging rebuilt.
+
+Comp Packager native modal (22 Dec 2026)
+- tools/comp-packager-host.js: Picky Packer engine carried over as cfCompPackager
+  (inspect/browse/package) + best-effort font scan/collect/report; build-host.js
+  includes it; host-api.js case compPackager.
+- index.html + css/styles.css: native Comp Packager modal + Graphite/Durge styles.
+- js/main.js: modal state/logic/validation/browse/export/busy/message; mockHost
+  compPackager branches; overlay/backdrop/Escape wiring. js/suite.js routes tile
+  click to modal.
+- Tests: comp-packager-host-test 19/19, comp-packager-ui-test 23/23; UI
+  regression green; Dev/staging rebuilt.
+
+Comp Packager clarity tweaks (22 Dec 2026)
+- index.html/css/styles.css/js/main.js: removed #cpTarget strip; added #cpCount
+  chip in Compositions header; Export name label tag; Create new folder in;
+  live destination preview (#cpDestParent/#cpDestName) updated on input/browse.
+- comp-packager-mockup.html + preview PNG updated; comp-packager-ui-test 25/25;
+  Dev/staging rebuilt.
+
+Dispatch native modal (22 Dec 2026)
+- tools/dispatch-host.js: cfDispatch (inspect/browse/dispatch); package-aware
+  detection uses fsName path last segment (not Folder.name) so real projects in
+  01 Project resolve to sibling 04 Output reliably;
+  default folder (01 Project -> sibling 04 Output, else <project folder>\Renders);
+  template matching with numeric-token requirement (H.264 Best Settings +
+  15 Mbps); Work area range; PNG [####] numbering; queue append + renderNow;
+  rollback on failures. build-host.js includes it; host-api.js case dispatch.
+- index.html + css/styles.css: Dispatch modal (#dispatchOverlay), preset editor
+  (#dispatchPresetOverlay), context menu (#dpPresetMenu); .dp-* styles with
+  Graphite base + Durge overrides.
+- js/main.js: CF_DISPATCH modal state, localStorage cfDispatchPresetsV1
+  presets, token resolver, folder lock/browse/custom/use-default, right-click
+  menu, preset editor validation/preview/token insert, inline dispatch
+  validation + payload, layered Escape/backdrop handling, mockHost dispatch
+  branches. js/suite.js: ACTIONS Dispatch + tile routing. index.html: Dispatch
+  tile no longer planned/SOON.
+- Tests: dispatch-host-test 29/29, dispatch-ui-test 58/58; full UI/host
+  regression green (Page 2 planned-tile assertions updated to 0);
+  Dev/staging rebuilt.

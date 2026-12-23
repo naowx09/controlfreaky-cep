@@ -25,7 +25,9 @@
     "Fit to Comp": "fitComp", "Fit Width": "fitWidth", "Fit Height": "fitHeight",
     "Visual Parenting": "visualParenting", "Chain Layers": "chainLayers", "Track Matte": "setMatte",
     "Depth Camera": "depthCamera", "Precompose": "precompose", "Quick Renamer": "quickRenamer",
+    "Trim Paths": "trimPaths", "End Arrows": "endArrows",
     "Create Folder Structure": "createFolder", "Comp Packager": "compPackager",
+    "Dispatch": "dispatch",
     "True Comp Duplicator": "trueComp",
     "Purge Disk & Memory Cache": "purgeCache",
     "Extend to Playhead": "extendPlayhead", "Time Remapper": "timeRemapper",
@@ -33,6 +35,8 @@
     "Snap Selected Keys": "snapKeys", "+5s Duration": "plus5s",
     "Fade In'N'Out": "fadeInOut", "Copy Ease": "copyEase", "Paste Ease": "pasteEase",
     "Paste Values": "pasteValues", "Remove Expressions": "removeExpressions",
+    "To Playhead": "keyToPlayhead", "Clone": "keyClone",
+    "Stretch Keys": "keyStretch", "Sequence Layers": "sequenceLayers",
     "Smoke": "smoke", "String": "string", "Sweat": "sweat"
   };
   var ANCHORS = ["Top Left", "Top", "Top Right", "Left", "Center", "Right", "Bottom Left", "Bottom", "Bottom Right"];
@@ -65,6 +69,37 @@
     var b = bridge();
     if (!b) return;
     return b.callHost(action, payload || {}, extra || {}).then(handleResult).catch(function (err) {
+      showMessage("CONTROL FREAKY", err && err.message ? err.message : String(err));
+    });
+  }
+
+  /* Copy Ease keeps the raw EaseCopy clipboard untouched, then asks the host
+     to convert the copied ease into Curvy nodes. Curvy auto-loads the graph
+     (no auto-apply); failures fall back to a toast and never break Copy Ease. */
+  function copyEaseWithCurvy(mod) {
+    var b = bridge();
+    if (!b) return;
+    b.callHost("suiteRun", { id: "copyEase", modifier: mod || "" }, {}).then(function (res) {
+      handleResult(res);
+      if (!res || res.ok === false) return;
+      return b.callHost("curvyImportClipboard", {}, {}).then(function (cres) {
+        if (!cres || cres.ok === false) {
+          var reason = cres && cres.error ? String(cres.error) : "copied data isn't curve-compatible";
+          showToast("Ease copied \u2014 Curvy preview skipped (" + reason + ")");
+          return;
+        }
+        var loaded = window.CF_CURVY && typeof window.CF_CURVY.loadCopiedEase === "function" && window.CF_CURVY.loadCopiedEase(cres);
+        if (!loaded) {
+          showToast("Ease copied \u2014 Curvy preview skipped");
+          return;
+        }
+        var msg = "Ease copied \u2014 loaded into Curvy";
+        if (cres.propertyCount && cres.propertyCount > 1) {
+          msg += " (" + (cres.propertyIndex ? ((cres.propertyIndex + 1) + " of ") : "first of ") + cres.propertyCount + " properties)";
+        }
+        showToast(msg);
+      });
+    }).catch(function (err) {
       showMessage("CONTROL FREAKY", err && err.message ? err.message : String(err));
     });
   }
@@ -113,6 +148,7 @@
     labelsBtn.classList.toggle("active", labelsHidden);
     labelsBtn.setAttribute("aria-pressed", labelsHidden ? "true" : "false");
     updateLabelsCopy();
+    try { document.dispatchEvent(new CustomEvent("cfrefresh-labels", { detail: { hidden: labelsHidden } })); } catch (e) {}
   }
   function toggleLabels() {
     labelsHidden = !labelsHidden;
@@ -186,11 +222,53 @@
       else callSuite("chainLayers", {}, {});
       return;
     }
+    if (action === "keyToPlayhead") {
+      callSuite("keymaster", { op: "toPlayhead" });
+      return;
+    }
+    if (action === "keyClone") {
+      callSuite("keymaster", { op: "clone" });
+      return;
+    }
+    if (action === "keyStretch") {
+      if (window.CF_KEYSTRETCH && typeof window.CF_KEYSTRETCH.open === "function") window.CF_KEYSTRETCH.open();
+      return;
+    }
+    if (action === "sequenceLayers") {
+      if (window.CF_SEQUENCE_LAYERS && typeof window.CF_SEQUENCE_LAYERS.open === "function") window.CF_SEQUENCE_LAYERS.open();
+      return;
+    }
+    if (action === "compPackager") {
+      if (window.CF_COMP_PACKAGER && typeof window.CF_COMP_PACKAGER.open === "function") window.CF_COMP_PACKAGER.open();
+      return;
+    }
+    if (action === "dispatch") {
+      if (window.CF_DISPATCH && typeof window.CF_DISPATCH.open === "function") window.CF_DISPATCH.open();
+      return;
+    }
+    if (action === "trueComp") {
+      if (window.CF_TRUE_COMP && typeof window.CF_TRUE_COMP.open === "function") window.CF_TRUE_COMP.open();
+      return;
+    }
+    if (action === "quickRenamer") {
+      if (window.CF_QUICK_RENAMER && typeof window.CF_QUICK_RENAMER.open === "function") window.CF_QUICK_RENAMER.open();
+      return;
+    }
+    if (action === "trimPaths") {
+      if (window.CF_SHAPE_TOOLS && typeof window.CF_SHAPE_TOOLS.openTrimPaths === "function") window.CF_SHAPE_TOOLS.openTrimPaths();
+      return;
+    }
+    if (action === "endArrows") {
+      if (window.CF_SHAPE_TOOLS && typeof window.CF_SHAPE_TOOLS.openEndArrows === "function") window.CF_SHAPE_TOOLS.openEndArrows();
+      return;
+    }
     if (action) {
       var mod = clickModifier(e);
       /* Paste Ease combines Paste Values behind Ctrl/Cmd: the tile keeps its
          pasteEase action, so route the meta click to pasteValues here. */
-      if (action === "pasteEase" && mod === "meta") {
+      if (action === "copyEase") {
+        copyEaseWithCurvy(mod);
+      } else if (action === "pasteEase" && mod === "meta") {
         callSuite("suiteRun", { id: "pasteValues", modifier: "" });
       } else {
         callSuite("suiteRun", { id: action, modifier: mod });
@@ -214,7 +292,7 @@
     "setMatte:alt": '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m5 19 14-14"/>',
     "precompose:shift": '<rect x="2" y="2" width="20" height="20" rx="3" stroke-dasharray="1 3"/><rect x="5" y="5" width="14" height="14" rx="2"/><circle class="cf-pp-sun" cx="9.3" cy="9.3" r="1.5"/><path class="cf-pp-mtn" d="M8 19 L12.5 12.6 a1.6 1.6 0 0 1 2.4 0 L19 19 Z"/>',
     "precompose:alt": '<g class="cf-pre-frame"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></g><g class="cf-pre-sun"><circle cx="9" cy="9" r="2.8"/></g><g class="cf-pre-mtn"><path d="M6 21 L14.6 11.1 a2 2 0 0 1 2.8 0 L20.5 21 Z"/></g>',
-    "extendPlayhead:shift": '<rect x="3" y="8" width="12" height="10" rx="2"/><path d="M8 4h11a2 2 0 0 1 2 2v9"/><path d="M16 15h5m-2-2 2 2-2 2"/>',
+    "extendPlayhead:shift": '<rect class="cf-ep2-bar cf-ep2-bar1" x="2.2" y="4.6" width="7.2" height="4.8" rx="1.4" fill="currentColor" stroke="none"/><rect class="cf-ep2-bar cf-ep2-bar2" x="4.2" y="11.2" width="7.2" height="4.8" rx="1.4" fill="currentColor" stroke="none"/><path class="cf-ep2-dots cf-ep2-dots1" d="M10.8 7h6.2" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 2.2"/><path class="cf-ep2-dots cf-ep2-dots2" d="M12.8 13.6h4.2" stroke-width="2" stroke-linecap="round" stroke-dasharray="0.1 2.2"/><path d="M18.2 2.8h3.6v3.4l-1.8 2.2-1.8-2.2z" fill="currentColor" stroke="none" opacity=".55"/><path d="M20 8.4v12.6" stroke-width="1.6" opacity=".55"/>',
     "plus5s:meta": '<path d="M292.43,116.94l-140.29-.34c-44.2-.11-80.58,32.08-84.97,75.18-4.45,43.72,25.91,83.15,69.63,90.62,9.48,1.62,14.6,11.65,12.73,19.76-2.17,9.46-11,14.3-20.33,12.62-59.88-10.8-100.65-65.5-95.32-125.26,5.31-59.59,55.37-106.15,116.3-106.21l142.53-.12-22.07-22.78c-6.15-6.35-4.95-16.9,1.41-22.62s16.4-6.23,22.96.31l49.49,49.35c6.58,6.56,7.77,17.16.85,24.07l-50.32,50.3c-6.44,6.44-16.41,6.04-22.39.85-6.43-5.59-8.53-16.31-2.5-22.58L292.43,116.94Z"/><path d="M216.62,333.43c.01,9.8-7.75,16.32-16.15,16.57s-17.06-6.55-17.06-16.14l.08-101.72c0-8.91,8.19-15.25,16.03-15.47,8.32-.24,16.97,6.24,16.98,15.46L216.62,333.43Z"/><path d="M316.77,306.61c.06,24.04-17.55,42.32-40.35,43.26-23.06.94-42.99-17.31-43.03-41.01l-.1-49.88c-.04-23.56,18.43-41.86,41.25-42.21,22.89-.36,42.07,17.88,42.13,41.39L316.77,306.61ZM283.2,308.55l.1-49.57c0-5-3.22-8.55-7.89-8.95-3.33-.28-8.51,2.4-8.51,6.94l.05,52.98c0,4.46,5.05,6.99,8.41,6.7C279.29,316.31,283.19,313.61,283.2,308.55Z"/>',
     "fadeInOut:meta": '<path d="M6 21V4"/><path d="M6 5h11l-2.5 4L17 13H6"/>',
     "pasteEase:meta": '<path d="M11 14h10"/><path d="M16 4h2a2 2 0 0 1 2 2v1.344"/><path d="m17 18 4-4-4-4"/><path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 1.793-1.113"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
@@ -1221,6 +1299,18 @@
     pushHistory();
     if (!(opts && opts.noAuto)) maybeAutoApply();
   }
+  var curvyFlashTimer = 0;
+  function flashCopiedEaseGraph() {
+    if (!svg) return;
+    svg.classList.remove("is-copied-load");
+    void svg.getBoundingClientRect();
+    svg.classList.add("is-copied-load");
+    if (curvyFlashTimer) clearTimeout(curvyFlashTimer);
+    curvyFlashTimer = setTimeout(function () {
+      svg.classList.remove("is-copied-load");
+      curvyFlashTimer = 0;
+    }, 1250);
+  }
   function setTab(tab) {
     activeTab = tab === 2 ? 2 : (tab === 3 ? 3 : 1);
     if (els.defaultWrap) els.defaultWrap.hidden = activeTab !== 1;
@@ -1289,8 +1379,9 @@
       if (isAuto) showToast("Curvy could not be applied.");
       else showCurvyFailure(null);
     } else if (res.ok === false) {
-      if (isAuto) showToast(curvyFailureText(res));
-      else showCurvyFailure(res);
+      if (isAuto) {
+        if (!res.quiet) showToast(curvyFailureText(res));
+      } else showCurvyFailure(res);
     } else if (res.summary) {
       showToast(res.summary);
       if (warnings && !isAuto) showMessage("CURVY", res.summary, warnings.join("\n\n"));
@@ -1376,6 +1467,20 @@
       showCurvyFailure({ ok: false, error: err && err.message ? err.message : String(err), alerts: [] });
     });
   }
+
+  /* Bridge used by the Copy Ease tile: load a converted clipboard curve into
+     the graph without auto-applying. The existing toast announces the load and
+     the graph border pulses briefly; no persistent overlay sits over the plot. */
+  function loadCopiedEaseFromClipboard(res) {
+    var list = res && (res.nodes || (res.curve && res.curve.nodes));
+    var clean = sanitizeNodes(list);
+    if (!clean) return false;
+    loadNodes(clean, { noAuto: true });
+    flashCopiedEaseGraph();
+    return true;
+  }
+  window.CF_CURVY = window.CF_CURVY || {};
+  window.CF_CURVY.loadCopiedEase = loadCopiedEaseFromClipboard;
 
   /* ---------------- Curve animation preview (eye button) ---------------- */
   var PREVIEW_MOTION_MS = 1000;
@@ -1811,7 +1916,7 @@
         handles += '<circle class="curvy-mp-handle-dot" cx="' + tx + '" cy="' + ty + '" r="4"/>';
       }
     }
-    html = '<path class="curvy-curve" d="' + d + '"/>' + segHits + nodeHits + nodeDots + handles;
+    html = '<path class="curvy-curve" pathLength="1" d="' + d + '"/>' + segHits + nodeHits + nodeDots + handles;
     curveLayerEl.innerHTML = html;
   }
   function updateGhost() {

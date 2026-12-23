@@ -8,7 +8,7 @@ on:
         required: true
         default: '9.9.9'
       release_url:
-        description: Release page the banner's Download button should open
+        description: Release page used by Release Page and fallback actions on the update bar
         required: false
         default: 'https://github.com/naowx09/controlfreaky-cep/releases/latest'
       restore:

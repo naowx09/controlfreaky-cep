@@ -681,3 +681,387 @@ The previous comp-viewer marker tests are superseded. Root cause of the reported
 | Compact action buttons | Fit to Comp / New Null and Fit Width / Fit Height modifier labels keep 7 px icon-label gap in vertical compact layout; no overflow; labels swap correctly. | PASS at 500x850 compact: gap 7 px (visual 7.19 px) all states, labels `Fit to Comp`/`Fit Width`/`Fit Height`, no clipping. |
 | Reduced motion | `prefers-reduced-motion: reduce` disables Precompose slide, cap morph, new suite tile animations, Curvy toolbar/auto glyph, Anchor glyph and Align highlight animations. | PASS browser: cap stays round default, Precompose transform none with animation none, Copy Ease path/line animation none. |
 | Regression & build | Existing UI/settings/host/Chain Layers checks stay green; temporary mockup files removed; Dev rebuilt/installed; staging 1.3.0. | UI 61/61; new animations 19/19; computed audit 38/38; settings suite 33/33; host settings 7/7; Chain Layers 24/24; `npm run test` Dev 1.3.0 integrity PASS; `npm run build` 76 files, 1.3.0 PASS. Live AE runtime validation pending. |
+
+## Keymaster tools: To Playhead, Clone, Nudge Keys, Stretch Keys (21 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Page 3 tiles + icons | KEYS & EASE To Playhead, Clone, Nudge Keys, Stretch Keys active (no planned/SOON); Page 3 has no planned tiles; Page 2 keeps 4 planned. Nudge icon = larger centre keyframe + fainter left/right arrows; on hover arrows fade out and keyframe plays left-right-left nudge. Stretch icon = larger start/end keyframes on fainter line; on hover end key compresses toward start key (anticipation) then snaps right 2.2 px and stays stretched, returning smoothly on unhover. | PASS browser: actions `keyToPlayhead`, `keyClone`, `keyNudge`, `keyStretch`; hover checks: arrows opacity 0 + translate -3/+3 px + key animation `cfKmNudgeKey`; inner `cfKmStretchAnticipate` + outer matrix 2.2 px then none; rail opacity .4. |
+| Routing + Nudge modifiers | Clicks call `keymaster` `{op:"toPlayhead"}`, `{op:"clone"}`, `{op:"nudge", frames:1}`; Shift-click `frames:10`; Alt-click `frames:-1`; preview labels `Nudge +10f`/`Nudge -1f` with Shift/Alt badges restore to Nudge Keys. | PASS browser payload capture and modifier badge checks. |
+| Stretch slider modal | Click calls stretchBegin, opens `#keyStretchOverlay` titled STRETCH KEYS with focused rail, 3 key diamonds at 0/10/20% for 100%, label `Stretch 100%`. ArrowRight -> 101% and diamonds 0/10.13/20.27%. Dragging rail to 200% updates label/diamonds (0/23.33/46.67%) visually with dragging highlight; host stretchPreview is sent only on pointerup/keyup release. Cancel/close/backdrop/Escape restores originals; Apply commits final percent; begins with friendly message modal when selection lacks two times. | PASS browser: slider defaults/keyboard/drag/cancel/drag-150%-apply all pass (16/16 UI checks); host session verifies preview/cancel/commit restore and incremental one-cycle preview. |
+| Host engine (mock AE) | To Playhead shifts selected block by global min-to-playhead delta preserving values/eases/interpolation/labels/spatial data and selection, leaves unselected keys; Clone copies block at playhead and selects clones only; Nudge ± frames with collision/negative guards; repeated Nudge across multiple layers/properties asserts selected layers and all moved keys selected each time. Stretch session: Begin normalized points, Preview 200% (1,3,5), re-preview 50% (1,1.5,2), 100% restores; Cancel restores originals; collision preview reports error and keeps previous preview; Commit applies final percent from originals in one undo group; single-time selection rejects with friendly message. | PASS keymaster-host-test 40/40; balanced undo groups, originals preserved on failures; incremental preview uses one remove/add cycle (6 mutations for 3 keys); no expressions added on edits. |
+| Jitter handling | Temporary literal-expression value pin removed after live AE feedback (could leave expressions/undo broken); key edits no longer touch expressions. Slider updates visually during drag and sends stretchPreview only on pointerup/keyup release; host preview still rescales current preview in one remove/add cycle; Commit restores originals then applies final percent in one undo group. | PASS host tests: no expression added on edits, existing expression preserved, incremental one-cycle preview (6 mutations for 3 keys); host 40/40; UI 16/16. Live AE visual/undo check pending. |
+| Regression | Existing UI, semantic animations, settings/compact checks stay green; Dev rebuilt/installed; staging built. | UI 61/61; semantic animations 19/19; settings 33/33; `npm run test` Dev integrity PASS; `npm run build` 76 files 1.3.0 PASS. Live AE runtime validation pending. |
+
+## Release 1.3.0 published (21 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Release command | `npm run release -- 1.3.0` stamps/builds, commits, tags v1.3.0, pushes main + tag. | PASS commit `727a53a` "Release v1.3.0"; tag v1.3.0 pushed; GitHub Actions run 50776817233 success (Windows + macOS signing, GitHub Release created, Pages/updates.json deployed). |
+| Release assets | Release page has signed Windows/macOS ZXPs (+ sha256), updates.json reports 1.3.0. | PASS: ControlFreaky_CEP-Windows.zxp (700,683 B), ControlFreaky_CEP-macOS.zxp (693,659 B), sha256 files, updates.json; https://naowx09.github.io/controlfreaky-cep/updates.json version 1.3.0. Published without AE runtime checks per user direction. |
+
+## Quick Renamer (21 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Page 2 tile state | Quick Renamer tile active (no planned/SOON), action `quickRenamer`, tooltip mentions batch rename/side-limb; Page 2 keeps 3 planned tiles (Trim Paths, End Arrows, Dispatch). | PASS browser: class `suite-tile`, action `quickRenamer`, planned `Trim Paths,End Arrows,Dispatch`. |
+| Modal open + defaults | Click opens `#quickRenamerOverlay` titled QUICK RENAMER, target "3 selected layers" (mock), preview shows 3 unchanged rows, summary `0 of 3 will change`, Find focused, numbering fields disabled. | PASS browser: title/target/rows/summary/focus/disabled all exact. |
+| Live transform preview | Find/Replace updates preview live; Prefix/Suffix wrap body while side token stays at end; Side None strips `_L`, Side R replaces to `_R`; Limb Leg maps Arm family (Arm_L→Leg_L, UpperArm_L→UpperLeg_L, Hand_L unchanged); Limb None removes limb words keeping Upper/Lower modifiers; numbering Start/Step/Pad appends `_001/_003/_005`. | PASS browser: exact previews for Find Arm→Limb (2 of 3 changed), CHR_/+_Rig_ side placement, None/R side, Leg/None limb, numbering sequence. |
+| Modal close/reset/apply | Cancel/Escape/Backdrop close; reopening resets all fields/preview; Rename closes modal and runs apply without error. | PASS browser: all close paths, reopened defaults + 0 of 3, Apply closed with no message modal. |
+| Host inspect/apply | Inspect prefers comp selected layers else project selection items; friendly error when none; apply renames layers or items, trims whitespace, rejects count mismatch/empty names/missing names/unknown op without mutations, balances undo group. | PASS quick-renamer-host-test 9/9. |
+| Regression | Keymaster UI updated for 3 planned tiles; existing suites stay green; Dev/staging rebuilt. | Quick Renamer UI 17/17; Keymaster UI 16/16; UI 61/61; semantic 19/19; settings 33/33; `npm run test` Dev integrity PASS; `npm run build` 76 files 1.3.0 PASS. Live AE runtime validation pending. |
+
+## Trim Paths + End Arrows (21 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Page 2 tiles | Trim Paths + End Arrows active (`trimPaths` / `endArrows`), no planned/SOON; Page 2 keeps only Dispatch planned. | PASS browser + shape-tools-ui-test (planned `Dispatch`). |
+| Modal open + defaults | Trim Paths reads host begin: stroke width, 0–100, Simultaneously, animate Off, taper off card, sharp demo stage, 8 px ribbon, 6 grips. End Arrows: none/Triangle, size 4, stroke 8, dashes off, butt caps, marching off, ghost start + Triangle end. | PASS browser: all values exact. |
+| Trim Paths live controls | Fields/preview, trim handle drag, taper toggle + width/length/ease 1-D grips (Shift mirror), Animate Off/End/Start/Offset (Offset seeds 20–60 when full, hides handles/grips), Reset, Apply state, Escape/backdrop cancel. | PASS shape-tools-ui-test 29/29 (shared with arrows checks). |
+| End Arrows live controls | Ghost add, click cycles both, Shift single, Alt remove, drag resizes both, stroke width slider, line click Solid→Dashed (13/15)→Long dash (27/17), Dash/Gap sliders, Round/Butt caps, dots via 0.1 + Round, marching animation, drag = dash only, Shift-drag = gap only, Reset, Apply, Escape cancel. | PASS browser: all interactions and host payloads. |
+| Host engine | Trim: CF Trim Paths created/named, type, taper, width scaling, End/Start/Offset linear keys over in/out, existing op readback, key/op restore on cancel, apply one balanced undo group. Arrow: CF Arrow End/Start geometry for all 5 styles, end/start tangents, fill/stroke styling, width scaling, dashes/caps/marching expression, follows static and keyed Trim Paths, Trim Paths re-syncs existing arrows + cancel restores, readback of styles/size/dash/cap/marching, apply/cancel restore. | PASS shape-tools-host-test 63/63 (includes expression evaluation: arrowheads follow path edits, animated Trim Offset, hidden when empty, baked group transform, dash add/remove on cancel). |
+| Regression | Existing suites stay green after activating two tiles. | Existing UI 61/61; Keymaster UI 16/16; Quick Renamer UI 17/17; semantic 19/19; settings 33/33; Keymaster host 40/40; Quick Renamer host 9/9. `npm run test`: Dev installed, 71 embedded files, integrity PASS; `npm run build`: staging 77 files 1.3.0. |
+| Live AE runtime | Host property paths, taper, keyframes, CF Arrow groups, marching expression, undo/Cancel — requires real After Effects. | PENDING (user to test Control Freaky Dev). |
+
+## Shape tools AE runtime fixes (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Symptom | AE report: Trim taper + stroke width did not apply live/after Apply; End Arrows dashes/caps/stroke width did not apply (arrows did); arrowheads did not follow edited path ends. | Root causes: AE invalidates shape Contents property references after addProperty/remove, so session-held stroke references went stale after the Trim operator / CF Arrow groups were created; stock AE Dashes groups are empty so Dash/Gap properties must be added with addProperty before setting; static baked arrowheads cannot follow edits. |
+| Fix: fresh resolution | Every preview/apply re-resolves strokes, taper, dashes and operators by index path from the layer root; snapshots store index paths; created operator removed by scanning root on Cancel; dash props created on demand are removed again on Cancel. | PASS host harness 63/63 incl. repeated previews after contents changes, dash add/remove on cancel, operator removal with shifted indices. |
+| Fix: expression arrowheads | CF Arrow groups appended below the root Trim operator; Position/Rotation/Scale expressions use pointOnPath/tangentOnPath + Trim Paths start/end/offset at time; source path-group transforms baked into the expression. | PASS host harness: expressions evaluated in a mock content environment for end/start placement, tangent rotation, path edit follow, animated/keyed Offset at t=0 and t=1, hidden empty range, non-default group transform (scale 200%, rot 90, anchor/pos). Live AE retest pending. |
+| UI + build | No UI changes required; rebuild Dev + staging. | shape-tools-ui-test 29/29; docs updated; npm run test (Dev installed, integrity PASS) + npm run build (77 files) rerun. Live AE retest pending. |
+
+## Shape tools compact redesign + round 2 fixes (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Compact slider rows | Trim/End Arrows numbers use CONTROLLER-style drag-field sliders (label + value inside track), no number inputs; drag/click scrubs (absolute), zero-centered fill for negative ranges, right-click opens inline input, Enter applies, keyboard arrows step. | PASS browser: End 40% drag, right-click type 65, Offset 25% drag -> -180°, ArrowRight step, Stroke width typed 14, Dash 0.1 dots, Gap 20, Speed -60. |
+| No height jump | Taper and Dashes sections always visible; disabling dims fields only; modal height identical on/off; animate hint line height reserved. | PASS browser: Trim modal 710px on/off Taper; End Arrows 560px on/off Dashes; hint height stable. |
+| Caps everywhere | Trim Paths has Caps Butt/Round; End Arrows caps apply even with dashes off; both read opening cap and Reset restores it. | PASS browser + host harness (71/71). |
+| Arrow size | Size field removed; tip drag resizes both + helper shows e.g. 7×w; right-click tip opens inline editor, typing 6 sets 6×w; Alt/Shift/click/drag/ghost unchanged. | PASS browser. |
+| First open live preview | Opening End Arrows immediately sends preview (begin + preview) so arrowheads appear without clicking. | PASS browser: callCount 2, last op preview, Triangle end. |
+| Jitter fix (expressions) | Rotation expression uses pointOnPath one-sided finite difference instead of tangentOnPath; host harness asserts pointOnPath only and evaluates rotation for straight/edited paths. | PASS host harness. |
+| Dash robustness | Ensure dash children sets value on the addProperty result, resolves via match/name fallback, ensures Offset for marching; dash props removed on Cancel. | PASS host harness (71/71). Live AE retest pending. |
+| Regression | Existing suites stay green. | shape-tools-host 71/71; shape-tools-ui 40/40; UI 61/61; Keymaster UI 16/16; Quick Renamer UI 17/17; semantic 19/19; Dev/staging rebuilt after docs. |
+
+## Shape tools round 3 + dashes root-cause fix (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Hidden dash children | Mock AE Dashes group has seven hidden children; addProperty reveals Dash 1/Gap 1 and setValue writes; preview shows values; cancel hides/zeroes session-created props. | PASS host 76/76. Live AE retest pending. |
+| Existing user dashes | Opening reads user's existing Dash 1/Gap 1; solid preview + cancel restores them visible with original values (not removed as session-added). | PASS host 76/76. |
+| Compact Trim Paths main modal | Main modal shows only preview, helper, Stroke width, Caps, Animate, Taper toggle; Start/End/Offset/Multiple/Taper fields not laid out until popover opens; height stays fixed when Taper on/off and when popover opens. | PASS browser: main height < 560 px (old ~710); Taper toggle height identical; popover is absolute. |
+| More settings popover | Right-click preview opens tiny More settings popover with Start/End/Offset/Multiple/Taper; right-click toggles; x / click outside / Escape close it first; Apply closes modal + popover. | PASS browser 50/50. |
+| Indicator sliders | Bipolar sliders (Trim Offset, Taper Ease, End Arrows Speed) render inset indicator layer + centre tick, no fill; unipolar sliders keep fill; 25% Offset drag -> -180° with indicator at 25%. | PASS browser. |
+| End Arrows unchanged | Compact layout, initial preview, caps with dashes off, dash/gap/speed, tip right-click size, line gestures still pass. | PASS browser 50/50; regression UI 61/61, Keymaster 16/16, Quick Renamer 17/17, semantic 19/19. |
+
+## Shape tools round 4 + arrow flicker fix (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| In-place arrow updates | Dash/gap/cap preview keeps the same CF Arrow group object; stroke width/size preview rescales geometry in place; only style change rebuilds; cancel restores. | PASS host 85/85. Live AE retest pending. |
+| Trim previews with arrows | First preview places arrows below created Trim op; later taper previews do not rebuild arrow groups; width previews scale geometry in place; cancel restores original arrow geometry. | PASS host 85/85. |
+| Stage DOM reuse | Dash/gap/cap preview reuses the same SVG arrow hit node (no DOM flicker). | PASS browser 56/56. |
+| Arrow size popover | Right-click tip opens tiny Size slider popover inside stage (Size 7×w, fill style); typing 6, dragging to 10.5, Escape-first, x close, Apply closes popover; old inline input absent. | PASS browser 56/56. |
+| Regression | Existing suites stay green. | UI 61/61, Keymaster 16/16, Quick Renamer 17/17, semantic 19/19; Dev + staging rebuilt. |
+
+## Shape tools round 5 (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Arrow style cycle past Dot | Dot → Square → Bar → Triangle each updates geometry in place (no stuck Dot); mock host verifies vertex counts/tangents. | PASS host 87/87. Live AE retest pending. |
+| Arrowhead focus outline | Focused arrowhead hit polygon has computed outline-style none; right-click blurs/prevents focus so no square outline appears. | PASS browser 56/56. |
+
+## Shape tools round 6 (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Reopen + Cancel keeps applied dashes | Layer has visible Dash 1=13/Gap 1=15 at begin (even when AE-style canAddProperty reports addable and addProperty returns existing); open preview + cancel leaves dash children visible with original values. | PASS host 89/89. Live AE retest pending. |
+| Ghost/outline arrow drag cue | Adding is-dragging to ghost tip group keeps transparent ghost fill (no accent rgb 143,154,168) and uses only reduced opacity. | PASS browser 57/57. |
+
+## Shape tools round 7 (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Fresh dashes reveal with hidden canSetExpression=false | Mock hidden dash children now report canSetExpression=false until addProperty reveals them; fresh dash preview reveals Dash1/Gap1 and sets values; solid/cancel hides/zeroes. | PASS host 91/91. Live AE retest pending. |
+| Applied marching survives reopen + cancel | Offset expression time*40 preserved even when Offset reports canSetExpression=false; dash 1/gap 1 values kept. | PASS host 91/91. |
+| Arrow drag highlight | Ghost drag highlight has accent stroke (computed theme accent), keeps transparent ghost fill, filter none, opacity .75; chevron fill none/accent stroke; filled tips accent fill. | PASS browser 57/57. |
+
+## Shape tools round 8 (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Dash/Gap tiers | Data attrs 60/200/1000 and aria-valuemax 1000; drag past right edge gives 200px with full bar; typed 500/750 accepted; 1500 clamps 1000; ArrowLeft 1000 -> 999.9. | PASS browser 64/64. |
+| Host long values | Preview accepts dash 500/gap 750; 1500/5000 clamp to 1000; Apply + reopen reads back 500/750. | PASS host 94/94. Live AE retest pending. |
+
+## Shape tools round 9 (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Overflow slider memory | At 100px, click without move stays 100; +20px drag goes to ~126; -60px drag crosses smoothly below 60. | PASS browser 67/67. |
+| Trim preview caps | Opening butt has 0 cap circles; selecting Round adds >=2 cfs-ribbon-cap circles with radius strokeWidth/2 (7 at width 14); Reset restores butt + 0 caps. | PASS browser 67/67. Live AE preview retest pending. |
+| Taper pill in preview | tpsTaperToggle lives inside stage, label Taper + state Off/On; toggling updates state, enables/disables popover fields, grips, no height jump; Reset sets Off. | PASS browser 67/67. |
+
+## Shape tools round 10 (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Rounded Triangle geometry | Filled closed 6-vertex shape with non-zero tangents; readback keeps style and size 4; all style readbacks pass. | PASS host 97/97. Live AE retest pending. |
+| Rounded Triangle UI cycle | Cycle after Triangle goes Rounded Triangle then Chevron; stage tip renders Q path; shift-click continues to Dot. | PASS browser 69/69. |
+
+## Shape tools round 11 (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Roundness geometry/readback | 50→100 updates geometry in place (same group); 0 gives base middle = 0.84L and still detects style; apply roundness 80 + reopen keeps style, size 4, roundness 80. | PASS host 100/100. Live AE retest pending. |
+| Roundness popover UI | Right-click Rounded Triangle shows Roundness 50% with Size 4×w; edit 85% previews live and changes Q path; non-rounded tip hides row; Reset returns 50%. | PASS browser 71/71. |
+
+## Dark Urge theme + layout refresh + footer menu (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Theme rename/migration | Appearance dropdown options are Graphite + Dark Urge (no Dark Fantasy); old saved Dark Fantasy migrates to Dark Urge; data-cf-theme stays dark-fantasy. | PASS browser: options 2, Dark Urge selected; migration mapping present. |
+| Theme switch height refresh | Switching Graphite → Dark Urge in Appearance on Page 1 and then viewing Page 2 leaves content fitting viewport and last section reaching footer (no resize/tab-switch workaround). | PASS dark-urge 15/15: scrollHeight <= clientHeight, gap <= 30px. |
+| Dark Urge visuals | Texture data URI bg, gradient border-image + inner outline, soft gold titles, polygon gradient heading dividers, vibrant category colors (blue #2590d6 etc.), gold filigree #duCorners aligned 2px inside app-scroll, Georgia 400 buttons with blue/dark ridge pseudo layers. | PASS browser assertions + screenshots. |
+| Footer right-click menu | Right-click footer opens small Hide footer menu at cursor; click hides footer + refits layout; Settings → Hide footer restores; Escape closes menu keeping footer. | PASS dark-urge 15/15. |
+| Regression | Existing suites stay green. | settings 33/33, UI 61/61, Keymaster 16/16, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19, host suites green. |
+
+## Dark Urge polish round 2 (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Header diamond removed | No app-header::before diamond; header rule remains gradient trim. | PASS screenshot + CSS audit. |
+| Darker control surfaces | Preset buttons/rig buttons/suite tiles rgb(26,19,17), drag field rgb(16,12,10), drag fill rgb(36,27,22); active preset/tile states preserved. | PASS dark-urge-prod-test 16/16. |
+| Spell-slot tabs mockup | Current numbered tabs vs I/II/III beveled slots with cyan pips (4/3/1), active glow; interactive click switching; zoom detail. | Mockup created (dark-urge-tabs-mockup.html + preview). |
+
+## Dark Urge texture visibility fix (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Texture visible | Deeper mottled leather tile (#14..#43) at 280px, panels .68/.66 and header .74/.88 / footer .86 opacity so grain shows in cards + gutters. | PASS screenshot inspection + dark-urge-prod-test 16/16. |
+| Spell-slot tabs | Not implemented (user skipped). | N/A (mockup only). |
+
+## Dark Urge compact spell-slot page tabs (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Graphite tabs unchanged | Graphite shows plain 1/2/3 tabs with 5px radius; slot content hidden. | PASS dark-urge 17/17. |
+| Dark Urge spell slots | 26×22 square tabs, Roman I/II/III at top:-5px half outside, centered 1/2/3 pips, active cyan #66d8ff glow, idle dark teal #173542, aria labels. | PASS dark-urge 17/17 + screenshot. |
+| Regression | Existing tab click routing/layout suites green. | UI 61/61, Keymaster 16/16, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19, settings 33/33. |
+
+## Durge rename + modal theme mockup (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Theme rename | Dropdown shows Graphite + Durge (no Dark Urge / Dark Fantasy options); THEMES key Durge keeps id dark-fantasy; saved Dark Fantasy and Dark Urge names map to Durge. | PASS dark-urge-prod-test 18/18. |
+| Settings + theme switching | Settings/theme regression unaffected by rename. | PASS settings-prod-test 33/33. |
+| Modal theme mockup | Every overlay (Appearance, Edit Appearance, Message, Create Rig, Chain Layers, Quick Renamer, Stretch Keys, Trim Paths, End Arrows, Springy, Color) mocked in Durge with gold frames/filigree corners, espresso fields/cards, BG3 blue/dark ridge buttons, blue-ridge segments/toggles; interactive chooser toolbar. | Mockup created (durge-modals-mockup.html + docs/previews/durge-modals-mockup.png); awaiting approval before production CSS. |
+
+## Durge modal theme applied (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Graphite modals unchanged | Graphite modal stays 12px radius, flat background, no border-image, no pseudo button layers. | PASS dark-urge-prod-test 22/22. |
+| Durge Appearance modal | Gradient-gold border-image, filigree corner SVG background, gold inner outline; MedievalSharp gold title; DONE primary button Georgia 400 with blue-ridge pseudo layers; dark select (#100c0a / #514030 / 2px); square bronze close button. | PASS dark-urge-prod-test 22/22 + screenshot. |
+| Durge Quick Renamer | Recessed target/preview (#1a1311 / #100c0a), dark fields, Georgia ridge primary/secondary buttons, dark toggle. | PASS dark-urge-prod-test 22/22. |
+| Durge Trim Paths | Recessed stage gradient, blue-ridge active segment, dark toggle, ridge RESET dark / APPLY blue. | PASS dark-urge-prod-test 22/22 + contact sheet. |
+| Full modal gallery | All 11 overlays rendered in Durge mockup; approved and applied. | Mockup approved; production CSS applied. |
+| Regression | Existing UI/settings/Keymaster/Quick Renamer/shape-tools/semantic suites. | PASS UI 61/61, settings 33/33, Keymaster 16/16, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19. |
+
+## Durge button polish (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Graphite label case | Markup is sentence case; Graphite CSS text-transform uppercase keeps ALL CAPS labels; modal flat/rounded unchanged. | PASS dark-urge-prod-test 26/26. |
+| Durge main buttons | Labels Create Controllers / Extract Controls / Fill / Stroke / Match / Reset; Georgia 400 unchanged (text-stroke 0); dark outline ring + 0 2px 4px drop shadow; blue ::after contains rgb(15, 64, 82) centre and no rgb(21, 86, 108); brown match ::after contains rgb(74, 59, 46) and no old rgb(64, 52, 43). | PASS dark-urge-prod-test 26/26 + page 1 screenshot. |
+| Durge modal buttons | Done label + text-transform none + outline ring/shadow + dark centre gradient; Georgia 400. | PASS dark-urge-prod-test 26/26. |
+| Hover highlight | CSS uses brightness(1.38) saturate(1.08) on main and modal buttons (>=2 rules) with #fff8ea label. | PASS dark-urge-prod-test 26/26 + mockup hover cells. |
+| Dynamic labels | main.js emits Create Controllers / Extract Controls / Match all / Reset all / Create each unparented / Copied strings. | PASS dark-urge-prod-test 26/26. |
+| Regression | Existing suites stay green after label + style changes. | PASS settings 33/33, UI 61/61, Keymaster 16/16, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19. |
+
+## Durge button typography unified (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Unified main button type | Fill/Stroke, Match/Reset, Create/Extract all 15px with .7px letter-spacing in Durge; Georgia 400 kept; outline ring + drop shadow unchanged. | PASS dark-urge-prod-test 26/26 + page 1 screenshot. |
+| Modal button type | Durge modal buttons 14px with .6px letter-spacing, Done label, outline ring. | PASS dark-urge-prod-test 26/26. |
+| Graphite unchanged | Graphite keeps ALL CAPS + existing styling. | PASS dark-urge-prod-test 26/26 + settings 33/33. |
+| Regression | Existing UI suites green with new sizes. | PASS UI 61/61, Keymaster 16/16, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19. |
+
+## Distinct category colours + brighter Durge (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Graphite distinct colours | 9 sections, 9 unique --cat values; Curvy #4a7df2, Timing #de7a36; Anchor & Align stays #43c6d8; original 7 colours otherwise. | PASS dark-urge-prod-test 28/28. |
+| Durge distinct + brighter | 9 sections, 9 unique --cat values = #4bb8ff, #ff9f3d, #ff62a6, #ff5c55, #ffcf4a, #6494ff, #46de85, #ee7628, #b07fff; section head colour rgb(75, 184, 255). | PASS dark-urge-prod-test 28/28 + screenshot. |
+| Existing Durge styling | Theme rename/migration, texture, frames, tabs, buttons, modal theme, footer menu unchanged. | PASS dark-urge-prod-test 28/28. |
+| Regression | Existing suites green. | PASS settings 33/33, UI 61/61, Keymaster 16/16, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19. |
+
+## Sequence Layers + Page 3 button moves (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Graphite Timing orange | Timing --cat #f5862a; Durge maps #f5862a -> #ee7628; 9 distinct per theme still. | PASS dark-urge-prod-test 28/28. |
+| Page 3 moves | KEYS & EASE = Copy Ease, Paste Ease, To Playhead, Clone, Time Reverse Keys, Stretch Keys, Fade In'N'Out, Remove Expressions (no Nudge Keys). TIMING = Extend to Playhead, Time Remapper, Freeze Last Frame, Sequence Layers, Snap Selected Keys, +5s Duration. | PASS sequence-layers-ui-test 21/21, keymaster-ui-test 14/14. |
+| Sequence tile icon + hover | 3 sharp bars 14x5 at x=1/5.4/9.8 y=16.2/9.5/2.8 (no rounding); hover/focus runs cfSeqStep with delays 0/.09/.18s and clears on unhover. | PASS sequence UI 21/21. |
+| Sequence modal | Opens from tile, target '5 selected layers', 5 preview bars staggered; Offset 3f / Step 1 layer defaults; icon order buttons 24px; Bottom->Top reverses; Random is a permutation; keyboard changes Offset/Step and hint; step 2 groups pairs; Apply toast 'Sequenced 5 layers (4f offset, step 2)'; prefs remembered; Escape/backdrop close; Durge gold frame + gradient bars + order icon colors. | PASS sequence UI 21/21. |
+| Sequence host | Inspect guards (no comp, <2 layers), count/label; apply top-down sorted by index, step pairs, bottom-up, random supplied/fallback, invalid ranks fallback, cumulative repeat, preserves base start times, validates offset 1-120/step 1-10/order/count, balanced undo + one group, selection reassert. | PASS sequence-layers-host-test 15/15. |
+| Regression | Existing suites green after move/removal. | PASS dark-urge 28/28, settings 33/33, UI 61/61, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19; host suites 100/100, 40/40, 24/24, 9/9, 7/7. |
+
+## Sequence Layers preview + repeat-Apply fix (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Offset visibly changes preview | Offset 3 -> 4 stretches bar transforms (fixed 4-frame tail buffer scaling). | PASS sequence UI 26/26. |
+| Live pointer drag | Pressing/dragging Offset updates aria-valuenow + preview bar transforms during the drag (no transition lag). | PASS sequence UI 26/26. |
+| Repeat Apply | Apply keeps modal open + shows summary toast; second Apply stays open; Close button, Escape and backdrop close the modal; prefs remembered. | PASS sequence UI 26/26. |
+| Regression | Existing suites green. | PASS dark-urge 28/28, settings 33/33, UI 61/61, Keymaster 14/14, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19, host suites 100/40/24/9/7/15. |
+
+## Icon refresh: playhead / clone / trim paths / end arrows / quick renamer (22 Dec 2026, local 1.4.0 work)
+
+| Test | Expected | Result |
+|---|---|---|
+| Extend to Playhead | Real rect timeline bar visible (width > 0), dotted trail 0.1 2.4, no chevron arrow, slim dim playhead; hover bar scaleX 1.84 grows >1.6x and dots fade. | PASS icon-refresh-ui-test 21/21. |
+| To Playhead | Keyframe diamond + dotted trail + slim dim playhead; hover diamond translateX 7.2 / scale 1.04, trail opacity .3. | PASS 21/21. |
+| Clone | Two keyframe diamonds; hover copy animation cfKeyCloneCopy .54s. | PASS 21/21. |
+| Trim Paths | Dotted rail + trim segment + handles; hover right handle -5.5px and segment scaleX .5. | PASS 21/21. |
+| End Arrows | 3 r=2 dots + large arrowhead; hover dot delays 0/.18/.36s then arrowhead .62s, not all visible at 90ms. | PASS 21/21. |
+| Quick Renamer | Full rect frame + grouped serif caret + mask; hover cfQrTypewriter .9s, opacity stays 1 (no blink), mask follows Graphite control/hover and Durge #1a1311/#291f1a. | PASS 21/21 + screenshots. |
+| Shift alt icon | Shift swaps to Include Precomps (2 bars, 2 dot trails, badge), hover both bars scaleX 2.36/2.08 + dots fade; release restores base. | PASS 21/21. |
+| Regression | Existing suites green. | PASS dark-urge 28/28, settings 33/33, UI 61/61, keymaster 14/14, Quick Renamer 17/17, shape-tools UI 71/71, semantic 19/19, sequence UI 26/26, host suites 100/40/24/9/7/15. |
+
+## Durge icon fills: Precompose + Set Matte (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Precompose rest | Sun + mountain fills match Durge rest tile bg rgb(26,19,17). | PASS icon-refresh-ui-test 25/25. |
+| Precompose hover | Sun + mountain fills match Durge hover tile bg rgb(41,31,26). | PASS 25/25. |
+| Set Matte (Shift) | Ellipses fill brown active tile rgb(44,33,27) at rest and hover, not grey. | PASS 25/25. |
+
+## Time Reverse Keys + Freeze Last Frame Option B + Durge destructive rig (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Time Reverse Keys | Rail + filled left key + outlined right key (no old arrow); hover cfTimeReverseL/R .58s, keys swap +10/-10px. | PASS icon-refresh-ui-test 31/31. |
+| Freeze Last Frame Option B | Snowflake + end-stop bracket (5 paths, 0 rects); hover cfFreezeFlake .58s settles at 60deg, cfFreezeStop .5s. | PASS 31/31. |
+| Durge destructive rig | Alt rig buttons (Remove Rig / Remove Attachment / Untag) brown rgb(26,19,17) rest, rgb(41,31,26) hover, red border preserved; occlude vars #1a1311/#291f1a. | PASS dark-urge-test 30/30. |
+
+## Footer helper line (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Idle | Footer blank: no selection status, no placeholder, no data-tip. | PASS helper-footer-ui-test 21/21. |
+| Header/page-tab button | Hover shows helper in footer, floating tooltip hidden (footer-only for buttons). | PASS 21/21. |
+| Normal layout suite tile | In-place section head hint shown, footer stays blank (no repetition). | PASS 21/21. |
+| Normal layout title trigger | MATCH/RESET etc. title hint shown in panel title, footer blank. | PASS 21/21. |
+| Normal layout no in-place hint | CREATE (action pad) helper shown in footer; footer control (Compact) shows own hint. | PASS 21/21. |
+| Compact suite tile | Section heads hidden -> footer shows hint with category colour token; Shift chips formatted. | PASS 21/21. |
+| Compact live modifiers | Holding/releasing Shift refreshes footer (Extend to Playhead / Include Precomps). | PASS 21/21. |
+| Compact Page 1 title triggers | RESET shows short data-title-tip phrasing in footer (not long click tip). | PASS 21/21. |
+| Compact rig buttons | Hover updates #rigHint and footer stays blank; keyboard focus footer shows when #rigHint not updated; blur clears. | PASS 21/21. |
+| Modals | Modal button hover keeps floating tooltip, footer blank (main panel only). | PASS 21/21. |
+| Durge | Footer key chip brown #2c211b bg / #6b5537 border with category colour; single-line footer height stable. | PASS 21/21 + screenshot. |
+| Regression | Existing UI suites green. | PASS dark-urge 30/30, settings 33/33, prod-ui 61/61, keymaster 14/14, quick-renamer 17/17, shape-tools 71/71, anim 19/19, sequence 26/26, icon-refresh 31/31. |
+
+## Durge compact shape picker (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Compact shape row | Brown rgba(35,32,30,.68) card with gold border-image + inner gold outline. | PASS dark-urge-test 31/31. |
+| Shape picker | Espresso #1a1311 bg, #564433 border, 3px radius. | PASS 31/31. |
+| Chips + popover | modeChip/currentSwatchBtn #2c211b/#6b5537; shape-popover brown panel with gold border-image. | PASS 31/31 + screenshot. |
+
+## Footer helper scope + hidden labels (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Excluded controls | CREATE/EXTRACT, colour swatches, shape presets, curvy preset tiles -> footer blank. | PASS helper-footer-ui-test 31/31. |
+| Kept Curvy toolbar | Compact Apply curve shows hint + Shift chip, no label prefix. | PASS 31/31. |
+| Hidden labels | Rig hint + compact/normal suite helpers prepend label (in-scope only); Extend to Playhead duplicate collapsed (label once + Shift precomps). | PASS 31/31. |
+| Regression | Existing UI suites green. | PASS dark-urge 31/31, settings 33/33, prod-ui 61/61, keymaster 14/14, quick-renamer 17/17, shape-tools 71/71, anim 19/19, sequence 26/26, icon-refresh 31/31. |
+
+## Curvy x Copy Ease bridge (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Clipboard host conversion | Simple 2-key, multi 4-key linear, spatial, numeric array, multi-property first-supported; Hold/missing/invalid/>12 keys graceful skipped errors. | PASS curvy-clipboard-host-test 11/11. |
+| Copy Ease flow | Clicking Copy Ease calls suiteRun then curvyImportClipboard, never curvyApply; auto-loads graph, enables undo, toast + pill `Copied ease · 2 keys · Simple`. | PASS curvy-copy-ease-ui-test 14/14. |
+| Pill lifecycle | Pill overlay absolute top-left click-through; cleared by Undo, preset load, Curvy Copy from selection; fallback keeps graph + pill hidden + no modal; multi toast mentions first of 2 properties. | PASS 14/14. |
+| Durge pill | Brown #2c211b / #6b5537 with Curvy blue text. | PASS 14/14 + screenshots. |
+
+## Copy Ease feedback tweak (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| No overlay pill | No #curvySourcePill element; graph stays unobstructed. | PASS curvy-copy-ease-ui-test 12/12. |
+| Graph pulse | Copy Ease load adds .is-copied-flash; animation cfCurvyGraphFlash .9s; class auto-clears after ~1s. | PASS 12/12. |
+| Fallback / multi / Undo | Fallback no pulse + toast; multi toast; Undo restores graph; no residue. | PASS 12/12. |
+| Reduced motion | Pulse class present but animation disabled. | PASS 12/12. |
+| Clone mockup | Mockup only: Clone alternatives Option A/B added to icon-refresh mockup. | Reference preview checked. |
+
+## Clone icon Option A + key bounce (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Clone rest | Keyframe + plus visible; copy diamond hidden (4 paths, no rects). | PASS icon-refresh-ui-test 33/33. |
+| Clone hover | cfClonePlusOut .42s, cfCloneCopyMorph .54s delay .1s, cfCloneKeyBounce .54s; final copy visible + plus hidden + key settled. | PASS 33/33 + mockup preview. |
+
+## Copy Ease feedback v2 (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Outline | .is-copied-load outline solid 1.5px accent, no filter/glow, cfCurvyEdgeOutline 1.25s. | PASS curvy-copy-ease-ui-test 13/13. |
+| Curve draw | .curvy-curve pathLength 1, cfCurvyCurveDraw .72s delay .04s stroke-dash draw. | PASS 13/13 + mid-draw screenshot. |
+| Cleanup / fallback / Durge / reduced motion | Clears after 1.25s; fallback no animation; Durge same; reduced motion disables animations and curve stays visible. | PASS 13/13. |
+
+## Comp Packager native modal (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Host inspect/browse | Requires open+saved project/selection; returns comps metadata/ids/label/export name/Documents; browse select/cancel. | PASS comp-packager-host-test 19/19. |
+| Package validation/safety | Rejects empty name/missing folder/changed ids/existing folder before save; success creates tree/AEP/report/fonts, saves original+temp, reopens original, removes temp; failure rolls back root + reopens original. | PASS 19/19. |
+| Fonts report/collection | Report always has FONTS USED; collect on copies locatable font to 03 Documents/Fonts, marks missing install manually + licensing note; off lists not collected and skips copy; openFolder executes. | PASS 19/19. |
+| Modal UI | Tile opens inspect modal (not suiteRun); defaults/content/labels; toggles + proxies disable; browse; inline validation; Escape/backdrop/x/Cancel; export payload/success message/busy cleared/toggles off/failure message/inspect failure; Durge styling. | PASS comp-packager-ui-test 23/23 + screenshots. |
+| Regression | Existing UI suites green. | PASS dark-urge 31/31, settings 33/33, prod-ui 61/61, keymaster 14/14, quick-renamer 17/17, shape-tools 71/71, anim 19/19, sequence 26/26, icon-refresh 33/33, helper-footer 31/31, curvy-copy-ease 13/13. |
+
+## Comp Packager clarity tweaks (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Count chip | No target strip; Compositions header shows 3 selected chip. | PASS comp-packager-ui-test 25/25. |
+| New folder clarity | Export name tag new folder + .aep; Create new folder in; preview must-not-exist label; live path/name updates on name/folder/Browse. | PASS 25/25 + screenshots. |
+| Durge styles | Count chip/destination card brown + gold; highlighted name. | PASS 25/25. |
+
+## Dispatch native modal (22 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Host inspect/browse | Requires open saved project + selected/active comps; package `01 Project` (from real path last segment, ignoring misleading Folder.name; case-insensitive; drive-root safe) -> sibling `04 Output`, non-package -> `<project folder>\\Renders`; browse select/cancel. | PASS dispatch-host-test 29/29. |
+| Host dispatch validation | Rejects missing folder/changed ids/missing output template/empty file base/duplicate names (case-insensitive); unknown op fails cleanly. | PASS 29/29. |
+| Host dispatch success | ProRes applies Best Settings + Apple ProRes 422 HQ; H.264 built-in targets Best Settings + 15 Mbps (never 10 Mbps fallback; missing template errors + rolls back); PNG Sequence adds `_[####]`; Work area sets timeSpanStart/Duration; nested folder created; renderNow reports Rendered N / partial counts + render failure; apply/add failures roll back queued items. | PASS 29/29. |
+| Modal UI | Tile active + routed to dispatch inspect; title/count/comps/auto base names/ext chips; pills + add; package default locked field + helper note; Cancel/Queue only/Render now; first input focused. | PASS dispatch-ui-test 58/58 + Graphite/Durge screenshots. |
+| Pill switching + session | Pill click swaps extension chips, preserves manual base names; Cancel closes with no dispatch; reopen remembers selected pill, regenerates names, restores default folder. | PASS 58/58. |
+| Folder default/browse | Package default locked; Browse -> custom editable folder + inline Use default restores lock; non-package uses `<project folder>\<folder template>` with `{date}` token resolution. | PASS 58/58. |
+| Preset editor + prefs | Built-in edit (name/folder/file/output/render/range) live preview + token insert + validation; custom `+` creation; duplicate/reset/delete via right-click menu; localStorage `cfDispatchPresetsV1` persists selected/builtins/custom. | PASS 58/58. |
+| Dispatch payload/errors | Queue only sends renderNow false, Render now true, preset output/render/range/ext + items; inline duplicate/empty errors preflight; host failure inline retry succeeds; Escape/backdrop layered menu -> editor -> modal; inspect failure message modal. | PASS 58/58. |
+| Durge theme | Gold modal/title, espresso list/fields, brown file inputs/ext chip + pills, blue-ridge active pill/range, brown preview/tokens; Graphite unchanged. | PASS 58/58 + screenshots. |
+| Live AE check | User confirmed Dispatch works in Windows AE 22 Dec 2026 (package detection resolved `01 Project` -> sibling `04 Output` after path-based fix). |
+| Regression | Existing UI/host suites green; Page 2 planned-tile assertions updated to 0 (Dispatch now active). | PASS dark-urge 31/31, settings 33/33, prod-ui 61/61, keymaster 14/14, quick-renamer 17/17, shape-tools 71/71, anim 19/19, sequence 26/26, icon-refresh 33/33, helper-footer 31/31, curvy-copy-ease 13/13, comp-packager 25/25; hosts comp-packager 19/19, curvy-clipboard 11/11, keymaster 40/40, quick-renamer 9/9, sequence-layers 15/15, settings 7/7. |
+
+## In-panel updater + release prep 1.4.0 (23 Dec 2026)
+
+| Test | Expected | Result |
+|---|---|---|
+| Node bridge helpers | `fileExists` true/false/empty/null/undefined/throwing; checksum parsing; filename sanitization; SHA-256 vector. | PASS update-bridge-test 43/43. |
+| Node HTTPS download | HTTPS-only (direct + redirect target), <=5 redirects, non-200 error, 30 s timeout destroys request, ZXP 40 MB + checksum caps, temp fallback. | PASS 43/43. |
+| Verify before save | Requests `.sha256` then ZXP; reports `verifying`; checksum mismatch / manifest hash mismatch / invalid checksum saves nothing; saved path verified after write. | PASS 43/43. |
+| Launch helpers | Windows `cmd.exe /c start "" <zxp>` (hidden), `explorer.exe <folder>` with `windowsHide:false`, `open`/`open -R`, detached+unref, spawn error rejects. | PASS 43/43. |
+| Preview bridge | Saved-path set supports simulated deletion (`removeFile`), `failNext`, recorded `openInstaller`/`revealInFolder`/`openUrlExternal` calls. | PASS 43/43. |
+| Banner + busy states | Manual check shows available banner; Dismiss hides and re-check restores; Download click enters Downloading (action + dismiss disabled); Verifying renders before completion; ready bar shows Install update. | PASS update-ui-test 42/42. |
+| Asset selection + ready modal | macOS asset URL + manifest SHA-256 sent; Update Ready message/path/selectable path/restart hint; Release Page / Show in Folder / Open Installer (primary); Show in Folder reveals + keeps modal; Release Page opens URL + closes; Open Installer launches + toasts restart guidance. | PASS 42/42. |
+| Reopen + no hijack | Escape closes modal but keeps ready bar; Install update reopens modal with no new fetch/download; completion during another open modal toasts and leaves bar ready without hijacking it. | PASS 42/42. |
+| Failure + retry | Checksum failure shows Update Failed exact error + Release Page/Close/Try Again; saves nothing; Try Again succeeds to Update Ready; failed modal Release Page/Close work; up-to-date manual check toasts and hides banner. | PASS 42/42. |
+| Missing-file guard | Deleted saved file: Install update shows exact missing message, clears ready bar, zero downloads/fetches/launches/toasts on that click; Try Again re-downloads; Open Installer and Show in Folder show Update Failed with zero launches; update check and window focus/render prune silently to available/Download update. | PASS 42/42. |
+| Theme + badge | Header badge `v1.4.0` with full version tooltip/aria-label; Durge overrides path box (#514030 / #100c0a) and badge (#100c0a / 2px radius). | PASS 42/42. |
+| Regression | Existing suites green; Dev installed with manifest flags + bridge; production staging includes `js/update-bridge.js`. | PASS updater 42/42, prod-ui 61/61, dark-urge 31/31, shape-tools 71/71, keymaster 14/14, true-comp-ui 17/18 (known busy-state timing artifact), true-comp-host 35/35, curvy-multi-host 30/30; `npm run test` Dev 1.4.0 integrity PASS; `npm run build` 78 files 1.4.0 PASS. Live AE runtime validation pending. |

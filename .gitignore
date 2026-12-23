@@ -20,6 +20,7 @@ tools/.cache/
 
 # Local design previews
 docs/previews/
+*-mockup.html
 
 # Text handoff bundles and backups
 handoff/

@@ -5267,6 +5267,1040 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
         return { summary: what + " set on " + layers + " layer" + (layers === 1 ? "" : "s") };
     }
 
+    /* ============================================================================
+       KEYMASTER tools
+       To Playhead / Clone / Nudge Keys: move, clone or shift selected keyframes.
+       Stretch Keys: live anchored-at-start stretch preview slider.
+       ========================================================================== */
+
+    var CF_KM_PREVIEW = null;
+
+    function cfKmSortNumbers(list) {
+        var i, j, tmp;
+        for (i = 0; i < list.length; i++) {
+            for (j = i + 1; j < list.length; j++) {
+                if (list[j] < list[i]) {
+                    tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+                }
+            }
+        }
+        return list;
+    }
+
+    function cfKmIsKeyedProperty(prop) {
+        try {
+            if (!prop) return false;
+            if (prop.propertyType !== PropertyType.PROPERTY) return false;
+            if (typeof prop.numKeys !== "number" || prop.numKeys < 1) return false;
+            return true;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function cfKmSelectedIndices(prop) {
+        var out = [], seen = {}, i, idx, sel = null, n = 0;
+        try { sel = prop.selectedKeys; } catch (e1) { sel = null; }
+        if (sel && sel.length) {
+            for (i = 0; i < sel.length; i++) {
+                idx = parseInt(sel[i], 10);
+                if (!isNaN(idx) && idx >= 1 && idx <= prop.numKeys && !seen[idx]) {
+                    seen[idx] = true;
+                    out.push(idx);
+                }
+            }
+        }
+        if (!out.length) {
+            try {
+                n = prop.numKeys;
+                for (i = 1; i <= n; i++) {
+                    var isSel = false;
+                    try { isSel = prop.keySelected(i) === true; } catch (e2) { isSel = false; }
+                    if (isSel) out.push(i);
+                }
+            } catch (e3) {}
+        }
+        return cfKmSortNumbers(out);
+    }
+
+    function cfKmScanGroup(group, out, depth) {
+        if (!group || depth > 14) return;
+        var count = 0, i;
+        try { count = group.numProperties || 0; } catch (e0) { count = 0; }
+        for (i = 1; i <= count; i++) {
+            var item = null;
+            try { item = group.property(i); } catch (e1) { item = null; }
+            if (!item) continue;
+            try {
+                if (item.propertyType === PropertyType.PROPERTY) {
+                    if (cfKmIsKeyedProperty(item)) {
+                        var idx = cfKmSelectedIndices(item);
+                        if (idx.length) out.push({ prop: item, indices: idx });
+                    }
+                } else {
+                    cfKmScanGroup(item, out, depth + 1);
+                }
+            } catch (e2) {}
+        }
+    }
+
+    function cfKmContainsProp(list, prop) {
+        var i;
+        for (i = 0; i < list.length; i++) {
+            if (list[i].prop === prop) return true;
+        }
+        return false;
+    }
+
+    function cfKmCollectSelected(comp) {
+        var out = [], i;
+        try {
+            var layers = comp.selectedLayers;
+            for (i = 0; i < layers.length; i++) {
+                cfKmScanGroup(layers[i], out, 0);
+            }
+        } catch (eLayers) {}
+        try {
+            var props = comp.selectedProperties;
+            for (i = 0; i < props.length; i++) {
+                var prop = props[i];
+                if (!cfKmIsKeyedProperty(prop)) continue;
+                if (cfKmContainsProp(out, prop)) continue;
+                var idx = cfKmSelectedIndices(prop);
+                if (idx.length) out.push({ prop: prop, indices: idx });
+            }
+        } catch (eProps) {}
+        return out;
+    }
+
+    function cfKmCaptureLayerSelection(comp) {
+        var out = [], i;
+        try {
+            var layers = comp.selectedLayers;
+            for (i = 0; i < layers.length; i++) out.push(layers[i]);
+        } catch (e) {}
+        return out;
+    }
+
+    function cfKmCaptureKey(prop, index) {
+        var key = {
+            oldTime: 0,
+            value: null,
+            inInterp: null,
+            outInterp: null,
+            hasInterp: false,
+            inEase: null,
+            outEase: null,
+            hasEase: false,
+            tempCont: false,
+            hasTempCont: false,
+            tempAuto: false,
+            hasTempAuto: false,
+            spatial: false,
+            inTan: null,
+            outTan: null,
+            spCont: false,
+            hasSpCont: false,
+            spAuto: false,
+            hasSpAuto: false,
+            roving: false,
+            label: -1
+        };
+        try { key.oldTime = prop.keyTime(index); } catch (eT) {}
+        try { key.value = prop.keyValue(index); } catch (eV) {}
+        try {
+            key.inInterp = prop.keyInInterpolationType(index);
+            key.outInterp = prop.keyOutInterpolationType(index);
+            key.hasInterp = true;
+        } catch (eI) {}
+        try {
+            key.inEase = prop.keyInTemporalEase(index);
+            key.outEase = prop.keyOutTemporalEase(index);
+            key.hasEase = true;
+        } catch (eE) {}
+        try {
+            key.tempCont = prop.keyTemporalContinuous(index);
+            key.hasTempCont = true;
+        } catch (eC) {}
+        try {
+            key.tempAuto = prop.keyTemporalAutoBezier(index);
+            key.hasTempAuto = true;
+        } catch (eA) {}
+        try {
+            key.spatial = (prop.propertyValueType === PropertyValueType.TwoD_SPATIAL || prop.propertyValueType === PropertyValueType.ThreeD_SPATIAL);
+        } catch (eS) {}
+        if (key.spatial) {
+            try { key.inTan = prop.keyInSpatialTangent(index); } catch (eT1) {}
+            try { key.outTan = prop.keyOutSpatialTangent(index); } catch (eT2) {}
+            try { key.spCont = prop.keySpatialContinuous(index); key.hasSpCont = true; } catch (eS1) {}
+            try { key.spAuto = prop.keySpatialAutoBezier(index); key.hasSpAuto = true; } catch (eS2) {}
+            try { key.roving = prop.keyRoving(index) === true; } catch (eR) {}
+        }
+        try {
+            if (typeof prop.keyLabel === "function") {
+                var lbl = prop.keyLabel(index);
+                if (typeof lbl === "number" && lbl >= 0) key.label = lbl;
+            }
+        } catch (eL) {}
+        return key;
+    }
+
+    function cfKmCloneKey(key, newTime) {
+        return {
+            oldTime: key.oldTime,
+            newTime: newTime,
+            value: key.value,
+            inInterp: key.inInterp,
+            outInterp: key.outInterp,
+            hasInterp: key.hasInterp,
+            inEase: key.inEase,
+            outEase: key.outEase,
+            hasEase: key.hasEase,
+            tempCont: key.tempCont,
+            hasTempCont: key.hasTempCont,
+            tempAuto: key.tempAuto,
+            hasTempAuto: key.hasTempAuto,
+            spatial: key.spatial,
+            inTan: key.inTan,
+            outTan: key.outTan,
+            spCont: key.spCont,
+            hasSpCont: key.hasSpCont,
+            spAuto: key.spAuto,
+            hasSpAuto: key.hasSpAuto,
+            roving: key.roving,
+            label: key.label
+        };
+    }
+
+    function cfKmRemoveKeys(prop, indices) {
+        var i;
+        for (i = indices.length - 1; i >= 0; i--) {
+            prop.removeKey(indices[i]);
+        }
+    }
+
+    function cfKmInsertKey(prop, key, newTime) {
+        var idx = prop.addKey(newTime);
+        try { prop.setValueAtKey(idx, key.value); } catch (eV) {}
+        try {
+            if (key.hasInterp && key.inInterp !== null && key.outInterp !== null) {
+                prop.setInterpolationTypeAtKey(idx, key.inInterp, key.outInterp);
+            }
+        } catch (eI) {}
+        try {
+            if (key.hasEase && key.inEase && key.outEase) {
+                prop.setTemporalEaseAtKey(idx, key.inEase, key.outEase);
+            }
+        } catch (eE) {}
+        try {
+            if (key.hasTempCont) prop.setTemporalContinuousAtKey(idx, key.tempCont);
+        } catch (eC) {}
+        try {
+            if (key.hasTempAuto) prop.setTemporalAutoBezierAtKey(idx, key.tempAuto);
+        } catch (eA) {}
+        if (key.spatial) {
+            try {
+                if (key.inTan && key.outTan) prop.setSpatialTangentsAtKey(idx, key.inTan, key.outTan);
+            } catch (eT) {}
+            try {
+                if (key.hasSpCont) prop.setSpatialContinuousAtKey(idx, key.spCont);
+            } catch (eS) {}
+            try {
+                if (key.hasSpAuto) prop.setSpatialAutoBezierAtKey(idx, key.spAuto);
+            } catch (eSA) {}
+        }
+        try {
+            if (key.label >= 0 && typeof prop.setLabelAtKey === "function") prop.setLabelAtKey(idx, key.label);
+        } catch (eL) {}
+        try { prop.setSelectedAtKey(idx, true); } catch (eSel) {}
+        return idx;
+    }
+
+    function cfKmRestoreRoving(prop, keys) {
+        var i;
+        for (i = 0; i < keys.length; i++) {
+            if (!keys[i].spatial || !keys[i].roving) continue;
+            try {
+                var t = keys[i].newTime !== undefined ? keys[i].newTime : keys[i].oldTime;
+                var idx = prop.nearestKeyIndex(t);
+                try { prop.setRovingAtKey(idx, true); } catch (rErr) {}
+            } catch (eR) {}
+        }
+    }
+
+    function cfKmSelectedRange(ops) {
+        var minT = Infinity, maxT = -Infinity, i, k;
+        for (i = 0; i < ops.length; i++) {
+            var op = ops[i];
+            for (k = 0; k < op.indices.length; k++) {
+                try {
+                    var t = op.prop.keyTime(op.indices[k]);
+                    if (t < minT) minT = t;
+                    if (t > maxT) maxT = t;
+                } catch (eT) {}
+            }
+        }
+        if (minT === Infinity) return null;
+        return { min: minT, max: maxT };
+    }
+
+    function cfKmBuildShiftSnaps(ops, delta) {
+        var snaps = [], i, k;
+        for (i = 0; i < ops.length; i++) {
+            var op = ops[i];
+            var snap = { prop: op.prop, indices: op.indices.slice(0), keys: [] };
+            for (k = 0; k < op.indices.length; k++) {
+                var key = cfKmCaptureKey(op.prop, op.indices[k]);
+                key.newTime = key.oldTime + delta;
+                snap.keys.push(key);
+            }
+            snaps.push(snap);
+        }
+        return snaps;
+    }
+
+    function cfKmBuildStretchSnaps(ops, anchorTime, factor) {
+        var snaps = [], i, k;
+        for (i = 0; i < ops.length; i++) {
+            var op = ops[i];
+            var snap = { prop: op.prop, indices: op.indices.slice(0), keys: [] };
+            for (k = 0; k < op.indices.length; k++) {
+                var key = cfKmCaptureKey(op.prop, op.indices[k]);
+                key.newTime = anchorTime + (key.oldTime - anchorTime) * factor;
+                snap.keys.push(key);
+            }
+            snaps.push(snap);
+        }
+        return snaps;
+    }
+
+    function cfKmBuildStretchSnapsFromOriginals(origSnaps, anchorTime, factor) {
+        var snaps = [], i, k;
+        for (i = 0; i < origSnaps.length; i++) {
+            var orig = origSnaps[i];
+            var snap = { prop: orig.prop, indices: orig.indices.slice(0), keys: [] };
+            for (k = 0; k < orig.keys.length; k++) {
+                var key = cfKmCloneKey(orig.keys[k], anchorTime + (orig.keys[k].oldTime - anchorTime) * factor);
+                snap.keys.push(key);
+            }
+            snaps.push(snap);
+        }
+        return snaps;
+    }
+
+    function cfKmCheckSnaps(snaps, removeSelected, frameDuration, what) {
+        var eps = frameDuration * 0.01;
+        var i, j, k, t, list;
+        for (i = 0; i < snaps.length; i++) {
+            var snap = snaps[i];
+            var prop = snap.prop;
+            var removeMap = {};
+            if (removeSelected) {
+                for (k = 0; k < snap.indices.length; k++) removeMap[snap.indices[k]] = true;
+            }
+            list = [];
+            for (k = 0; k < snap.keys.length; k++) {
+                t = snap.keys[k].newTime;
+                if (t < -eps) return "That would place keyframes before time 0.";
+                if (t < 0) { t = 0; snap.keys[k].newTime = 0; }
+                list.push(t);
+            }
+            for (k = 0; k < list.length; k++) {
+                for (j = k + 1; j < list.length; j++) {
+                    if (Math.abs(list[k] - list[j]) < eps) {
+                        return "Two selected keyframes would land on the same time.";
+                    }
+                }
+            }
+            var num = 0;
+            try { num = prop.numKeys; } catch (eN) { num = 0; }
+            for (j = 1; j <= num; j++) {
+                if (removeSelected && removeMap[j]) continue;
+                var et = prop.keyTime(j);
+                for (k = 0; k < list.length; k++) {
+                    if (Math.abs(et - list[k]) < eps) {
+                        return what + " would overlap an existing keyframe. Move the playhead to an empty time and try again.";
+                    }
+                }
+            }
+        }
+        return "";
+    }
+
+    function cfKmPreserveSelection(layerRefs, snaps) {
+        var i, k, eps = 0.0001;
+        for (i = 0; i < layerRefs.length; i++) {
+            try { layerRefs[i].selected = true; } catch (eL) {}
+        }
+        for (i = 0; i < snaps.length; i++) {
+            var snap = snaps[i];
+            for (k = 0; k < snap.keys.length; k++) {
+                var key = snap.keys[k];
+                var t = key.newTime !== undefined ? key.newTime : key.oldTime;
+                try {
+                    var idx = snap.prop.nearestKeyIndex(t);
+                    if (idx >= 1 && Math.abs(snap.prop.keyTime(idx) - t) < eps) {
+                        snap.prop.setSelectedAtKey(idx, true);
+                    }
+                } catch (eK) {}
+            }
+        }
+    }
+
+    function cfKmRemoveKeyAtTime(prop, time, frameDuration) {
+        var eps = frameDuration * 0.01, idx = -1;
+        try { idx = prop.nearestKeyIndex(time); } catch (eN) { idx = -1; }
+        if (idx >= 1) {
+            try {
+                if (Math.abs(prop.keyTime(idx) - time) < eps) {
+                    prop.removeKey(idx);
+                    return true;
+                }
+            } catch (eR) {}
+        }
+        try {
+            for (var i = prop.numKeys; i >= 1; i--) {
+                if (Math.abs(prop.keyTime(i) - time) < eps) {
+                    prop.removeKey(i);
+                    return true;
+                }
+            }
+        } catch (eF) {}
+        return false;
+    }
+
+    function cfKmApplyMoveSnaps(comp, snaps, label, layerRefs) {
+        var undoOpen = false, i, k;
+        var fd = (comp && comp.frameDuration) || (1 / 30);
+        try {
+            app.beginUndoGroup(label);
+            undoOpen = true;
+            for (i = 0; i < snaps.length; i++) {
+                var snap = snaps[i];
+                for (k = 0; k < snap.keys.length; k++) {
+                    cfKmRemoveKeyAtTime(snap.prop, snap.keys[k].oldTime, fd);
+                }
+                for (k = 0; k < snap.keys.length; k++) {
+                    cfKmInsertKey(snap.prop, snap.keys[k], snap.keys[k].newTime);
+                }
+                cfKmRestoreRoving(snap.prop, snap.keys);
+            }
+        } finally {
+            if (undoOpen) {
+                try { app.endUndoGroup(); } catch (eEnd) {}
+            }
+        }
+        cfKmPreserveSelection(layerRefs, snaps);
+    }
+
+    function cfKmApplyCloneSnaps(comp, snaps, layerRefs) {
+        var undoOpen = false, i, k;
+        try {
+            app.beginUndoGroup("Clone Keys at Playhead");
+            undoOpen = true;
+            for (i = 0; i < snaps.length; i++) {
+                var snap = snaps[i];
+                var prop = snap.prop;
+                for (k = 0; k < snap.keys.length; k++) {
+                    cfKmInsertKey(prop, snap.keys[k], snap.keys[k].newTime);
+                }
+                cfKmRestoreRoving(prop, snap.keys);
+                for (k = 0; k < snap.keys.length; k++) {
+                    try {
+                        var oi = prop.nearestKeyIndex(snap.keys[k].oldTime);
+                        if (oi >= 1 && Math.abs(prop.keyTime(oi) - snap.keys[k].oldTime) < 0.0001) {
+                            prop.setSelectedAtKey(oi, false);
+                        }
+                    } catch (eO) {}
+                }
+            }
+        } finally {
+            if (undoOpen) {
+                try { app.endUndoGroup(); } catch (eEnd2) {}
+            }
+        }
+        cfKmPreserveSelection(layerRefs, snaps);
+    }
+
+    /* ---- Live stretch preview session ---- */
+
+    function cfKmRemoveKeysAtTimes(prop, times, frameDuration) {
+        var eps = frameDuration * 0.01, i, j;
+        var num = 0;
+        try { num = prop.numKeys; } catch (eN) { num = 0; }
+        for (i = num; i >= 1; i--) {
+            var t = prop.keyTime(i), hit = false;
+            for (j = 0; j < times.length; j++) {
+                if (Math.abs(t - times[j]) < eps) { hit = true; break; }
+            }
+            if (hit) {
+                try { prop.removeKey(i); } catch (eR) {}
+            }
+        }
+    }
+
+    function cfKmSessionRestoreOriginalRaw(session) {
+        if (!session) return;
+        if (!session.applied) {
+            session.percent = 100;
+            return;
+        }
+        var i, k, times;
+        if (session.currentSnaps) {
+            for (i = 0; i < session.currentSnaps.length; i++) {
+                var cur = session.currentSnaps[i];
+                times = [];
+                for (k = 0; k < cur.keys.length; k++) times.push(cur.keys[k].newTime);
+                cfKmRemoveKeysAtTimes(cur.prop, times, session.frameDuration);
+            }
+        }
+        for (i = 0; i < session.snaps.length; i++) {
+            var snap = session.snaps[i];
+            for (k = 0; k < snap.keys.length; k++) {
+                cfKmInsertKey(snap.prop, snap.keys[k], snap.keys[k].oldTime);
+            }
+            cfKmRestoreRoving(snap.prop, snap.keys);
+        }
+        session.applied = false;
+        session.currentSnaps = null;
+        session.percent = 100;
+        cfKmPreserveSelection(session.layers, session.snaps);
+    }
+
+    function cfKmSessionClear() {
+        CF_KM_PREVIEW = null;
+    }
+
+    function cfKmSessionRestoreAndClear(session) {
+        if (session) {
+            try { cfKmSessionRestoreOriginalRaw(session); } catch (e) {}
+        }
+        CF_KM_PREVIEW = null;
+    }
+
+    function cfKmRescaleSessionSnaps(currentSnaps, anchor, ratio) {
+        var out = [], i, k;
+        for (i = 0; i < currentSnaps.length; i++) {
+            var cur = currentSnaps[i];
+            var snap = { prop: cur.prop, indices: cur.indices ? cur.indices.slice(0) : [], keys: [] };
+            for (k = 0; k < cur.keys.length; k++) {
+                var key = cfKmCloneKey(cur.keys[k], anchor + (cur.keys[k].newTime - anchor) * ratio);
+                snap.keys.push(key);
+            }
+            out.push(snap);
+        }
+        return out;
+    }
+
+    function cfKmCheckIncrementalSnaps(snaps, skipTimesList, frameDuration, what) {
+        var eps = frameDuration * 0.01;
+        var i, j, k, t, list;
+        for (i = 0; i < snaps.length; i++) {
+            var snap = snaps[i];
+            var prop = snap.prop;
+            var skip = (skipTimesList && skipTimesList[i]) ? skipTimesList[i] : [];
+            list = [];
+            for (k = 0; k < snap.keys.length; k++) {
+                t = snap.keys[k].newTime;
+                if (t < -eps) return "That would place keyframes before time 0.";
+                if (t < 0) { t = 0; snap.keys[k].newTime = 0; }
+                list.push(t);
+            }
+            for (k = 0; k < list.length; k++) {
+                for (j = k + 1; j < list.length; j++) {
+                    if (Math.abs(list[k] - list[j]) < eps) {
+                        return "Two selected keyframes would land on the same time.";
+                    }
+                }
+            }
+            var num = 0;
+            try { num = prop.numKeys; } catch (eN) { num = 0; }
+            for (j = 1; j <= num; j++) {
+                var et = prop.keyTime(j), isSkipped = false;
+                for (k = 0; k < skip.length; k++) {
+                    if (Math.abs(et - skip[k]) < eps) { isSkipped = true; break; }
+                }
+                if (isSkipped) continue;
+                for (k = 0; k < list.length; k++) {
+                    if (Math.abs(et - list[k]) < eps) {
+                        return what + " would overlap an existing keyframe. Move the playhead to an empty time and try again.";
+                    }
+                }
+            }
+        }
+        return "";
+    }
+
+    /* Apply a stretch percent to the baseline original state. Leaves the
+       originals untouched when a collision/negative guard fails. */
+    function cfKmSessionTryApplyRaw(session, pct) {
+        if (pct === 100) {
+            session.percent = 100;
+            return "";
+        }
+        var factor = pct / 100;
+        var candidate = cfKmBuildStretchSnapsFromOriginals(session.snaps, session.range.min, factor);
+        var collision = cfKmCheckSnaps(candidate, true, session.frameDuration, "Stretch Keys");
+        if (collision) return collision;
+        var i, k;
+        for (i = 0; i < session.snaps.length; i++) {
+            var orig = session.snaps[i];
+            for (k = 0; k < orig.keys.length; k++) {
+                cfKmRemoveKeyAtTime(orig.prop, orig.keys[k].oldTime, session.frameDuration);
+            }
+            var cand = candidate[i];
+            for (k = 0; k < cand.keys.length; k++) {
+                cfKmInsertKey(orig.prop, cand.keys[k], cand.keys[k].newTime);
+            }
+            cfKmRestoreRoving(orig.prop, cand.keys);
+        }
+        session.applied = true;
+        session.currentSnaps = candidate;
+        session.percent = pct;
+        cfKmPreserveSelection(session.layers, candidate);
+        return "";
+    }
+
+    function cfKmSessionSetPercent(session, pct) {
+        var prev = session.percent;
+        if (Math.abs(prev - pct) < 0.0001 && session.applied === (pct !== 100)) return "";
+        if (!session.applied) {
+            if (pct === 100) { session.percent = 100; return ""; }
+            var err0 = cfKmSessionTryApplyRaw(session, pct);
+            if (err0) { session.percent = prev; return err0; }
+            session.percent = pct;
+            return "";
+        }
+        if (pct === 100) {
+            cfKmSessionRestoreOriginalRaw(session);
+            session.percent = 100;
+            return "";
+        }
+        // Incremental preview: rescale the currently stretched keys once
+        // instead of restoring originals and rebuilding (avoids extra flash).
+        var ratio = pct / prev;
+        var next = cfKmRescaleSessionSnaps(session.currentSnaps, session.range.min, ratio);
+        var skipTimes = [], i, k;
+        for (i = 0; i < session.currentSnaps.length; i++) {
+            var times = [];
+            for (k = 0; k < session.currentSnaps[i].keys.length; k++) {
+                times.push(session.currentSnaps[i].keys[k].newTime);
+            }
+            skipTimes.push(times);
+        }
+        var collision = cfKmCheckIncrementalSnaps(next, skipTimes, session.frameDuration, "Stretch Keys");
+        if (collision) { session.percent = prev; return collision; }
+        for (i = 0; i < session.currentSnaps.length; i++) {
+            var cur = session.currentSnaps[i];
+            cfKmRemoveKeysAtTimes(cur.prop, skipTimes[i], session.frameDuration);
+            var nextSnap = next[i];
+            for (k = 0; k < nextSnap.keys.length; k++) {
+                cfKmInsertKey(cur.prop, nextSnap.keys[k], nextSnap.keys[k].newTime);
+            }
+            cfKmRestoreRoving(cur.prop, nextSnap.keys);
+        }
+        session.applied = true;
+        session.currentSnaps = next;
+        session.percent = pct;
+        cfKmPreserveSelection(session.layers, next);
+        return "";
+    }
+
+    function cfKmNormalizePoints(snaps, range, frameDuration) {
+        var times = [], i, k;
+        for (i = 0; i < snaps.length; i++) {
+            for (k = 0; k < snaps[i].keys.length; k++) times.push(snaps[i].keys[k].oldTime);
+        }
+        times = cfKmSortNumbers(times);
+        var span = range.max - range.min;
+        var eps = frameDuration * 0.001;
+        var points = [], j, val, dup;
+        if (!(span > eps)) return [0];
+        for (i = 0; i < times.length; i++) {
+            val = (times[i] - range.min) / span;
+            if (val < 0) val = 0;
+            if (val > 1) val = 1;
+            dup = false;
+            for (j = 0; j < points.length; j++) {
+                if (Math.abs(points[j] - val) < 0.01) { dup = true; break; }
+            }
+            if (!dup) points.push(val);
+        }
+        // Guarantee both ends are present.
+        if (!points.length || points[0] > 0.01) points.unshift(0);
+        else points[0] = 0;
+        if (points[points.length - 1] < 0.99) points.push(1);
+        else points[points.length - 1] = 1;
+        // Keep the visual slider readable: sample down to at most 12 diamonds.
+        if (points.length > 12) {
+            var sampled = [], max = points.length - 1;
+            for (i = 0; i < 12; i++) {
+                sampled.push(points[Math.round(i * max / 11)]);
+            }
+            sampled[0] = 0;
+            sampled[sampled.length - 1] = 1;
+            points = sampled;
+        }
+        return points;
+    }
+
+    function cfKeymaster(p) {
+        var op = p && p.op ? String(p.op) : "";
+        if (!op) return cfSuiteFail("Unknown Keymaster action.", "Keymaster");
+
+        if (op === "stretchCancel") {
+            if (CF_KM_PREVIEW) cfKmSessionRestoreAndClear(CF_KM_PREVIEW);
+            return { summary: "" };
+        }
+
+        if (op === "stretchPreview") {
+            var sessionP = CF_KM_PREVIEW;
+            if (!sessionP) return cfSuiteFail("Stretch session is not active. Open Stretch Keys again.", "Keymaster");
+            var pctP = p && p.percent !== undefined ? parseFloat(p.percent) : NaN;
+            if (isNaN(pctP) || pctP < 25 || pctP > 400) {
+                return { keyStretch: { applied: false, percent: sessionP.percent, message: "Enter a stretch percentage between 25% and 400%." } };
+            }
+            pctP = Math.round(pctP);
+            var errP = "";
+            try {
+                errP = cfKmSessionSetPercent(sessionP, pctP);
+            } catch (previewErr) {
+                errP = "Stretch preview failed: " + String(previewErr);
+            }
+            return { keyStretch: { applied: !errP, percent: errP ? sessionP.percent : pctP, message: errP } };
+        }
+
+        if (op === "stretchCommit") {
+            var sessionC = CF_KM_PREVIEW;
+            if (!sessionC) return cfSuiteFail("Stretch session is not active. Open Stretch Keys again.", "Keymaster");
+            var pctC = p && p.percent !== undefined ? parseFloat(p.percent) : 100;
+            if (isNaN(pctC) || pctC < 25 || pctC > 400) {
+                return cfSuiteFail("Enter a stretch percentage between 25% and 400%.", "Keymaster");
+            }
+            pctC = Math.round(pctC);
+            try {
+                // Restore originals outside the undo group, then apply the final
+                // stretch once inside one undo group so Undo returns to originals.
+                if (sessionC.applied) cfKmSessionRestoreOriginalRaw(sessionC);
+                if (pctC === 100) {
+                    cfKmSessionClear();
+                    return { summary: "" };
+                }
+                var candidateC = cfKmBuildStretchSnapsFromOriginals(sessionC.snaps, sessionC.range.min, pctC / 100);
+                var collisionC = cfKmCheckSnaps(candidateC, true, sessionC.frameDuration, "Stretch Keys");
+                if (collisionC) {
+                    cfKmSessionClear();
+                    return cfSuiteFail(collisionC, "Keymaster");
+                }
+                cfKmApplyMoveSnaps(sessionC.comp, candidateC, "Stretch Keys", sessionC.layers);
+                cfKmSessionClear();
+                return { summary: "" };
+            } catch (commitErr) {
+                cfKmSessionRestoreAndClear(sessionC);
+                return cfSuiteFail("Stretch Keys could not finish: " + String(commitErr), "Keymaster", cfSuiteErrorDetails(commitErr));
+            }
+        }
+
+        var comp = app.project.activeItem;
+        if (!(comp && comp instanceof CompItem)) {
+            return cfSuiteFail("Open a composition first.", "Keymaster");
+        }
+
+        if (op === "stretchBegin") {
+            if (CF_KM_PREVIEW) cfKmSessionRestoreAndClear(CF_KM_PREVIEW);
+            var opsB = cfKmCollectSelected(comp);
+            if (!opsB.length) return cfSuiteFail("Select one or more keyframes first.", "Keymaster");
+            var rangeB = cfKmSelectedRange(opsB);
+            if (!rangeB) return cfSuiteFail("Select one or more keyframes first.", "Keymaster");
+            var fdB = comp.frameDuration || (1 / 30);
+            if (!(rangeB.max - rangeB.min > fdB * 0.001)) {
+                return cfSuiteFail("Select keyframes at two or more different times to stretch timing.", "Keymaster");
+            }
+            var snapsB = cfKmBuildShiftSnaps(opsB, 0);
+            var layersB = cfKmCaptureLayerSelection(comp);
+            CF_KM_PREVIEW = {
+                comp: comp,
+                snaps: snapsB,
+                range: rangeB,
+                frameDuration: fdB,
+                layers: layersB,
+                applied: false,
+                percent: 100,
+                currentSnaps: null
+            };
+            var pointsB = cfKmNormalizePoints(snapsB, rangeB, fdB);
+            var countB = 0, bi;
+            for (bi = 0; bi < snapsB.length; bi++) countB += snapsB[bi].keys.length;
+            return {
+                keyStretch: {
+                    points: pointsB,
+                    count: countB,
+                    span: rangeB.max - rangeB.min
+                }
+            };
+        }
+
+        if (CF_KM_PREVIEW) cfKmSessionRestoreAndClear(CF_KM_PREVIEW);
+
+        var ops = cfKmCollectSelected(comp);
+        if (!ops.length) return cfSuiteFail("Select one or more keyframes first.", "Keymaster");
+        var frameDuration = comp.frameDuration || (1 / 30);
+        var range = cfKmSelectedRange(ops);
+        if (!range) return cfSuiteFail("Select one or more keyframes first.", "Keymaster");
+        var layerRefs = cfKmCaptureLayerSelection(comp);
+        var snaps = null, collision = "";
+        try {
+            if (op === "toPlayhead") {
+                var delta = comp.time - range.min;
+                if (Math.abs(delta) < frameDuration * 0.001) return { summary: "" };
+                snaps = cfKmBuildShiftSnaps(ops, delta);
+                collision = cfKmCheckSnaps(snaps, true, frameDuration, "To Playhead");
+                if (collision) return cfSuiteFail(collision, "Keymaster");
+                cfKmApplyMoveSnaps(comp, snaps, "Move Keys to Playhead", layerRefs);
+                return { summary: "" };
+            }
+            if (op === "clone") {
+                var deltaClone = comp.time - range.min;
+                if (Math.abs(deltaClone) < frameDuration * 0.001) {
+                    return cfSuiteFail("The playhead is on the start of the selected keys. Move it to an empty time first.", "Keymaster");
+                }
+                snaps = cfKmBuildShiftSnaps(ops, deltaClone);
+                collision = cfKmCheckSnaps(snaps, false, frameDuration, "Clone");
+                if (collision) return cfSuiteFail(collision, "Keymaster");
+                cfKmApplyCloneSnaps(comp, snaps, layerRefs);
+                return { summary: "" };
+            }
+            if (op === "nudge") {
+                var frames = 1;
+                if (p && p.frames !== undefined && p.frames !== null) {
+                    frames = parseInt(p.frames, 10);
+                    if (isNaN(frames)) frames = 1;
+                }
+                if (frames === 0) return { summary: "" };
+                snaps = cfKmBuildShiftSnaps(ops, frames * frameDuration);
+                collision = cfKmCheckSnaps(snaps, true, frameDuration, "Nudge Keys");
+                if (collision) return cfSuiteFail(collision, "Keymaster");
+                cfKmApplyMoveSnaps(comp, snaps, "Nudge Keys", layerRefs);
+                return { summary: "" };
+            }
+            if (op === "stretch") {
+                var pct = p && p.percent !== undefined ? parseFloat(p.percent) : NaN;
+                if (isNaN(pct) || pct < 25 || pct > 400) {
+                    return cfSuiteFail("Enter a stretch percentage between 25% and 400%.", "Keymaster");
+                }
+                var factor = pct / 100;
+                if (Math.abs(factor - 1) < 0.0001) return { summary: "" };
+                snaps = cfKmBuildStretchSnaps(ops, range.min, factor);
+                collision = cfKmCheckSnaps(snaps, true, frameDuration, "Stretch Keys");
+                if (collision) return cfSuiteFail(collision, "Keymaster");
+                cfKmApplyMoveSnaps(comp, snaps, "Stretch Keys", layerRefs);
+                return { summary: "" };
+            }
+            return cfSuiteFail("Unknown Keymaster action.", "Keymaster");
+        } catch (err) {
+            return cfSuiteFail("Keymaster could not finish: " + String(err), "Keymaster", cfSuiteErrorDetails(err));
+        }
+    }
+
+    /* ============================================================================
+       QUICK RENAMER
+       Inspect selected layers (priority) or project items, then apply a list of
+       new names produced by the Quick Renamer modal.
+       ========================================================================== */
+    function cfQuickRenamer(p) {
+        var op = p && p.op ? String(p.op) : "inspect";
+        var comp = app.project.activeItem;
+        var layers = null;
+        if (comp && comp instanceof CompItem) {
+            try {
+                if (comp.selectedLayers && comp.selectedLayers.length) layers = comp.selectedLayers;
+            } catch (eLayers) { layers = null; }
+        }
+        if (op === "inspect") {
+            var i;
+            if (layers && layers.length) {
+                var layerNames = [];
+                for (i = 0; i < layers.length; i++) layerNames.push(String(layers[i].name));
+                return {
+                    quickRenamer: {
+                        kind: "layers",
+                        count: layers.length,
+                        label: layers.length + " selected layer" + (layers.length === 1 ? "" : "s"),
+                        names: layerNames
+                    }
+                };
+            }
+            var items = [];
+            try { items = app.project.selection || []; } catch (eSel) { items = []; }
+            if (items && items.length) {
+                var itemNames = [];
+                for (i = 0; i < items.length; i++) itemNames.push(String(items[i].name));
+                return {
+                    quickRenamer: {
+                        kind: "items",
+                        count: items.length,
+                        label: items.length + " selected project item" + (items.length === 1 ? "" : "s"),
+                        names: itemNames
+                    }
+                };
+            }
+            return cfSuiteFail("Select one or more layers or project items to rename.", "Quick Renamer");
+        }
+        if (op === "apply") {
+            var newNames = p && p.names && p.names.length !== undefined ? p.names : null;
+            if (!newNames) return cfSuiteFail("No names were provided.", "Quick Renamer");
+            var targets = null;
+            if (layers && layers.length) {
+                targets = layers;
+            } else {
+                var selItems = [];
+                try { selItems = app.project.selection || []; } catch (eSel2) { selItems = []; }
+                if (selItems && selItems.length) targets = selItems;
+            }
+            if (!targets || !targets.length) return cfSuiteFail("Select one or more layers or project items to rename.", "Quick Renamer");
+            if (targets.length !== newNames.length) return cfSuiteFail("The selection changed. Reopen Quick Renamer and try again.", "Quick Renamer");
+            var clean = [], iName, val;
+            for (iName = 0; iName < newNames.length; iName++) {
+                val = String(newNames[iName] == null ? "" : newNames[iName]).replace(/^\s+|\s+$/g, "");
+                if (!val) return cfSuiteFail("Every new name must contain at least one character.", "Quick Renamer");
+                clean.push(val);
+            }
+            var undoOpen = false;
+            app.beginUndoGroup("Quick Renamer");
+            undoOpen = true;
+            try {
+                for (iName = 0; iName < targets.length; iName++) {
+                    targets[iName].name = clean[iName];
+                }
+            } catch (renameErr) {
+                if (undoOpen) { try { app.endUndoGroup(); } catch (eEnd) {} undoOpen = false; }
+                return cfSuiteFail("Quick Renamer could not finish: " + String(renameErr), "Quick Renamer", cfSuiteErrorDetails(renameErr));
+            }
+            if (undoOpen) { try { app.endUndoGroup(); } catch (eEnd2) {} }
+            return { summary: "" };
+        }
+        return cfSuiteFail("Unknown Quick Renamer action.", "Quick Renamer");
+    }
+
+    /* ============================================================================
+       SEQUENCE LAYERS
+       Staggers selected layers in time: rank in the chosen order shifts a layer
+       later by floor(rank / step) * offset frames. Uses layer.startTime so
+       keyframes, expressions and durations move with the layer; repeat Apply
+       adds another cascade step (cumulative). One balanced undo group.
+       ========================================================================== */
+    function cfSeqSortByIndex(list) {
+        var out = [], i, j, key;
+        for (i = 0; i < list.length; i++) out.push(list[i]);
+        for (i = 1; i < out.length; i++) {
+            key = out[i];
+            j = i - 1;
+            while (j >= 0 && Number(out[j].index) > Number(key.index)) {
+                out[j + 1] = out[j];
+                j--;
+            }
+            out[j + 1] = key;
+        }
+        return out;
+    }
+
+    function cfSeqRandomRanks(n) {
+        var ranks = [], i, j, tmp;
+        for (i = 0; i < n; i++) ranks.push(i);
+        for (i = n - 1; i > 0; i--) {
+            j = Math.floor(Math.random() * (i + 1));
+            tmp = ranks[i]; ranks[i] = ranks[j]; ranks[j] = tmp;
+        }
+        return ranks;
+    }
+
+    function cfSeqValidRanks(ranks, n) {
+        if (!ranks || ranks.length !== n) return false;
+        var seen = {}, i, v;
+        for (i = 0; i < n; i++) {
+            v = Number(ranks[i]);
+            if (isNaN(v) || v !== Math.floor(v) || v < 0 || v >= n) return false;
+            if (seen[v]) return false;
+            seen[v] = true;
+        }
+        return true;
+    }
+
+    function cfSequenceLayers(p) {
+        var op = p && p.op ? String(p.op) : "inspect";
+        var comp = app.project ? app.project.activeItem : null;
+        if (!(comp instanceof CompItem)) return cfSuiteFail("Open a composition first.", "Sequence Layers");
+        var selected = [];
+        try {
+            if (comp.selectedLayers && comp.selectedLayers.length) {
+                var si;
+                for (si = 0; si < comp.selectedLayers.length; si++) selected.push(comp.selectedLayers[si]);
+            }
+        } catch (eSel) {}
+        if (op === "inspect") {
+            if (selected.length < 2) return cfSuiteFail("Select two or more layers to sequence.", "Sequence Layers");
+            return {
+                sequenceLayers: {
+                    count: selected.length,
+                    label: selected.length + " selected layer" + (selected.length === 1 ? "" : "s")
+                }
+            };
+        }
+        if (op === "apply") {
+            var n = selected.length;
+            if (n < 2) return cfSuiteFail("Select two or more layers to sequence.", "Sequence Layers");
+            if (p.count !== undefined && p.count !== null && Number(p.count) !== n) {
+                return cfSuiteFail("The selection changed. Reopen Sequence Layers and try again.", "Sequence Layers");
+            }
+            var offset = parseInt(p.offset, 10);
+            var step = parseInt(p.step, 10);
+            if (isNaN(offset) || offset < 1 || offset > 120) return cfSuiteFail("Offset must be between 1 and 120 frames.", "Sequence Layers");
+            if (isNaN(step) || step < 1 || step > 10) return cfSuiteFail("Step must be between 1 and 10 layers.", "Sequence Layers");
+            var order = String(p.order || "down");
+            if (order !== "down" && order !== "up" && order !== "random") return cfSuiteFail("Unknown sequence order.", "Sequence Layers");
+            var frameRate = Number(comp.frameRate);
+            if (!isFinite(frameRate) || frameRate <= 0) return cfSuiteFail("The active composition has no usable frame rate.", "Sequence Layers");
+            var topDown = cfSeqSortByIndex(selected);
+            var ranks = [], i, rank;
+            for (i = 0; i < n; i++) ranks.push(0);
+            if (order === "up") {
+                for (i = 0; i < n; i++) ranks[i] = n - 1 - i;
+            } else if (order === "random") {
+                if (cfSeqValidRanks(p.ranks, n)) {
+                    for (i = 0; i < n; i++) ranks[i] = Number(p.ranks[i]);
+                } else {
+                    ranks = cfSeqRandomRanks(n);
+                }
+            } else {
+                for (i = 0; i < n; i++) ranks[i] = i;
+            }
+            var frameDur = 1 / frameRate;
+            var undoOpen = false;
+            app.beginUndoGroup("Sequence Layers");
+            undoOpen = true;
+            try {
+                for (i = 0; i < n; i++) {
+                    rank = ranks[i];
+                    var shiftFrames = Math.floor(rank / step) * offset;
+                    if (shiftFrames > 0) {
+                        var st = Number(topDown[i].startTime);
+                        if (isNaN(st)) st = 0;
+                        topDown[i].startTime = st + shiftFrames * frameDur;
+                    }
+                }
+                for (i = 0; i < n; i++) {
+                    try { topDown[i].selected = true; } catch (eReselect) {}
+                }
+            } catch (seqErr) {
+                if (undoOpen) { try { app.endUndoGroup(); } catch (eEnd) {} undoOpen = false; }
+                return cfSuiteFail("Sequence Layers could not finish: " + String(seqErr), "Sequence Layers", cfSuiteErrorDetails(seqErr));
+            }
+            if (undoOpen) { try { app.endUndoGroup(); } catch (eEnd2) {} }
+            return { summary: "Sequenced " + n + " layers (" + offset + "f offset, step " + step + ")" };
+        }
+        return cfSuiteFail("Unknown Sequence Layers action.", "Sequence Layers");
+    }
+
 /* ============================================================================
    CONTROL FREAKY - CURVY host action (Animate page)
    Applies a simple cubic-bezier curve to selected keyframes as AE temporal
@@ -5486,7 +6520,9 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
         var props = [];
         try { props = comp.selectedProperties || []; } catch (eProps) { props = []; }
         if (!props.length) {
-            return cfCurvyFail("Select keyframes first.", "Select one or more keyframes in the timeline, then press Apply.");
+            var noSelSimple = cfCurvyFail("Select keyframes first.", "Select one or more keyframes in the timeline, then press Apply.");
+            noSelSimple.quiet = true;
+            return noSelSimple;
         }
 
         var plans = [];
@@ -5583,11 +6619,13 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
                 validTasks++;
             }
             if (!validTasks) continue;
-            plans.push({ prop: prop, byKey: byKey, taskCount: validTasks });
+            plans.push({ prop: prop, byKey: byKey, taskCount: validTasks, selectedKeys: keys.slice(0) });
         }
 
         if (!selectedKeyCount) {
-            return cfCurvyFail("Select keyframes first.", "Select one or more keyframes in the timeline, then press Apply.");
+            var noSelSimple2 = cfCurvyFail("Select keyframes first.", "Select one or more keyframes in the timeline, then press Apply.");
+            noSelSimple2.quiet = true;
+            return noSelSimple2;
         }
         if (!plans.length) {
             if (rovingCount > 0 && rovingCount >= selectedKeyCount) {
@@ -5688,6 +6726,9 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
             return cfCurvyFail("Curvy could not apply to all selected keyframes.", msg);
         }
         try { app.endUndoGroup(); } catch (endErr2) {}
+        for (pi = 0; pi < plans.length; pi++) {
+            cfCurvySetKeySelection(plans[pi].prop, plans[pi].selectedKeys || []);
+        }
 
         var summary = "Curvy applied to " + easedKeys + " keyframe" + (easedKeys === 1 ? "" : "s");
         if (rovingCount > 0) summary += " · skipped " + rovingCount + " roving";
@@ -6172,11 +7213,52 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
     function cfCurvyMultiApplyPlan(plan, nodes) {
         var prop = plan.prop, kA = plan.kA, kB = plan.kB;
         var n = nodes.length, i;
-        for (i = kB - 1; i > kA; i--) {
-            prop.removeKey(i);
-        }
         var tA = prop.keyTime(kA);
-        var tB = prop.keyTime(kA + 1);
+        var tB = prop.keyTime(kB);
+        var needInterior = n - 2;
+        var existingInterior = kB - kA - 1;
+        var lastAnchor = kA + n - 1;
+        var targetTimes = [];
+        for (i = 1; i < n - 1; i++) {
+            targetTimes.push(tA + nodes[i].t * (tB - tA));
+        }
+        /* Reuse existing interior keys when the span already has one key per
+           node at the same times (repeated auto-apply / copied-ease loads).
+           Removing and re-adding keys on every apply clears AE's timeline key
+           selection, which stopped continuous auto-apply on the first drag. */
+        var reuseInterior = (existingInterior === needInterior);
+        if (reuseInterior) {
+            var timeTol = 0.0005;
+            for (i = 0; i < needInterior; i++) {
+                if (Math.abs(prop.keyTime(kA + 1 + i) - targetTimes[i]) > timeTol) {
+                    reuseInterior = false;
+                    break;
+                }
+            }
+        }
+        var nodeKeys = [kA];
+        if (reuseInterior) {
+            for (i = 0; i < needInterior; i++) {
+                var existingKey = kA + 1 + i;
+                if (typeof prop.setValueAtKey === "function") {
+                    prop.setValueAtKey(existingKey, plan.values[i + 1]);
+                }
+                nodeKeys.push(existingKey);
+            }
+            plan.inserted = 0;
+            plan.replaced = needInterior;
+        } else {
+            for (i = kB - 1; i > kA; i--) {
+                prop.removeKey(i);
+            }
+            for (i = 1; i < n - 1; i++) {
+                var added = prop.addKey(targetTimes[i - 1]);
+                if (typeof prop.setValueAtKey === "function") {
+                    prop.setValueAtKey(added, plan.values[i]);
+                }
+                nodeKeys.push(added);
+            }
+        }
         var stretch = 100;
         try {
             var layer = prop.propertyGroup(prop.propertyDepth);
@@ -6191,14 +7273,14 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
            correct non-zero speeds even between keys with equal values. */
         var factors;
         if (plan.kind === "spatial") {
-            var pathLen = cfCurvyPathLength(prop, kA, kA + 1);
+            var pathLen = cfCurvyPathLength(prop, kA, lastAnchor);
             if (pathLen === null || !isFinite(pathLen)) pathLen = 0;
             factors = [pathLen];
         } else if (plan.kind === "shape") {
             factors = [1];
         } else if (plan.kind === "array") {
             factors = [];
-            var av = prop.keyValue(kA), bv = prop.keyValue(kA + 1);
+            var av = prop.keyValue(kA), bv = prop.keyValue(lastAnchor);
             if (cfCurvyNumericArray(av) && cfCurvyNumericArray(bv)) {
                 var adims = Math.max(av.length, bv.length);
                 for (var ad = 0; ad < adims; ad++) {
@@ -6211,22 +7293,16 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
             }
             if (!factors.length) factors = [0];
         } else {
-            var sv0 = Number(prop.keyValue(kA)), sv1 = Number(prop.keyValue(kA + 1));
+            var sv0 = Number(prop.keyValue(kA)), sv1 = Number(prop.keyValue(lastAnchor));
             if (!isFinite(sv0)) sv0 = 0;
             if (!isFinite(sv1)) sv1 = 0;
             factors = [sv1 - sv0];
         }
 
-        var nodeKeys = [kA];
-        for (i = 1; i < n - 1; i++) {
-            var tt = tA + nodes[i].t * (tB - tA);
-            var added = prop.addKey(tt);
-            if (typeof prop.setValueAtKey === "function") {
-                prop.setValueAtKey(added, plan.values[i]);
-            }
-            nodeKeys.push(added);
-        }
-        nodeKeys.push(kA + n - 1);
+        /* (Interior keys were written above; the last anchor now sits at lastAnchor.) */
+        nodeKeys.push(lastAnchor);
+        plan.selFrom = kA;
+        plan.selTo = lastAnchor;
 
         var byKey = {};
         function entry(k) {
@@ -6335,6 +7411,35 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
         }
     }
 
+    /* Kease-style key selection restore: AE clears keyframe selection when a
+       script removes/adds keys; setSelectedAtKey puts the selection back so
+       Auto-apply can keep adjusting the same span, while deselecting keys in
+       the timeline still turns Auto-apply off. Guarded: setSelectedAtKey can
+       throw on hidden properties or hold keys. */
+    function cfCurvySetKeySelection(prop, indices) {
+        if (!prop) return 0;
+        var hasSetter = false;
+        try { hasSetter = typeof prop.setSelectedAtKey === "function"; } catch (eChk) { hasSetter = false; }
+        if (!hasSetter) return 0;
+        var want = {}, i, cur = [], count = 0;
+        for (i = 0; i < indices.length; i++) want["k" + indices[i]] = true;
+        try { cur = prop.selectedKeys || []; } catch (eCur) { cur = []; }
+        for (i = 0; i < cur.length; i++) {
+            if (!want["k" + cur[i]]) {
+                try { prop.setSelectedAtKey(cur[i], false); } catch (eOff) {}
+            }
+        }
+        for (i = 0; i < indices.length; i++) {
+            try { prop.setSelectedAtKey(indices[i], true); count++; } catch (eOn) {}
+        }
+        return count;
+    }
+    function cfCurvySelectRange(prop, fromIdx, toIdx) {
+        var list = [];
+        for (var k = fromIdx; k <= toIdx; k++) list.push(k);
+        return cfCurvySetKeySelection(prop, list);
+    }
+
     function cfCurvyApplyMulti(p) {
         var comp = app.project.activeItem;
         if (!(comp && comp instanceof CompItem)) {
@@ -6346,9 +7451,6 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
         }
         var props = [];
         try { props = comp.selectedProperties || []; } catch (eProps) { props = []; }
-        if (!props.length) {
-            return cfCurvyFail("Select keyframes first.", "Select at least two keyframes in the timeline, then press Apply.");
-        }
 
         var totalSelected = 0;
         var totalNonRoving = 0;
@@ -6405,8 +7507,10 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
             else if (planned.skip) warnings.push(planned.skip);
         }
 
-        if (!totalSelected) {
-            return cfCurvyFail("Select keyframes first.", "Select at least two keyframes in the timeline, then press Apply.");
+        if (!totalSelected && !plans.length) {
+            var noSelMulti = cfCurvyFail("Select keyframes first.", "Select at least two keyframes in the timeline, then press Apply.");
+            noSelMulti.quiet = true;
+            return noSelMulti;
         }
         if (!plans.length) {
             if (totalNonRoving < 2) {
@@ -6431,6 +7535,10 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
         app.beginUndoGroup("Apply Multi Curvy");
         try {
             for (pi = 0; pi < plans.length; pi++) {
+                try {
+                    plans[pi].anchorTA = plans[pi].prop.keyTime(plans[pi].kA);
+                    plans[pi].anchorTB = plans[pi].prop.keyTime(plans[pi].kB);
+                } catch (eAnchor) {}
                 cfCurvyMultiApplyPlan(plans[pi], nodes);
                 inserted += plans[pi].inserted;
                 replaced += plans[pi].replaced;
@@ -6442,6 +7550,15 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
             return cfCurvyFail("Multi curve could not apply to all selected keyframes.", msg);
         }
         try { app.endUndoGroup(); } catch (endErr2) {}
+
+        /* Put the selection back (anchor → last anchor span) after structural
+           key edits so Auto-apply keeps working and deselecting keys in the
+           timeline turns it off. */
+        for (pi = 0; pi < plans.length; pi++) {
+            if (plans[pi].selFrom !== undefined && plans[pi].selTo !== undefined && plans[pi].selTo >= plans[pi].selFrom) {
+                cfCurvySelectRange(plans[pi].prop, plans[pi].selFrom, plans[pi].selTo);
+            }
+        }
 
         var summary;
         if (inserted > 0) {
@@ -6863,6 +7980,408 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
             keyCount: ks.length,
             warnings: warnings
         };
+    }
+
+    /* ---------------- Copy Ease clipboard bridge ----------------
+       Reads the EaseCopy clipboard JSON written by Copy Ease and converts the
+       first supported copied property into Curvy nodes. Failures return a
+       lightweight error (no AE alert) so the panel can show a fallback toast. */
+    function cfCurvyClipFail(reason) {
+        return {
+            ok: false,
+            skipped: true,
+            error: String(reason || "copied ease can't be shown as a curve")
+        };
+    }
+
+    function cfCurvyClipboardFile() {
+        var paths = [];
+        var i, f;
+        try {
+            var ud = String(Folder.userData.fsName || Folder.userData.toString());
+            ud = ud.replace(/[\\\/]+$/, "");
+            paths.push(ud + "/Aescripts/EaseCopy/EaseCopyKBAR_Clipboard.json");
+        } catch (e1) {}
+        try {
+            var td = String(Folder.temp.fsName || Folder.temp.toString());
+            td = td.replace(/[\\\/]+$/, "");
+            paths.push(td + "/EaseCopyKBAR_Clipboard.json");
+        } catch (e2) {}
+        for (i = 0; i < paths.length; i++) {
+            try {
+                f = new File(paths[i]);
+                if (f && f.exists) return f;
+            } catch (eFile) {}
+        }
+        return null;
+    }
+
+    function cfCurvyClipReadClipboard() {
+        var file = cfCurvyClipboardFile();
+        if (!file) return { fail: "no EaseCopy clipboard found" };
+        var text = "";
+        try {
+            file.encoding = "UTF-8";
+            if (!file.open("r")) return { fail: "copied ease could not be read" };
+            text = file.read();
+            file.close();
+        } catch (eRead) {
+            try { file.close(); } catch (eClose) {}
+            return { fail: "copied ease could not be read" };
+        }
+        if (!text) return { fail: "copied ease is empty" };
+        var data = null;
+        try { data = JSON.parse(text); } catch (eParse) { return { fail: "copied ease data is not valid" }; }
+        if (!data || !cfCurvyIsArray(data.keyData) || !data.keyData.length) {
+            return { fail: "no copied ease found" };
+        }
+        return { records: data.keyData };
+    }
+
+    function cfCurvyClipGroups(records) {
+        var groups = [], cur = [], prev = null, i;
+        for (i = 0; i < records.length; i++) {
+            var r = records[i];
+            if (!r || typeof r !== "object") continue;
+            var newGroup = false;
+            if (prev) {
+                if (r.prop !== prev.prop) newGroup = true;
+                else {
+                    var tNow = Number(r.curKeyTime), tPrev = Number(prev.curKeyTime);
+                    if (isFinite(tNow) && isFinite(tPrev) && tNow < tPrev - 1e-7) newGroup = true;
+                    var kNow = Number(r.curKeyIndex), kPrev = Number(prev.curKeyIndex);
+                    if (isFinite(kNow) && isFinite(kPrev) && kNow <= kPrev) newGroup = true;
+                }
+            }
+            if (newGroup && cur.length) { groups.push(cur); cur = []; }
+            cur.push(r);
+            prev = r;
+        }
+        if (cur.length) groups.push(cur);
+        return groups;
+    }
+
+    function cfCurvyClipNum(v) {
+        var n = Number(v);
+        return isFinite(n) ? n : 0;
+    }
+
+    function cfCurvyClipNumArray(v) {
+        if (!cfCurvyIsArray(v) || !v.length) return false;
+        for (var i = 0; i < v.length; i++) {
+            if (typeof v[i] !== "number" || !isFinite(v[i])) return false;
+        }
+        return true;
+    }
+
+    function cfCurvyClipSpatialInfo(group) {
+        var n = group.length, i, d;
+        for (i = 0; i < n; i++) {
+            if (!cfCurvyClipNumArray(group[i].curKeyValue)) return null;
+        }
+        var dims = group[0].curKeyValue.length;
+        for (i = 1; i < n; i++) dims = Math.max(dims, group[i].curKeyValue.length);
+        var segSamples = [], segLengths = [];
+        for (i = 0; i < n - 1; i++) {
+            var vA = group[i].curKeyValue;
+            var vB = group[i + 1].curKeyValue;
+            var ot = cfCurvyClipNumArray(group[i].ost) ? group[i].ost : [];
+            var it = cfCurvyClipNumArray(group[i + 1].ist) ? group[i + 1].ist : [];
+            var C0 = [], C1 = [], C2 = [], C3 = [];
+            for (d = 0; d < dims; d++) {
+                var a0 = cfCurvyClipNum(d < vA.length ? vA[d] : 0);
+                var a3 = cfCurvyClipNum(d < vB.length ? vB[d] : 0);
+                var otd = cfCurvyClipNum(d < ot.length ? ot[d] : 0);
+                var itd = cfCurvyClipNum(d < it.length ? it[d] : 0);
+                C0.push(a0);
+                C1.push(a0 + otd);
+                C2.push(a3 + itd);
+                C3.push(a3);
+            }
+            var STEPS = 96;
+            var samples = [];
+            var prev = null;
+            var len = 0;
+            for (var s = 0; s <= STEPS; s++) {
+                var u = s / STEPS;
+                var uu = 1 - u;
+                var b0 = uu * uu * uu;
+                var b1 = 3 * uu * uu * u;
+                var b2 = 3 * uu * u * u;
+                var b3 = u * u * u;
+                var pt = [];
+                for (d = 0; d < dims; d++) {
+                    pt.push(b0 * C0[d] + b1 * C1[d] + b2 * C2[d] + b3 * C3[d]);
+                }
+                if (prev) {
+                    var sq = 0;
+                    for (d = 0; d < dims; d++) {
+                        var df = pt[d] - prev[d];
+                        sq += df * df;
+                    }
+                    len += Math.sqrt(sq);
+                }
+                samples.push({ pt: pt, cum: len });
+                prev = pt;
+            }
+            segSamples.push(samples);
+            segLengths.push(len);
+        }
+        var total = 0;
+        for (i = 0; i < segLengths.length; i++) total += segLengths[i];
+        if (!(total > 1e-9)) return null;
+        var offsets = [], base = 0;
+        for (i = 0; i < segLengths.length; i++) { offsets.push(base); base += segLengths[i]; }
+        var vals = [];
+        for (i = 0; i < n; i++) {
+            if (i === 0) { vals.push(0); continue; }
+            if (i === n - 1) { vals.push(1); continue; }
+            var kv = group[i].curKeyValue;
+            var bestD = Infinity, bestCum = 0;
+            for (var si = 0; si < segSamples.length; si++) {
+                var ss = segSamples[si];
+                for (var q = 0; q < ss.length; q++) {
+                    var dsq = 0;
+                    for (d = 0; d < dims; d++) {
+                        var av = cfCurvyClipNum(d < ss[q].pt.length ? ss[q].pt[d] : 0);
+                        var bv = cfCurvyClipNum(d < kv.length ? kv[d] : 0);
+                        var dd = av - bv;
+                        dsq += dd * dd;
+                    }
+                    if (dsq < bestD) {
+                        bestD = dsq;
+                        bestCum = offsets[si] + ss[q].cum;
+                    }
+                }
+            }
+            vals.push(bestCum / total);
+        }
+        return { vals: vals, segLengths: segLengths, spatial: true };
+    }
+
+    function cfCurvyClipProgress(group, tNorms, warnings) {
+        var n = group.length, i, d;
+        var type = Number(group[0].prop);
+        var SP2 = 6412, SP3 = 6413;
+        try {
+            if (typeof PropertyValueType !== "undefined") {
+                if (PropertyValueType.TwoD_SPATIAL !== undefined) SP2 = PropertyValueType.TwoD_SPATIAL;
+                if (PropertyValueType.ThreeD_SPATIAL !== undefined) SP3 = PropertyValueType.ThreeD_SPATIAL;
+            }
+        } catch (eType) {}
+        if (type === SP2 || type === SP3) {
+            var sp = cfCurvyClipSpatialInfo(group);
+            if (sp) return sp;
+            warnings.push("spatial path has zero length; loaded time-based nodes.");
+            return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+        }
+        var first = group[0].curKeyValue;
+        var last = group[n - 1].curKeyValue;
+        if (typeof first === "number" && typeof last === "number" && isFinite(first) && isFinite(last)) {
+            var delta = last - first;
+            if (Math.abs(delta) > 1e-9) {
+                var sVals = [];
+                for (i = 0; i < n; i++) sVals.push((cfCurvyClipNum(group[i].curKeyValue) - first) / delta);
+                return { vals: sVals, segLengths: null, spatial: false };
+            }
+            warnings.push("anchor values are equal; loaded time-based nodes.");
+            return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+        }
+        if (cfCurvyClipNumArray(first) && cfCurvyClipNumArray(last)) {
+            var dims = Math.min(first.length, last.length);
+            var denom = 0;
+            for (d = 0; d < dims; d++) {
+                var dd = last[d] - first[d];
+                denom += dd * dd;
+            }
+            if (denom > 1e-12) {
+                var aVals = [];
+                for (i = 0; i < n; i++) {
+                    var vi = group[i].curKeyValue;
+                    if (!cfCurvyClipNumArray(vi)) return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+                    var dot = 0;
+                    for (d = 0; d < dims; d++) {
+                        dot += (cfCurvyClipNum(vi[d]) - first[d]) * (last[d] - first[d]);
+                    }
+                    aVals.push(dot / denom);
+                }
+                return { vals: aVals, segLengths: null, spatial: false };
+            }
+            warnings.push("anchor values are equal; loaded time-based nodes.");
+            return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+        }
+        warnings.push("values could not be projected; loaded time-based nodes.");
+        return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+    }
+
+    function cfCurvyClipEaseSide(rec, outSide, dim) {
+        var LINEAR = 6612, BEZIER = 6613, HOLD = 6614;
+        try {
+            if (typeof KeyframeInterpolationType !== "undefined") {
+                if (KeyframeInterpolationType.LINEAR !== undefined) LINEAR = KeyframeInterpolationType.LINEAR;
+                if (KeyframeInterpolationType.BEZIER !== undefined) BEZIER = KeyframeInterpolationType.BEZIER;
+                if (KeyframeInterpolationType.HOLD !== undefined) HOLD = KeyframeInterpolationType.HOLD;
+            }
+        } catch (eInterp) {}
+        var rawType = outSide ? rec.outin : rec.inin;
+        var type = Number(rawType);
+        if (!isFinite(type)) type = BEZIER;
+        var side = {
+            linear: type === LINEAR,
+            hold: type === HOLD,
+            influence: 16.667,
+            speed: 0,
+            multiDim: false
+        };
+        if (side.linear || side.hold) return side;
+        var arr = outSide ? rec.oe : rec.ie;
+        if (!cfCurvyIsArray(arr) || !arr.length) return side;
+        var idx = dim;
+        if (!(idx >= 0 && idx < arr.length)) idx = arr.length - 1;
+        if (idx < 0) idx = 0;
+        var e = arr[idx];
+        if (e) {
+            var inf = Number(e.influence), sp = Number(e.speed);
+            if (isFinite(inf)) side.influence = cfCurvyClamp(inf, 0.1, 100);
+            if (isFinite(sp)) side.speed = sp;
+        }
+        if (arr.length > 1 && dim === 0) {
+            for (var q = 1; q < arr.length; q++) {
+                var infq = Number(arr[q].influence), spq = Number(arr[q].speed);
+                if ((isFinite(infq) && Math.abs(infq - side.influence) > 0.05) ||
+                    (isFinite(spq) && Math.abs(spq - side.speed) > 1e-6)) {
+                    side.multiDim = true;
+                    break;
+                }
+            }
+        }
+        return side;
+    }
+
+    function cfCurvyClipBuild(group, tNorms, vVals, progress, warnings) {
+        var n = group.length, nodes = [], i, d;
+        for (i = 0; i < n; i++) {
+            nodes.push({ t: tNorms[i], v: vVals[i], hi: [0, 0], ho: [0, 0] });
+        }
+        var multiDimWarned = false;
+        for (i = 0; i < n - 1; i++) {
+            var a = group[i], b = group[i + 1];
+            var dt = tNorms[i + 1] - tNorms[i];
+            if (!(dt > 1e-7)) return { fail: "two keyframes share the same time" };
+            var dv = vVals[i + 1] - vVals[i];
+            var durSec = Number(b.curKeyTime) - Number(a.curKeyTime);
+            if (!(durSec > 1e-7)) return { fail: "two keyframes share the same time" };
+            var di = 0, avg = 0;
+            if (progress && progress.spatial) {
+                var segLen = progress.segLengths && progress.segLengths.length ? progress.segLengths[i] : 0;
+                avg = segLen / durSec;
+                di = 0;
+            } else if (typeof a.curKeyValue === "number" && typeof b.curKeyValue === "number") {
+                avg = (Number(b.curKeyValue) - Number(a.curKeyValue)) / durSec;
+                di = 0;
+            } else if (cfCurvyClipNumArray(a.curKeyValue) && cfCurvyClipNumArray(b.curKeyValue)) {
+                var va = a.curKeyValue, vb = b.curKeyValue;
+                var dmax = Math.max(va.length, vb.length), bestAbs = -1;
+                for (d = 0; d < dmax; d++) {
+                    var sl = (cfCurvyClipNum(d < vb.length ? vb[d] : 0) - cfCurvyClipNum(d < va.length ? va[d] : 0)) / durSec;
+                    if (Math.abs(sl) > bestAbs) {
+                        bestAbs = Math.abs(sl);
+                        di = d;
+                        avg = sl;
+                    }
+                }
+                if (bestAbs < 0) { di = 0; avg = 0; }
+            }
+            var eo = cfCurvyClipEaseSide(a, true, di);
+            var ei = cfCurvyClipEaseSide(b, false, di);
+            if (eo.hold || ei.hold) return { fail: "Hold keyframes can't be shown as a curve" };
+            if ((eo.multiDim || ei.multiDim) && !multiDimWarned) {
+                multiDimWarned = true;
+                warnings.push("per-dimension eases differ; used the strongest dimension.");
+            }
+            var ho, hi;
+            if (eo.linear) {
+                ho = [dt / 3, dv / 3];
+            } else {
+                var x1 = cfCurvyClamp(eo.influence / 100, 0.001, 999 / 1000);
+                var relO = Math.abs(avg) > 1e-9 ? eo.speed / avg : 0;
+                var y1 = relO * x1;
+                if (!isFinite(y1)) y1 = 0;
+                ho = [x1 * dt, y1 * dv];
+            }
+            if (ei.linear) {
+                hi = [dt / 3, dv / 3];
+            } else {
+                var part = cfCurvyClamp(ei.influence / 100, 0.001, 999 / 1000);
+                var relI = Math.abs(avg) > 1e-9 ? ei.speed / avg : 0;
+                var yIn = relI * part;
+                if (!isFinite(yIn)) yIn = 0;
+                hi = [part * dt, yIn * dv];
+            }
+            nodes[i].ho = ho;
+            nodes[i + 1].hi = hi;
+        }
+        return { nodes: nodes };
+    }
+
+    function cfCurvyClipConvertGroup(group) {
+        var warnings = [], i;
+        if (!group || group.length < 2) return { fail: "at least two keyframes are needed" };
+        if (group.length > 12) return { fail: "more than 12 keyframes (Curvy graph limit)" };
+        var times = [];
+        for (i = 0; i < group.length; i++) {
+            var t = Number(group[i].curKeyTime);
+            if (!isFinite(t)) return { fail: "key time is invalid" };
+            times.push(t);
+        }
+        for (i = 1; i < times.length; i++) {
+            if (!(times[i] > times[i - 1] + 1e-7)) return { fail: "two keyframes share the same time" };
+        }
+        var t0 = times[0], t1 = times[times.length - 1];
+        var span = t1 - t0;
+        if (!(span > 1e-6)) return { fail: "keyframes have no duration" };
+        var tNorms = [];
+        for (i = 0; i < times.length; i++) tNorms.push((times[i] - t0) / span);
+        tNorms[0] = 0;
+        tNorms[tNorms.length - 1] = 1;
+        var progress = cfCurvyClipProgress(group, tNorms, warnings);
+        var vVals = progress.vals;
+        var clamped = false;
+        for (i = 0; i < vVals.length; i++) {
+            if (!isFinite(vVals[i])) vVals[i] = tNorms[i];
+            if (vVals[i] < -2 || vVals[i] > 3) clamped = true;
+        }
+        vVals[0] = 0;
+        vVals[vVals.length - 1] = 1;
+        var built = cfCurvyClipBuild(group, tNorms, vVals, progress, warnings);
+        if (built.fail) return { fail: built.fail };
+        if (clamped) warnings.push("progress values were outside the graph range and were clamped.");
+        var clean = cfCurvyMultiSanitize(built.nodes);
+        if (!clean) return { fail: "the copied curve could not be built" };
+        return { nodes: clean, warnings: warnings };
+    }
+
+    function cfCurvyImportClipboard(p) {
+        var read = cfCurvyClipReadClipboard();
+        if (read.fail) return cfCurvyClipFail(read.fail);
+        var groups = cfCurvyClipGroups(read.records);
+        if (!groups.length) return cfCurvyClipFail("no copied ease found");
+        var lastReason = "";
+        for (var g = 0; g < groups.length; g++) {
+            var conv = cfCurvyClipConvertGroup(groups[g]);
+            if (conv.nodes) {
+                return {
+                    nodes: conv.nodes,
+                    kind: conv.nodes.length === 2 ? "simple" : "multi",
+                    keyCount: conv.nodes.length,
+                    propertyCount: groups.length,
+                    propertyIndex: g,
+                    warnings: conv.warnings || []
+                };
+            }
+            if (!lastReason) lastReason = conv.fail || "copied ease can't be shown as a curve";
+        }
+        return cfCurvyClipFail(lastReason);
     }
 
 /* ============================================================================
@@ -7478,6 +8997,3281 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
         }
     }
 
+    /* ============================================================================
+       SHAPE TOOLS - Trim Paths + End Arrows host engines (ES3 / ExtendScript)
+
+       Trim Paths : CF Trim Paths operator (layer root, appended after existing
+                    groups), native stroke taper and stroke width scaling, linear
+                    draw-on keyframes (End / Start / Offset) over layer in -> out.
+       End Arrows : CF Arrow groups (generated arrowhead shapes placed below the
+                    Trim Paths operator so Trim never clips them). Their group
+                    Position / Rotation / Scale expressions sample the source path
+                    with pointOnPath()/tangentOnPath(), so arrowheads follow path
+                    edits and animated Trim Paths live. Also handles dashes
+                    (creating Dash/Gap properties on demand - stock strokes have
+                    an empty Dashes group), caps, marching expression and the
+                    shared stroke width.
+
+       After Effects invalidates references obtained from shape Contents whenever
+       contents are added/removed, so every update re-resolves strokes / operators
+       fresh by index path from the layer root. Snapshots store index paths, not
+       property handles. Preview runs outside undo groups; Cancel restores
+       exactly; Apply restores first, then commits final inside one undo group.
+       ========================================================================== */
+    var CF_SHAPE_SESSION = null;
+
+    function cfShClamp(v, lo, hi) {
+        var n = Number(v);
+        if (!isFinite(n)) n = lo;
+        return n < lo ? lo : (n > hi ? hi : n);
+    }
+    function cfShNumOr(v, fallback) {
+        var n = Number(v);
+        return isFinite(n) ? n : fallback;
+    }
+    function cfShCopyArr(v) {
+        if (!(v instanceof Array)) return v;
+        var out = [], i;
+        for (i = 0; i < v.length; i++) out.push(cfShCopyArr(v[i]));
+        return out;
+    }
+    function cfShCopyShape(shape) {
+        var s = new Shape(), i;
+        s.vertices = cfShCopyArr(shape.vertices);
+        s.inTangents = cfShCopyArr(shape.inTangents);
+        s.outTangents = cfShCopyArr(shape.outTangents);
+        s.closed = !!shape.closed;
+        return s;
+    }
+    function cfShGet(prop) {
+        if (!prop) return undefined;
+        try { return prop.value; } catch (e) {}
+        try { return prop.valueAtTime(0, false); } catch (e2) {}
+        return undefined;
+    }
+    function cfShFindChild(group, matchName) {
+        if (!group) return null;
+        var i, p;
+        try {
+            for (i = 1; i <= group.numProperties; i++) {
+                p = group.property(i);
+                if (p && p.matchName === matchName) return p;
+            }
+        } catch (e) {}
+        return null;
+    }
+    function cfShChildIndexByMatch(group, matchName) {
+        if (!group) return -1;
+        var i, p;
+        try {
+            for (i = 1; i <= group.numProperties; i++) {
+                p = group.property(i);
+                if (p && p.matchName === matchName) return i;
+            }
+        } catch (e) {}
+        return -1;
+    }
+    function cfShRoot(layer) {
+        if (!layer) return null;
+        try { return layer.property("ADBE Root Vectors Group"); } catch (e) { return null; }
+    }
+    function cfShResolvePath(root, path) {
+        if (!root || !path || !path.length) return null;
+        var cur = root;
+        for (var i = 0; i < path.length; i++) {
+            try { cur = cur.property(path[i]); } catch (e) { return null; }
+            if (!cur) return null;
+        }
+        return cur;
+    }
+    function cfShIsOurArrowGroupName(name) {
+        return String(name || "").indexOf("CF Arrow") === 0;
+    }
+    function cfShCollect(layer) {
+        var out = { strokes: [], shapes: [] }, root = cfShRoot(layer);
+        if (!root) return out;
+        function walk(group, prefix, depth) {
+            var i, p, mn, nm;
+            if (!group || depth > 24) return;
+            for (i = 1; i <= group.numProperties; i++) {
+                try { p = group.property(i); } catch (e0) { p = null; }
+                if (!p) continue;
+                mn = p.matchName;
+                if (mn === "ADBE Vector Graphic - Stroke") {
+                    out.strokes.push({ path: prefix.concat([i]), width: 8, cap: 1 });
+                    continue;
+                }
+                if (mn === "ADBE Vector Shape") {
+                    try { out.shapes.push({ path: prefix.concat([i]), shape: cfShCopyShape(p.value) }); } catch (eShape) {}
+                    continue;
+                }
+                if (mn === "ADBE Vector Filter - Trim") continue;
+                if (mn === "ADBE Vector Group") {
+                    try { nm = String(p.name); } catch (eName) { nm = ""; }
+                    if (cfShIsOurArrowGroupName(nm)) continue;
+                }
+                try { if (p.numProperties && p.numProperties > 0) walk(p, prefix.concat([i]), depth + 1); } catch (eWalk) {}
+            }
+        }
+        walk(root, [], 0);
+        return out;
+    }
+    function cfShStrokeWidthProp(stroke) { return cfShFindChild(stroke, "ADBE Vector Stroke Width"); }
+    function cfShTaperGroup(stroke) { return cfShFindChild(stroke, "ADBE Vector Stroke Taper"); }
+    function cfShTaperProp(stroke, mn) {
+        var taper = cfShTaperGroup(stroke);
+        return taper ? cfShFindChild(taper, mn) : null;
+    }
+    function cfShDashesGroup(stroke) { return cfShFindChild(stroke, "ADBE Vector Stroke Dashes"); }
+    function cfShDashProp(stroke, mn) {
+        var dashes = cfShDashesGroup(stroke);
+        var p = dashes ? cfShFindChild(dashes, mn) : null;
+        if (!p) p = cfShFindChild(stroke, mn);
+        return p;
+    }
+    function cfShTrimOpInfoAtRoot(root) {
+        /* prefer the operator named CF Trim Paths, else the first root Trim operator */
+        var i, p, first = null, firstIdx = -1, name;
+        if (!root) return { op: null, index: -1 };
+        for (i = 1; i <= root.numProperties; i++) {
+            try { p = root.property(i); } catch (e) { p = null; }
+            if (!p || p.matchName !== "ADBE Vector Filter - Trim") continue;
+            try { name = String(p.name); } catch (e2) { name = ""; }
+            if (name === "CF Trim Paths") return { op: p, index: i };
+            if (!first) { first = p; firstIdx = i; }
+        }
+        return { op: first, index: firstIdx };
+    }
+    function cfShReadTrimInfo(root, time) {
+        var info = cfShTrimOpInfoAtRoot(root);
+        var op = info.op;
+        if (!op) return null;
+        var t = time === undefined || time === null ? 0 : time;
+        function val(mn, fb) {
+            var p = cfShFindChild(op, mn);
+            if (!p) return fb;
+            try { return Number(p.valueAtTime(t, false)); } catch (e) {}
+            try { return Number(p.value); } catch (e2) { return fb; }
+        }
+        return {
+            start: val("ADBE Vector Trim Start", 0),
+            end: val("ADBE Vector Trim End", 100),
+            offset: val("ADBE Vector Trim Offset", 0),
+            type: Math.round(val("ADBE Vector Trim Type", 1))
+        };
+    }
+    function cfShTrimOpName(root) {
+        var info = cfShTrimOpInfoAtRoot(root);
+        if (!info.op) return "";
+        try { return String(info.op.name); } catch (e) { return ""; }
+    }
+
+    /* ---------- property snapshots by index path (never stale) ---------- */
+    function cfShCopyVal(v) {
+        if (v instanceof Array) return cfShCopyArr(v);
+        try { if (typeof Shape !== "undefined" && v instanceof Shape) return cfShCopyShape(v); } catch (e) {}
+        return v;
+    }
+    function cfShCaptureAt(layer, indexPath) {
+        var root = cfShRoot(layer);
+        var prop = cfShResolvePath(root, indexPath);
+        if (!prop) return null;
+        var snap = { layer: layer, indexPath: indexPath.slice(), hadKeys: false, value: null, keys: [], expr: "", hasExpr: false };
+        try { snap.value = cfShCopyVal(prop.value); } catch (e) {}
+        try {
+            var ex = prop.canSetExpression ? prop.expression : "";
+            if (ex) { snap.hasExpr = true; snap.expr = String(ex); }
+        } catch (e2) {}
+        try {
+            if (prop.numKeys > 0) {
+                snap.hadKeys = true;
+                for (var i = 1; i <= prop.numKeys; i++) {
+                    var key = prop.key(i);
+                    snap.keys.push({
+                        time: key.time,
+                        value: cfShCopyVal(key.value),
+                        inType: key.inInterpolationType,
+                        outType: key.outInterpolationType
+                    });
+                }
+            }
+        } catch (e3) {}
+        return snap;
+    }
+    function cfShRestoreProp(snap) {
+        if (!snap) return;
+        var root = cfShRoot(snap.layer);
+        var prop = cfShResolvePath(root, snap.indexPath);
+        if (!prop) return;
+        var i;
+        try {
+            while (prop.numKeys > 0) prop.removeKey(prop.numKeys);
+            if (snap.hadKeys) {
+                for (i = 0; i < snap.keys.length; i++) {
+                    try { prop.setValueAtTime(snap.keys[i].time, snap.keys[i].value); } catch (ek) {}
+                }
+                for (i = 0; i < snap.keys.length; i++) {
+                    try {
+                        var idx = prop.nearestKeyIndex(snap.keys[i].time);
+                        var key = prop.key(idx);
+                        key.inInterpolationType = snap.keys[i].inType;
+                        key.outInterpolationType = snap.keys[i].outType;
+                    } catch (ek2) {}
+                }
+            } else {
+                prop.setValue(snap.value);
+            }
+        } catch (e1) {}
+        try {
+            if (prop.canSetExpression) {
+                if (snap.hasExpr) {
+                    prop.expression = snap.expr;
+                    try { prop.expressionEnabled = true; } catch (e2) {}
+                } else {
+                    prop.expression = "";
+                    try { prop.expressionEnabled = false; } catch (e3) {}
+                }
+            }
+        } catch (e4) {}
+    }
+    function cfShTouch(le, indexPath) {
+        if (!indexPath || !indexPath.length) return null;
+        var key = indexPath.join(".");
+        var i;
+        for (i = 0; i < le.captures.length; i++) if (le.captures[i].key === key) return le.captures[i];
+        var snap = cfShCaptureAt(le.layer, indexPath);
+        if (snap) { snap.key = key; le.captures.push(snap); }
+        return snap;
+    }
+    function cfShSetStatic(prop, value) {
+        if (!prop) return false;
+        try { while (prop.numKeys > 0) prop.removeKey(prop.numKeys); } catch (e) {}
+        try { prop.setValue(value); return true; } catch (e2) { return false; }
+    }
+    function cfShSetExpr(prop, expr) {
+        if (!prop) return;
+        try {
+            if (prop.canSetExpression) {
+                prop.expression = expr || "";
+                try { prop.expressionEnabled = !!expr; } catch (e) {}
+            }
+        } catch (e2) {}
+    }
+    function cfShKeysLinear(prop) {
+        if (!prop) return;
+        try {
+            if (typeof KeyframeInterpolationType === "undefined") return;
+            for (var i = 1; i <= prop.numKeys; i++) {
+                var k = prop.key(i);
+                try { k.inInterpolationType = KeyframeInterpolationType.LINEAR; } catch (e1) {}
+                try { k.outInterpolationType = KeyframeInterpolationType.LINEAR; } catch (e2) {}
+            }
+        } catch (e) {}
+    }
+    function cfShKeyedPair(prop, t0, v0, t1, v1) {
+        if (!prop) return;
+        try {
+            while (prop.numKeys > 0) prop.removeKey(prop.numKeys);
+            prop.setValueAtTime(t0, v0);
+            prop.setValueAtTime(t1, v1);
+            cfShKeysLinear(prop);
+        } catch (e) {}
+    }
+
+    /* ---------- path bindings for arrowhead expressions ---------- */
+    function cfShEscExprName(name) {
+        return String(name).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    }
+    function cfShMatMul(T, M) {
+        return [
+            T[0] * M[0] + T[2] * M[1],
+            T[1] * M[0] + T[3] * M[1],
+            T[0] * M[2] + T[2] * M[3],
+            T[1] * M[2] + T[3] * M[3],
+            T[0] * M[4] + T[2] * M[5] + T[4],
+            T[1] * M[4] + T[3] * M[5] + T[5]
+        ];
+    }
+    function cfShGroupTransform(group) {
+        var tg = cfShFindChild(group, "ADBE Vector Transform Group");
+        if (!tg) return [1, 0, 0, 1, 0, 0];
+        var anchor = cfShGet(cfShFindChild(tg, "ADBE Vector Anchor")) || [0, 0];
+        var pos = cfShGet(cfShFindChild(tg, "ADBE Vector Position")) || [0, 0];
+        var scale = cfShGet(cfShFindChild(tg, "ADBE Vector Scale")) || [100, 100];
+        var rot = cfShNumOr(cfShGet(cfShFindChild(tg, "ADBE Vector Rotation")), 0);
+        var ax = cfShNumOr(anchor[0], 0), ay = cfShNumOr(anchor[1], 0);
+        var px = cfShNumOr(pos[0], 0), py = cfShNumOr(pos[1], 0);
+        var sx = cfShNumOr(scale[0], 100) / 100, sy = cfShNumOr(scale[1], 100) / 100;
+        var rad = rot * Math.PI / 180;
+        var cs = Math.cos(rad), sn = Math.sin(rad);
+        var a = cs * sx, b = sn * sx, c = -sn * sy, d = cs * sy;
+        return [a, b, c, d, px - (a * ax + c * ay), py - (b * ax + d * ay)];
+    }
+    function cfShBindPath(layer, root, shapeIndexPath) {
+        var shapeProp = cfShResolvePath(root, shapeIndexPath);
+        if (!shapeProp) return null;
+        var pathGroup = null;
+        try { pathGroup = shapeProp.parentProperty; } catch (e) { pathGroup = null; }
+        if (!pathGroup) return null;
+        var names = [String(pathGroup.name)];
+        var M = [1, 0, 0, 1, 0, 0];
+        var cur = null;
+        try { cur = pathGroup.parentProperty; } catch (e2) { cur = null; }
+        var guard = 0;
+        while (cur && cur !== root && guard++ < 64) {
+            var mn = cur.matchName;
+            if (mn === "ADBE Vector Group") {
+                names.unshift(String(cur.name));
+                M = cfShMatMul(cfShGroupTransform(cur), M);
+            }
+            try { cur = cur.parentProperty; } catch (e3) { cur = null; }
+        }
+        var ref = "";
+        for (var i = 0; i < names.length; i++) ref += "content(\"" + cfShEscExprName(names[i]) + "\").";
+        ref += "path";
+        return { exprRef: ref, M: M };
+    }
+
+    /* ---------- CF Arrow groups (expression-driven arrowheads) ---------- */
+    function cfShArrowGeo(style, len, strokeWidth, roundness) {
+        /* canonical arrow pointing +X with its base point at the origin; the group
+           transform expressions place and rotate it on the path */
+        var v = [], it = [], ot = [], closed = true, kind = "fill", lineWidth = 0, i;
+        function add(x, y) { v.push([x, y]); it.push([0, 0]); ot.push([0, 0]); }
+        if (style === "Triangle") {
+            var hw = len * 0.42;
+            add(len * 0.65, 0);
+            add(-len * 0.35, hw);
+            add(-len * 0.35, -hw);
+        } else if (style === "Rounded Triangle") {
+            var rtRound = cfShClamp(roundness === undefined ? 50 : roundness, 0, 100);
+            var hwRT = len * 0.42, cutRT = len * 0.0032 * rtRound;
+            var baseVerts = [[len * 0.65, 0], [-len * 0.35, hwRT], [-len * 0.35, -hwRT]];
+            for (var rti = 0; rti < 3; rti++) {
+                var rtv = baseVerts[rti], rtp = baseVerts[(rti + 2) % 3], rtn = baseVerts[(rti + 1) % 3];
+                var pdx = rtp[0] - rtv[0], pdy = rtp[1] - rtv[1], pl = Math.sqrt(pdx * pdx + pdy * pdy) || 1;
+                var ndx = rtn[0] - rtv[0], ndy = rtn[1] - rtv[1], nl = Math.sqrt(ndx * ndx + ndy * ndy) || 1;
+                pdx /= pl; pdy /= pl; ndx /= nl; ndy /= nl;
+                var ax = rtv[0] + pdx * cutRT, ay = rtv[1] + pdy * cutRT;
+                var bx = rtv[0] + ndx * cutRT, by = rtv[1] + ndy * cutRT;
+                v.push([ax, ay]); it.push([0, 0]); ot.push([(rtv[0] - ax) * 2 / 3, (rtv[1] - ay) * 2 / 3]);
+                v.push([bx, by]); it.push([(rtv[0] - bx) * 2 / 3, (rtv[1] - by) * 2 / 3]); ot.push([0, 0]);
+            }
+        } else if (style === "Chevron") {
+            kind = "stroke"; closed = false; lineWidth = Math.max(1, strokeWidth * 0.7);
+            var hw2 = len * 0.42;
+            add(-len * 0.35, hw2);
+            add(len * 0.65, 0);
+            add(-len * 0.35, -hw2);
+        } else if (style === "Dot") {
+            var cx = len * 0.08, r = len * 0.32, k = r * 0.5522847498;
+            v = [[cx + r, 0], [cx, r], [cx - r, 0], [cx, -r]];
+            it = [[0, -k], [k, 0], [0, k], [-k, 0]];
+            ot = [[0, k], [-k, 0], [0, -k], [k, 0]];
+        } else if (style === "Square") {
+            var cx2 = len * 0.06, hs = len * 0.34;
+            add(cx2 + hs, hs);
+            add(cx2 + hs, -hs);
+            add(cx2 - hs, -hs);
+            add(cx2 - hs, hs);
+        } else if (style === "Bar") {
+            var cx3 = len * 0.04, ha = len * 0.42, ht = Math.max(strokeWidth * 0.55, len * 0.14);
+            add(cx3 + ht, ha);
+            add(cx3 + ht, -ha);
+            add(cx3 - ht, -ha);
+            add(cx3 - ht, ha);
+        } else {
+            return null;
+        }
+        var shape = new Shape();
+        shape.vertices = v;
+        shape.inTangents = it;
+        shape.outTangents = ot;
+        shape.closed = closed;
+        return { shape: shape, kind: kind, lineWidth: lineWidth };
+    }
+    function cfShFracStatements(isEnd, trimName) {
+        var s = "var s=0,e=100,o=0;";
+        if (trimName) {
+            s += "var T=content(\"" + cfShEscExprName(trimName) + "\");s=T.start;e=T.end;o=T.offset;";
+        }
+        s += "var len=e-s,f=0;if(len>0.0001){if(len>=99.999){f=" + (isEnd ? "1" : "0") + ";}else{" +
+            "var raw=" + (isEnd ? "e" : "s") + "/100+o/360;f=raw-Math.floor(raw);" +
+            (isEnd ? "if(f<0.000001&&raw>0.000001){f=1;}" : "") + "}}";
+        return s;
+    }
+    function cfShNumLit(v) {
+        var r = Math.round(v * 100000) / 100000;
+        var str = String(r);
+        if (str.indexOf("e") >= 0 || str.indexOf("E") >= 0) str = r.toFixed(5);
+        return str;
+    }
+    function cfShArrowExpressions(binding, isEnd, trimName) {
+        var m = binding.M;
+        var a = cfShNumLit(m[0]), b = cfShNumLit(m[1]), c = cfShNumLit(m[2]), d = cfShNumLit(m[3]), tx = cfShNumLit(m[4]), ty = cfShNumLit(m[5]);
+        var frac = cfShFracStatements(isEnd, trimName);
+        var pos = "var P=" + binding.exprRef + ";" + frac +
+            "var pt=P.pointOnPath(f,time);" +
+            "[" + a + "*pt[0]+" + c + "*pt[1]+" + tx + "," + b + "*pt[0]+" + d + "*pt[1]+" + ty + "]";
+        /* one-sided interior tangent from pointOnPath: stable at endpoints and while
+           the path is being edited (tangentOnPath handle values can jitter there) */
+        var fA = isEnd ? "f-0.005" : "f";
+        var fB = isEnd ? "f" : "f+0.005";
+        var rot = "var P=" + binding.exprRef + ";" + frac +
+            "var fa=" + fA + ";if(fa<0){fa=0;}if(fa>1){fa=1;}" +
+            "var fb=" + fB + ";if(fb<0){fb=0;}if(fb>1){fb=1;}" +
+            "var pa=P.pointOnPath(fa,time),pb=P.pointOnPath(fb,time);" +
+            "var vx=" + a + "*(pb[0]-pa[0])+" + c + "*(pb[1]-pa[1]),vy=" + b + "*(pb[0]-pa[0])+" + d + "*(pb[1]-pa[1]);" +
+            "Math.atan2(vy,vx)*180/Math.PI+" + (isEnd ? "0" : "180");
+        var scale = "";
+        if (trimName) {
+            scale = "var s=0,e=100,o=0;var T=content(\"" + cfShEscExprName(trimName) + "\");s=T.start;e=T.end;o=T.offset;" +
+                "(e-s>0.0001)?[100,100]:[0,0]";
+        }
+        return { pos: pos, rot: rot, scale: scale };
+    }
+    function cfShCreateArrowGroup(root, name, geo, color, opacity, binding, isEnd, trimName) {
+        if (!root || !geo || !binding) return null;
+        var grp = root.addProperty("ADBE Vector Group");
+        try { grp.name = name; } catch (e0) {}
+        var contents = null;
+        try { contents = grp.property("ADBE Vectors Group"); } catch (e1) { contents = null; }
+        if (!contents) contents = cfShFindChild(grp, "ADBE Vectors Group");
+        if (!contents) return null;
+        var pg = contents.addProperty("ADBE Vector Shape - Group");
+        pg.property("ADBE Vector Shape").setValue(geo.shape);
+        if (geo.kind === "fill") {
+            var fill = contents.addProperty("ADBE Vector Graphic - Fill");
+            try { fill.property("ADBE Vector Fill Color").setValue(color); } catch (eC) {}
+            try { fill.property("ADBE Vector Fill Opacity").setValue(opacity); } catch (eO) {}
+        } else {
+            var st = contents.addProperty("ADBE Vector Graphic - Stroke");
+            try { st.property("ADBE Vector Stroke Color").setValue(color); } catch (eC2) {}
+            try { st.property("ADBE Vector Stroke Width").setValue(geo.lineWidth); } catch (eW) {}
+            try { st.property("ADBE Vector Stroke Opacity").setValue(opacity); } catch (eO2) {}
+            try { st.property("ADBE Vector Stroke Line Cap").setValue(1); } catch (eL1) {}
+            try { st.property("ADBE Vector Stroke Line Join").setValue(1); } catch (eL2) {}
+        }
+        var ex = cfShArrowExpressions(binding, isEnd, trimName);
+        var tg = cfShFindChild(grp, "ADBE Vector Transform Group");
+        if (tg) {
+            var posP = cfShFindChild(tg, "ADBE Vector Position");
+            var rotP = cfShFindChild(tg, "ADBE Vector Rotation");
+            var sclP = cfShFindChild(tg, "ADBE Vector Scale");
+            if (posP) cfShSetExpr(posP, ex.pos);
+            if (rotP) cfShSetExpr(rotP, ex.rot);
+            if (sclP && ex.scale) cfShSetExpr(sclP, ex.scale);
+        }
+        return grp;
+    }
+    function cfShRemoveArrowGroups(root) {
+        if (!root) return 0;
+        var removed = 0, i, p, nm;
+        for (i = root.numProperties; i >= 1; i--) {
+            try { p = root.property(i); } catch (e0) { p = null; }
+            if (!p || p.matchName !== "ADBE Vector Group") continue;
+            try { nm = String(p.name); } catch (e1) { nm = ""; }
+            if (cfShIsOurArrowGroupName(nm)) {
+                try { p.remove(); removed++; } catch (e2) {}
+            }
+        }
+        return removed;
+    }
+    function cfShDescribeArrowGroup(grp, end) {
+        var contents = null;
+        try { contents = grp.property("ADBE Vectors Group"); } catch (e0) { contents = null; }
+        if (!contents) contents = cfShFindChild(grp, "ADBE Vectors Group");
+        if (!contents) return null;
+        var shape = null, hasFill = false, hasStroke = false, i, p, j, sp;
+        for (i = 1; i <= contents.numProperties; i++) {
+            try { p = contents.property(i); } catch (e1) { p = null; }
+            if (!p) continue;
+            if (p.matchName === "ADBE Vector Shape") {
+                try { shape = cfShCopyShape(p.value); } catch (e2) {}
+            } else if (p.matchName === "ADBE Vector Shape - Group") {
+                sp = cfShFindChild(p, "ADBE Vector Shape");
+                if (sp) { try { shape = cfShCopyShape(sp.value); } catch (e2b) {} }
+            } else if (p.matchName === "ADBE Vector Graphic - Fill") hasFill = true;
+            else if (p.matchName === "ADBE Vector Graphic - Stroke") hasStroke = true;
+        }
+        if (!shape) return null;
+        var v = shape.vertices || [], n = v.length, style = null, roundness = 50;
+        function dist(a, b) {
+            var dx = a[0] - b[0], dy = a[1] - b[1];
+            return Math.sqrt(dx * dx + dy * dy);
+        }
+        var hasTangents = false;
+        for (j = 0; j < n; j++) {
+            var it = shape.inTangents[j] || [0, 0], ot = shape.outTangents[j] || [0, 0];
+            if (Math.abs(it[0]) + Math.abs(it[1]) + Math.abs(ot[0]) + Math.abs(ot[1]) > 0.0001) hasTangents = true;
+        }
+        if (hasFill && !hasStroke && n === 3 && shape.closed) style = "Triangle";
+        else if (hasStroke && !hasFill && n === 3 && !shape.closed) style = "Chevron";
+        else if (hasFill && !hasStroke && n === 6 && shape.closed) style = "Rounded Triangle";
+        else if (hasFill && !hasStroke && n === 4 && shape.closed) {
+            if (hasTangents) style = "Dot";
+            else {
+                var e0 = dist(v[0], v[1]), e1 = dist(v[1], v[2]), e2 = dist(v[2], v[3]), e3 = dist(v[3], v[0]);
+                var mx = Math.max(Math.max(e0, e1), Math.max(e2, e3));
+                var mn = Math.min(Math.min(e0, e1), Math.min(e2, e3));
+                style = mn > 0 && (mx / mn) > 1.8 ? "Bar" : "Square";
+            }
+        }
+        if (!style) return null;
+        var len = 0;
+        if (style === "Triangle" || style === "Chevron") {
+            var tipIdx = style === "Triangle" ? 0 : 1;
+            var b1 = v[style === "Triangle" ? 1 : 0], b2 = v[style === "Triangle" ? 2 : 2];
+            len = dist(v[tipIdx], [(b1[0] + b2[0]) / 2, (b1[1] + b2[1]) / 2]);
+        } else if (style === "Rounded Triangle") {
+            /* Base middle segment v3-v4 = 0.84L - 2*cut, side segment v1-v2 =
+               1.0846L - 2*cut; solve for L and cut to recover roundness. */
+            var eBase = dist(v[3], v[4]), eSide = dist(v[1], v[2]);
+            var sideK = Math.sqrt(1 + 0.42 * 0.42);
+            len = (eSide - eBase) / (sideK - 0.84);
+            if (len > 0.01) {
+                var cutCalc = (0.84 * len - eBase) / 2;
+                roundness = cfShClamp((cutCalc / (0.32 * len)) * 100, 0, 100);
+                roundness = Math.round(roundness * 100) / 100;
+            }
+        } else if (style === "Dot") {
+            var minx = v[0][0], maxx = v[0][0], miny = v[0][1], maxy = v[0][1];
+            for (j = 1; j < 4; j++) {
+                if (v[j][0] < minx) minx = v[j][0];
+                if (v[j][0] > maxx) maxx = v[j][0];
+                if (v[j][1] < miny) miny = v[j][1];
+                if (v[j][1] > maxy) maxy = v[j][1];
+            }
+            len = Math.max(maxx - minx, maxy - miny) / 0.64;
+        } else if (style === "Square") {
+            len = dist(v[0], v[1]) / 0.68;
+        } else {
+            var mx2 = 0;
+            for (j = 0; j < 4; j++) mx2 = Math.max(mx2, dist(v[j], v[(j + 1) % 4]));
+            len = mx2 / 0.84;
+        }
+        if (!(len > 0.01)) return null;
+        var desc = { end: end || "end", style: style, len: len };
+        if (style === "Rounded Triangle") desc.roundness = roundness;
+        return desc;
+    }
+    function cfShArrowPathIndexFromName(nm) {
+        var m = String(nm).match(/ (\d+)$/);
+        if (!m) return 0;
+        var n = parseInt(m[1], 10);
+        return (isFinite(n) && n >= 2) ? n - 1 : 0;
+    }
+    function cfShReadArrowGroups(root) {
+        var descs = [], i, p, nm;
+        if (!root) return descs;
+        for (i = 1; i <= root.numProperties; i++) {
+            try { p = root.property(i); } catch (e0) { p = null; }
+            if (!p || p.matchName !== "ADBE Vector Group") continue;
+            try { nm = String(p.name); } catch (e1) { nm = ""; }
+            if (nm.indexOf("CF Arrow") !== 0) continue;
+            var end = nm.indexOf("CF Arrow Start") === 0 ? "start" : "end";
+            var d = cfShDescribeArrowGroup(p, end);
+            if (d) {
+                d.pathIndex = cfShArrowPathIndexFromName(nm);
+                descs.push(d);
+            }
+        }
+        return descs;
+    }
+    function cfShBuildArrowPlan(le, items, widthForLayer) {
+        var plan = [], names = [], structParts = [], geoParts = [];
+        if (!le.openPaths || !le.openPaths.length || !items || !items.length) {
+            return { plan: plan, namesKey: "", structKey: "", geoKey: "" };
+        }
+        for (var k = 0; k < items.length; k++) {
+            var item = items[k];
+            if (!item || !item.style || item.style === "none") continue;
+            var pi = item.pathIndex || 0;
+            var entry = le.openPaths[pi];
+            if (!entry || !entry.binding) continue;
+            var isEnd = item.end !== "start";
+            var len = Math.max(8, item.sizeFactor * widthForLayer);
+            var rnd = item.roundness === undefined ? 50 : item.roundness;
+            var geo = cfShArrowGeo(item.style, len, widthForLayer, rnd);
+            if (!geo) continue;
+            var nm = isEnd ? "CF Arrow End" : "CF Arrow Start";
+            if (pi > 0) nm += " " + (pi + 1);
+            var bindRef = String(entry.binding.exprRef || "");
+            plan.push({ name: nm, geo: geo, binding: entry.binding, isEnd: isEnd, style: item.style });
+            names.push(nm);
+            structParts.push(nm + "|" + bindRef + "|" + geo.kind);
+            geoParts.push(item.style + ":" + geo.kind + ":" + len.toFixed(3) + ":" + geo.lineWidth.toFixed(3) + (item.style === "Rounded Triangle" ? ":" + rnd.toFixed(3) : ""));
+        }
+        return { plan: plan, namesKey: names.join(";"), structKey: structParts.join(";"), geoKey: geoParts.join(";") };
+    }
+    function cfShArrowGroupList(root) {
+        var out = [], i, p, nm;
+        if (!root) return out;
+        for (i = 1; i <= root.numProperties; i++) {
+            try { p = root.property(i); } catch (e0) { p = null; }
+            if (!p || p.matchName !== "ADBE Vector Group") continue;
+            try { nm = String(p.name); } catch (e1) { nm = ""; }
+            if (cfShIsOurArrowGroupName(nm)) out.push(p);
+        }
+        return out;
+    }
+    function cfShUpdateArrowGroups(le, plan, color, opacity) {
+        var root = cfShRoot(le.layer);
+        if (!root) return false;
+        var existing = cfShArrowGroupList(root), i;
+        if (existing.length !== plan.length) return false;
+        for (i = 0; i < plan.length; i++) {
+            var grp = existing[i], item = plan[i], nm = "";
+            try { nm = String(grp.name); } catch (eN) { nm = ""; }
+            if (nm !== item.name) return false;
+            var contents = cfShFindChild(grp, "ADBE Vectors Group");
+            if (!contents) return false;
+            var pg = cfShFindChild(contents, "ADBE Vector Shape - Group");
+            var sp = pg ? cfShFindChild(pg, "ADBE Vector Shape") : null;
+            if (!sp) return false;
+            try { sp.setValue(item.geo.shape); } catch (eS) { return false; }
+            if (item.geo.kind === "fill") {
+                var fill = cfShFindChild(contents, "ADBE Vector Graphic - Fill");
+                if (fill) {
+                    try { cfShFindChild(fill, "ADBE Vector Fill Color").setValue(color); } catch (eC) {}
+                    try { cfShFindChild(fill, "ADBE Vector Fill Opacity").setValue(opacity); } catch (eO) {}
+                }
+            } else {
+                var st = cfShFindChild(contents, "ADBE Vector Graphic - Stroke");
+                if (st) {
+                    try { cfShFindChild(st, "ADBE Vector Stroke Width").setValue(item.geo.lineWidth); } catch (eW) {}
+                    try { cfShFindChild(st, "ADBE Vector Stroke Color").setValue(color); } catch (eC2) {}
+                    try { cfShFindChild(st, "ADBE Vector Stroke Opacity").setValue(opacity); } catch (eO2) {}
+                }
+            }
+        }
+        return true;
+    }
+    /* Update arrow groups without removing/re-adding them while the user drags
+       sliders (dash/gap, taper, stroke width, size). Recreating groups every
+       preview made AE flicker; only structural changes (styles, ends, binding)
+       trigger a rebuild, and size/width changes mutate the existing shape. */
+    function cfShSyncArrows(le, items, widthForLayer, trimName) {
+        var root = cfShRoot(le.layer);
+        if (!root) return false;
+        var planned = cfShBuildArrowPlan(le, items, widthForLayer);
+        var color = le.color || [1, 1, 1], opacity = le.opacity === undefined || le.opacity === null ? 100 : le.opacity;
+        if (!planned.plan.length) {
+            var removedEmpty = cfShRemoveArrowGroups(root);
+            le.arrowBuiltStructKey = null; le.arrowBuiltNamesKey = null; le.arrowBuiltGeoKey = null; le.arrowBuiltWidth = 0;
+            if (removedEmpty > 0) { le.touchedArrows = true; return true; }
+            return false;
+        }
+        var structKey = planned.structKey + "@" + String(trimName || "");
+        if (le.arrowBuiltStructKey === structKey && le.arrowBuiltNamesKey === planned.namesKey) {
+            if (le.arrowBuiltGeoKey === planned.geoKey) return false;
+            if (cfShUpdateArrowGroups(le, planned.plan, color, opacity)) {
+                le.arrowBuiltGeoKey = planned.geoKey;
+                le.arrowBuiltWidth = widthForLayer;
+                le.touchedArrows = true;
+                return true;
+            }
+        }
+        cfShRemoveArrowGroups(root);
+        for (var k = 0; k < planned.plan.length; k++) {
+            var item = planned.plan[k];
+            cfShCreateArrowGroup(root, item.name, item.geo, color, opacity, item.binding, item.isEnd, trimName || "");
+        }
+        le.arrowBuiltStructKey = structKey;
+        le.arrowBuiltNamesKey = planned.namesKey;
+        le.arrowBuiltGeoKey = planned.geoKey;
+        le.arrowBuiltWidth = widthForLayer;
+        le.touchedArrows = true;
+        return true;
+    }
+    function cfShRebuildArrows(le, items, widthForLayer, trimName) {
+        var root = cfShRoot(le.layer);
+        if (!root) return;
+        cfShRemoveArrowGroups(root);
+        le.arrowBuiltStructKey = null; le.arrowBuiltNamesKey = null; le.arrowBuiltGeoKey = null; le.arrowBuiltWidth = 0;
+        var planned = cfShBuildArrowPlan(le, items, widthForLayer);
+        var color = le.color || [1, 1, 1], opacity = le.opacity === undefined || le.opacity === null ? 100 : le.opacity;
+        for (var k = 0; k < planned.plan.length; k++) {
+            var item = planned.plan[k];
+            cfShCreateArrowGroup(root, item.name, item.geo, color, opacity, item.binding, item.isEnd, trimName || "");
+        }
+    }
+
+    /* ---------- shared layer / session helpers ---------- */
+    function cfShPathShapesCurved(shapes) {
+        var i, j;
+        for (i = 0; i < shapes.length; i++) {
+            var shape = shapes[i].shape;
+            if (!shape) continue;
+            var ins = shape.inTangents || [], outs = shape.outTangents || [];
+            for (j = 0; j < ins.length; j++) {
+                var it = ins[j] || [0, 0], ot = outs[j] || [0, 0];
+                if (Math.abs(it[0]) + Math.abs(it[1]) + Math.abs(ot[0]) + Math.abs(ot[1]) > 0.0001) return true;
+            }
+        }
+        return false;
+    }
+    function cfShFindTargetLayers() {
+        var comp = app.project.activeItem;
+        if (!(comp && comp instanceof CompItem)) return { error: "Open a composition first." };
+        var sel = null;
+        try { sel = comp.selectedLayers; } catch (e) {}
+        if (!sel || !sel.length) return { error: "Select one or more shape layers." };
+        var layers = [], skipped = 0, i;
+        for (i = 0; i < sel.length; i++) {
+            var layer = sel[i];
+            if (!layer) continue;
+            var locked = false;
+            try { locked = !!layer.locked; } catch (eL) {}
+            if (locked) { skipped++; continue; }
+            if (!cfShRoot(layer)) { skipped++; continue; }
+            layers.push(layer);
+        }
+        if (!layers.length) return { error: "Select at least one unlocked shape layer." };
+        return { comp: comp, layers: layers, skipped: skipped };
+    }
+    function cfShBuildLayerEntry(layer) {
+        var root = cfShRoot(layer);
+        var collected = cfShCollect(layer);
+        var le = {
+            layer: layer, root: root, strokeInfos: [], shapes: collected.shapes, openPaths: [],
+            captures: [], addedProps: [], dashExisting: {}, arrows: [], trimOpPath: null, createdOp: false, touchedArrows: false,
+            primaryOrigWidth: 8, color: [1, 1, 1], opacity: 100
+        };
+        var i;
+        for (i = 0; i < collected.strokes.length; i++) {
+            var sInfo = collected.strokes[i];
+            var stroke = cfShResolvePath(root, sInfo.path);
+            var wProp = cfShStrokeWidthProp(stroke);
+            var capProp = cfShFindChild(stroke, "ADBE Vector Stroke Line Cap");
+            var capVal = 1;
+            try { capVal = Math.round(Number(cfShGet(capProp))); } catch (eC) {}
+            var dashesIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Dashes");
+            le.strokeInfos.push({
+                path: sInfo.path,
+                dashesPath: dashesIdx > 0 ? sInfo.path.concat([dashesIdx]) : null,
+                width: Math.max(0.01, cfShNumOr(cfShGet(wProp), 8)),
+                cap: capVal > 0 ? capVal : 1
+            });
+        }
+        for (i = 0; i < collected.shapes.length; i++) {
+            var shape = collected.shapes[i].shape;
+            if (shape && !shape.closed) {
+                var binding = cfShBindPath(layer, root, collected.shapes[i].path);
+                if (binding) le.openPaths.push({ shapePath: collected.shapes[i].path, binding: binding });
+            }
+        }
+        if (le.strokeInfos.length) {
+            le.primaryOrigWidth = le.strokeInfos[0].width;
+            var firstStroke = cfShResolvePath(root, le.strokeInfos[0].path);
+            var col = cfShGet(cfShFindChild(firstStroke, "ADBE Vector Stroke Color"));
+            if (col && col.length >= 3) le.color = [Number(col[0]), Number(col[1]), Number(col[2])];
+            var opv = cfShGet(cfShFindChild(firstStroke, "ADBE Vector Stroke Opacity"));
+            if (opv !== undefined && opv !== null && isFinite(Number(opv))) le.opacity = Number(opv);
+        }
+        var descs = cfShReadArrowGroups(root);
+        for (i = 0; i < descs.length; i++) {
+            descs[i].sizeFactor = descs[i].len / le.primaryOrigWidth;
+            le.arrows.push({ end: descs[i].end, style: descs[i].style, sizeFactor: descs[i].sizeFactor, pathIndex: descs[i].pathIndex, roundness: descs[i].roundness });
+        }
+        return le;
+    }
+    function cfShPropertyByMatchOrName(group, matchName) {
+        if (!group) return null;
+        var p = cfShFindChild(group, matchName);
+        if (p) return p;
+        try { p = group.property(matchName); } catch (e) { p = null; }
+        return p;
+    }
+    function cfShDashPropRevealed(prop, matchName) {
+        if (!prop) return false;
+        /* Hidden dash children report canSetExpression=false; revealed children true.
+           Offset can remain visually hidden in AE after addProperty, so also treat a
+           non-empty expression / non-zero value as previously applied. */
+        try { if (prop.canSetExpression) return true; } catch (e0) {}
+        if (matchName === "ADBE Vector Stroke Offset") {
+            try { if (String(prop.expression || "").length > 0) return true; } catch (e1) {}
+            try { var v = prop.value; if (typeof v === "number" && Math.abs(v) > 0.0001) return true; } catch (e2) {}
+        }
+        return false;
+    }
+    function cfShEnsureDashChild(le, groupPath, matchName, value, forApply) {
+        if (!groupPath) return null;
+        var root = cfShRoot(le.layer);
+        var group = cfShResolvePath(root, groupPath);
+        if (!group) {
+            var parentStroke = cfShResolvePath(root, groupPath.slice(0, groupPath.length - 1));
+            group = cfShDashesGroup(parentStroke);
+        }
+        if (!group) return null;
+        /* AE's Dashes group is a named group whose seven children are present but
+           hidden; addProperty reveals the child (a hidden property silently fails
+           setValue). Only reveal when AE allows it so existing user dashes are
+           never removed on Cancel. */
+        var child = null, wasAdded = false;
+        var addKey = groupPath.join(".") + "|" + matchName;
+        var existedAtBegin = !!(le.dashExisting && le.dashExisting[addKey]);
+        var alreadyRecorded = false, ai;
+        for (ai = 0; ai < le.addedProps.length; ai++) if (le.addedProps[ai].key === addKey) alreadyRecorded = true;
+        /* AE's canAddProperty always returns true for dash children; canSetExpression
+           is true only once the child has been revealed. Check it before revealing. */
+        var wasRevealed = false;
+        if (!existedAtBegin && !alreadyRecorded) {
+            var preChild = cfShPropertyByMatchOrName(group, matchName);
+            wasRevealed = cfShDashPropRevealed(preChild, matchName);
+        }
+        if (!existedAtBegin && !alreadyRecorded && !wasRevealed) {
+            try { child = group.addProperty(matchName); wasAdded = !!child; } catch (eAdd) { child = null; wasAdded = false; }
+        }
+        if (!child) child = cfShPropertyByMatchOrName(group, matchName);
+        if (!child) {
+            var root2 = cfShRoot(le.layer);
+            var group2 = cfShResolvePath(root2, groupPath);
+            if (!group2) {
+                var stroke2 = cfShResolvePath(root2, groupPath.slice(0, groupPath.length - 1));
+                group2 = cfShDashesGroup(stroke2);
+            }
+            child = group2 ? cfShPropertyByMatchOrName(group2, matchName) : null;
+        }
+        if (child && value !== null && value !== undefined) {
+            try { child.setValue(value); } catch (eSet1) {
+                try { cfShSetStatic(child, value); } catch (eSet2) {}
+            }
+        }
+        if (wasAdded && !forApply && !existedAtBegin && !alreadyRecorded && !wasRevealed) {
+            le.addedProps.push({ key: addKey, groupPath: groupPath.slice(), matchName: matchName });
+        }
+        return child;
+    }
+    function cfShRestoreSession(session) {
+        if (!session) return;
+        if (!session.dirty) return;
+        var li, i;
+        for (li = 0; li < session.layers.length; li++) {
+            var le = session.layers[li];
+            for (i = 0; i < le.captures.length; i++) cfShRestoreProp(le.captures[i]);
+            var root = cfShRoot(le.layer);
+            if (le.createdOp) {
+                /* remove the operator this session created; scan fresh because arrow
+                   group rebuilds may have shifted root child indices */
+                for (var ri = root.numProperties; ri >= 1; ri--) {
+                    var rp = null;
+                    try { rp = root.property(ri); } catch (eR) { rp = null; }
+                    if (rp && rp.matchName === "ADBE Vector Filter - Trim") {
+                        try { rp.remove(); } catch (e0) {}
+                        break;
+                    }
+                }
+                le.createdOp = false;
+            }
+            if (le.addedProps && le.addedProps.length) {
+                for (i = 0; i < le.addedProps.length; i++) {
+                    var ap = le.addedProps[i];
+                    var group = cfShResolvePath(root, ap.groupPath);
+                    if (!group) continue;
+                    var added = cfShFindChild(group, ap.matchName);
+                    if (added) { try { added.remove(); } catch (e1) {} }
+                }
+                le.addedProps = [];
+            }
+            if (le.arrows.length || le.touchedArrows) {
+                var trimName = cfShTrimOpName(root);
+                cfShRebuildArrows(le, le.arrows, le.primaryOrigWidth, trimName);
+                le.touchedArrows = false;
+            }
+        }
+        session.dirty = false;
+    }
+
+    /* ============================================================================
+       TRIM PATHS
+       ========================================================================== */
+    function cfShTrimState(p) {
+        p = p || {};
+        var anim = String(p.animate || "Off");
+        if (anim !== "End" && anim !== "Start" && anim !== "Offset") anim = "Off";
+        return {
+            start: cfShClamp(p.start === undefined ? 0 : p.start, 0, 100),
+            end: cfShClamp(p.end === undefined ? 100 : p.end, 0, 100),
+            offset: cfShClamp(p.offset === undefined ? 0 : p.offset, -3600, 3600),
+            multiple: String(p.multiple || "Simultaneously") === "Individually" ? "Individually" : "Simultaneously",
+            strokeWidth: cfShClamp(p.strokeWidth === undefined ? 8 : p.strokeWidth, 0.1, 2000),
+            taperOn: !!p.taperOn,
+            taperStartLength: cfShClamp(p.taperStartLength === undefined ? 38 : p.taperStartLength, 0, 100),
+            taperEndLength: cfShClamp(p.taperEndLength === undefined ? 38 : p.taperEndLength, 0, 100),
+            taperStartWidth: cfShClamp(p.taperStartWidth === undefined ? 0 : p.taperStartWidth, 0, 100),
+            taperEndWidth: cfShClamp(p.taperEndWidth === undefined ? 0 : p.taperEndWidth, 0, 100),
+            taperStartEase: cfShClamp(p.taperStartEase === undefined ? 0 : p.taperStartEase, -100, 100),
+            taperEndEase: cfShClamp(p.taperEndEase === undefined ? 0 : p.taperEndEase, -100, 100),
+            cap: String(p.cap || "butt") === "round" ? "round" : "butt",
+            animate: anim
+        };
+    }
+    function cfShTrimAnim(layer, state, pStart, pEnd, pOff) {
+        var t0 = 0, t1 = 0;
+        try { t0 = layer.inPoint; t1 = layer.outPoint; } catch (e0) {}
+        cfShSetStatic(pStart, state.start);
+        cfShSetStatic(pEnd, state.end);
+        cfShSetStatic(pOff, state.offset);
+        if (!(t1 - t0 > 0.0001)) return;
+        if (state.animate === "End") {
+            cfShSetStatic(pStart, state.start);
+            cfShKeyedPair(pEnd, t0, state.start, t1, state.end);
+        } else if (state.animate === "Start") {
+            cfShSetStatic(pEnd, state.end);
+            cfShKeyedPair(pStart, t0, state.end, t1, state.start);
+        } else if (state.animate === "Offset") {
+            cfShKeyedPair(pOff, t0, state.offset, t1, state.offset + 360);
+        }
+    }
+    function cfShTrimApply(session, state, forApply) {
+        var li, si, i;
+        for (li = 0; li < session.layers.length; li++) {
+            var le = session.layers[li];
+            var root = cfShRoot(le.layer);
+            var scale = le.primaryOrigWidth > 0 ? state.strokeWidth / le.primaryOrigWidth : 1;
+            /* stroke width + native stroke taper: resolve every property fresh (AE
+               invalidates shape content references whenever contents change) */
+            for (si = 0; si < le.strokeInfos.length; si++) {
+                var info = le.strokeInfos[si];
+                var stroke = cfShResolvePath(root, info.path);
+                if (!stroke) continue;
+                var wIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Width");
+                if (wIdx > 0) {
+                    var wPath = info.path.concat([wIdx]);
+                    if (!forApply) cfShTouch(le, wPath);
+                    var wProp = cfShResolvePath(root, wPath);
+                    cfShSetStatic(wProp, Math.max(0.01, info.width * scale));
+                }
+                var capIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Line Cap");
+                if (capIdx > 0) {
+                    var capPath = info.path.concat([capIdx]);
+                    if (!forApply) cfShTouch(le, capPath);
+                    cfShSetStatic(cfShResolvePath(root, capPath), state.cap === "round" ? 2 : 1);
+                }
+                var taper = cfShTaperGroup(stroke);
+                if (taper) {
+                    var tBase = info.path.concat([cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Taper")]);
+                    var pair = [
+                        ["ADBE Vector Taper Start Length", state.taperOn ? state.taperStartLength : 0],
+                        ["ADBE Vector Taper End Length", state.taperOn ? state.taperEndLength : 0],
+                        ["ADBE Vector Taper Start Width", state.taperStartWidth],
+                        ["ADBE Vector Taper End Width", state.taperEndWidth],
+                        ["ADBE Vector Taper Start Ease", state.taperStartEase],
+                        ["ADBE Vector Taper End Ease", state.taperEndEase],
+                        ["ADBE Vector Taper Length Units", state.taperOn ? 1 : null]
+                    ];
+                    for (i = 0; i < pair.length; i++) {
+                        if (pair[i][1] === null) continue;
+                        var tIdx = cfShChildIndexByMatch(taper, pair[i][0]);
+                        if (tIdx <= 0) continue;
+                        var tPath = tBase.concat([tIdx]);
+                        if (!forApply) cfShTouch(le, tPath);
+                        var tp = cfShResolvePath(root, tPath);
+                        cfShSetStatic(tp, pair[i][1]);
+                    }
+                }
+            }
+            /* trim operator at the layer root (created on first use; removed on Cancel) */
+            var infoOp = cfShTrimOpInfoAtRoot(root);
+            var opIndex = infoOp.index;
+            if (opIndex < 0) {
+                var newOp = root.addProperty("ADBE Vector Filter - Trim");
+                try { newOp.name = "CF Trim Paths"; } catch (eN0) {}
+                opIndex = cfShChildIndexByMatch(root, "ADBE Vector Filter - Trim");
+                if (opIndex < 0) continue;
+                if (!forApply) le.createdOp = true;
+                le.trimOpPath = [opIndex];
+            } else {
+                var opRef = cfShResolvePath(root, [opIndex]);
+                try { opRef.name = "CF Trim Paths"; } catch (eN) {}
+            }
+            /* re-resolve the operator fresh after any rename */
+            var op2 = cfShResolvePath(root, [opIndex]);
+            if (!op2) continue;
+            var pType = cfShFindChild(op2, "ADBE Vector Trim Type");
+            var pStart = cfShFindChild(op2, "ADBE Vector Trim Start");
+            var pEnd = cfShFindChild(op2, "ADBE Vector Trim End");
+            var pOff = cfShFindChild(op2, "ADBE Vector Trim Offset");
+            if (pType) cfShSetStatic(pType, state.multiple === "Individually" ? 2 : 1);
+            cfShTrimAnim(le.layer, state, pStart, pEnd, pOff);
+            if (le.arrows.length) {
+                var trimName = cfShTrimOpName(root);
+                cfShSyncArrows(le, le.arrows, le.primaryOrigWidth * scale, trimName);
+            }
+        }
+    }
+    function cfShReadTaperState(stroke, out) {
+        var names = [
+            ["ADBE Vector Taper Start Length", "taperStartLength", 38],
+            ["ADBE Vector Taper End Length", "taperEndLength", 38],
+            ["ADBE Vector Taper Start Width", "taperStartWidth", 0],
+            ["ADBE Vector Taper End Width", "taperEndWidth", 0],
+            ["ADBE Vector Taper Start Ease", "taperStartEase", 0],
+            ["ADBE Vector Taper End Ease", "taperEndEase", 0]
+        ];
+        var i, any = false;
+        for (i = 0; i < names.length; i++) {
+            var p = cfShTaperProp(stroke, names[i][0]);
+            if (p) {
+                var v = cfShGet(p);
+                if (v !== undefined && isFinite(Number(v))) { out[names[i][1]] = Number(v); any = true; }
+            }
+        }
+        return any;
+    }
+    function cfTrimPaths(p) {
+        var op = p && p.op ? String(p.op) : "begin";
+        if (op === "cancel") {
+            if (CF_SHAPE_SESSION && CF_SHAPE_SESSION.kind === "trim") {
+                cfShRestoreSession(CF_SHAPE_SESSION);
+                CF_SHAPE_SESSION = null;
+            }
+            return { summary: "" };
+        }
+        if (op === "preview") {
+            var sPrev = CF_SHAPE_SESSION;
+            if (!sPrev || sPrev.kind !== "trim") return cfSuiteFail("Trim Paths session is not active. Open the tool again.", "Trim Paths");
+            try {
+                cfShTrimApply(sPrev, cfShTrimState(p), false);
+                sPrev.dirty = true;
+                return { trimPaths: { applied: true } };
+            } catch (errPrev) {
+                return { trimPaths: { applied: false, message: "Trim Paths preview failed: " + String(errPrev) } };
+            }
+        }
+        if (op === "apply") {
+            var sApp = CF_SHAPE_SESSION;
+            if (!sApp || sApp.kind !== "trim") return cfSuiteFail("Trim Paths session is not active. Open the tool again.", "Trim Paths");
+            var stateApp = cfShTrimState(p);
+            try {
+                cfShRestoreSession(sApp);
+                CF_SHAPE_SESSION = null;
+                app.beginUndoGroup("CF Trim Paths");
+                var undoOpen = true;
+                try {
+                    cfShTrimApply(sApp, stateApp, true);
+                    app.endUndoGroup();
+                    undoOpen = false;
+                } catch (eInner) {
+                    if (undoOpen) { try { app.endUndoGroup(); } catch (eEnd) {} }
+                    throw eInner;
+                }
+                return { summary: "Trim Paths applied to " + sApp.layers.length + " layer" + (sApp.layers.length === 1 ? "" : "s") };
+            } catch (errApp) {
+                CF_SHAPE_SESSION = null;
+                return cfSuiteFail("Trim Paths could not finish: " + String(errApp), "Trim Paths", cfSuiteErrorDetails(errApp));
+            }
+        }
+        if (op !== "begin") return cfSuiteFail("Unknown Trim Paths action.", "Trim Paths");
+
+        if (CF_SHAPE_SESSION) { cfShRestoreSession(CF_SHAPE_SESSION); CF_SHAPE_SESSION = null; }
+        var found = cfShFindTargetLayers();
+        if (found.error) return cfSuiteFail(found.error, "Trim Paths");
+        var comp = found.comp;
+        var session = { kind: "trim", comp: comp, time: comp.time, layers: [], dirty: false };
+        var layerCount = 0, strokeCount = 0, demoJoint = "sharp", jointSet = false, i, si;
+        var primaryWidth = 8, primarySet = false, mixed = false;
+        for (i = 0; i < found.layers.length; i++) {
+            var le = cfShBuildLayerEntry(found.layers[i]);
+            if (!jointSet && le.shapes.length) {
+                demoJoint = cfShPathShapesCurved(le.shapes) ? "curved" : "sharp";
+                jointSet = true;
+            }
+            if (!le.shapes.length && !le.strokeInfos.length) continue;
+            var root = cfShRoot(le.layer);
+            var opInfo = cfShTrimOpInfoAtRoot(root);
+            if (opInfo.op) {
+                le.trimOpPath = [opInfo.index];
+                cfShTouch(le, [opInfo.index, cfShChildIndexByMatch(opInfo.op, "ADBE Vector Trim Start")]);
+                cfShTouch(le, [opInfo.index, cfShChildIndexByMatch(opInfo.op, "ADBE Vector Trim End")]);
+                cfShTouch(le, [opInfo.index, cfShChildIndexByMatch(opInfo.op, "ADBE Vector Trim Offset")]);
+                cfShTouch(le, [opInfo.index, cfShChildIndexByMatch(opInfo.op, "ADBE Vector Trim Type")]);
+            }
+            for (si = 0; si < le.strokeInfos.length; si++) {
+                var sPath = le.strokeInfos[si].path;
+                var stroke = cfShResolvePath(root, sPath);
+                if (!stroke) continue;
+                var wIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Width");
+                if (wIdx > 0) cfShTouch(le, sPath.concat([wIdx]));
+                var capIdx0 = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Line Cap");
+                if (capIdx0 > 0) cfShTouch(le, sPath.concat([capIdx0]));
+                var taperIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Taper");
+                if (taperIdx > 0) {
+                    var taperNode = cfShResolvePath(root, sPath.concat([taperIdx]));
+                    var tNames = [
+                        "ADBE Vector Taper Start Length", "ADBE Vector Taper End Length",
+                        "ADBE Vector Taper Start Width", "ADBE Vector Taper End Width",
+                        "ADBE Vector Taper Start Ease", "ADBE Vector Taper End Ease",
+                        "ADBE Vector Taper Length Units"
+                    ];
+                    for (var ti = 0; ti < tNames.length; ti++) {
+                        var tcIdx = cfShChildIndexByMatch(taperNode, tNames[ti]);
+                        if (tcIdx > 0) cfShTouch(le, sPath.concat([taperIdx, tcIdx]));
+                    }
+                }
+            }
+            if (!primarySet && le.strokeInfos.length) {
+                primaryWidth = le.primaryOrigWidth;
+                primarySet = true;
+            }
+            strokeCount += le.strokeInfos.length;
+            for (si = 0; si < le.strokeInfos.length; si++) {
+                if (Math.abs(le.strokeInfos[si].width - primaryWidth) > 0.001) mixed = true;
+            }
+            session.layers.push(le);
+            layerCount++;
+        }
+        if (!layerCount) return cfSuiteFail("Select one or more shape layers with vector paths.", "Trim Paths");
+        CF_SHAPE_SESSION = session;
+
+        var init = {
+            layerCount: layerCount, strokeCount: strokeCount, skipped: found.skipped, demoJoint: demoJoint,
+            strokeWidth: Math.round(primaryWidth * 10) / 10, mixedStrokes: mixed,
+            start: 0, end: 100, offset: 0, multiple: "Simultaneously", cap: "butt",
+            taperOn: false, taperStartLength: 38, taperEndLength: 38,
+            taperStartWidth: 0, taperEndWidth: 0, taperStartEase: 0, taperEndEase: 0
+        };
+        var first = session.layers[0];
+        if (first.strokeInfos.length) {
+            var firstStrokeCap = cfShResolvePath(cfShRoot(first.layer), first.strokeInfos[0].path);
+            var capValInit = 1;
+            try { capValInit = Math.round(Number(cfShGet(cfShFindChild(firstStrokeCap, "ADBE Vector Stroke Line Cap")))); } catch (eCapInit) {}
+            init.cap = capValInit === 2 ? "round" : "butt";
+        }
+        if (first.trimOpPath) {
+            var ti2 = cfShReadTrimInfo(cfShRoot(first.layer), comp.time);
+            if (ti2) {
+                init.start = ti2.start; init.end = ti2.end; init.offset = ti2.offset;
+                init.multiple = ti2.type === 2 ? "Individually" : "Simultaneously";
+            }
+            if (first.strokeInfos.length) {
+                var firstStroke = cfShResolvePath(cfShRoot(first.layer), first.strokeInfos[0].path);
+                var tOut = {
+                    taperStartLength: 38, taperEndLength: 38, taperStartWidth: 0, taperEndWidth: 0, taperStartEase: 0, taperEndEase: 0
+                };
+                if (firstStroke && cfShReadTaperState(firstStroke, tOut)) {
+                    init.taperStartLength = tOut.taperStartLength; init.taperEndLength = tOut.taperEndLength;
+                    init.taperStartWidth = tOut.taperStartWidth; init.taperEndWidth = tOut.taperEndWidth;
+                    init.taperStartEase = tOut.taperStartEase; init.taperEndEase = tOut.taperEndEase;
+                    init.taperOn = (tOut.taperStartLength > 0.001 || tOut.taperEndLength > 0.001);
+                }
+            }
+        }
+        return { trimPaths: init };
+    }
+
+    /* ============================================================================
+       END ARROWS
+       ========================================================================== */
+    function cfShArrowState(p) {
+        p = p || {};
+        function style(v) {
+            var s = String(v || "none");
+            return (s === "Triangle" || s === "Rounded Triangle" || s === "Chevron" || s === "Dot" || s === "Square" || s === "Bar") ? s : "none";
+        }
+        return {
+            startStyle: style(p.startStyle),
+            endStyle: style(p.endStyle),
+            size: cfShClamp(p.size === undefined ? 4 : p.size, 1, 20),
+            roundness: cfShClamp(p.roundness === undefined ? 50 : p.roundness, 0, 100),
+            strokeWidth: cfShClamp(p.strokeWidth === undefined ? 8 : p.strokeWidth, 0.1, 2000),
+            dashOn: !!p.dashOn,
+            dash: cfShClamp(p.dash === undefined ? 13 : p.dash, 0.1, 1000),
+            gap: cfShClamp(p.gap === undefined ? 15 : p.gap, 1, 1000),
+            cap: String(p.cap || "butt") === "round" ? "round" : "butt",
+            marching: !!p.marching,
+            marchSpeed: cfShClamp(p.marchSpeed === undefined ? 40 : p.marchSpeed, -500, 500)
+        };
+    }
+    function cfShExprNum(n) {
+        var r = Math.round(n * 1000) / 1000;
+        var s = String(r);
+        if (s.indexOf("e") >= 0 || s.indexOf("E") >= 0) s = r.toFixed(3);
+        return s;
+    }
+    function cfShReadMarchSpeed(prop) {
+        if (!prop) return 0;
+        try {
+            var ex = String(prop.expression || "");
+            var m = ex.match(/^\s*time\s*\*\s*(-?\d+(?:\.\d+)?)\s*$/);
+            if (m) return parseFloat(m[1]);
+        } catch (e) {}
+        return 0;
+    }
+    function cfShArrowApply(session, state, forApply) {
+        var li, si;
+        for (li = 0; li < session.layers.length; li++) {
+            var le = session.layers[li];
+            var root = cfShRoot(le.layer);
+            var scale = session.primaryWidth > 0 ? state.strokeWidth / session.primaryWidth : 1;
+            for (si = 0; si < le.strokeInfos.length; si++) {
+                var info = le.strokeInfos[si];
+                /* Stock AE strokes ship with an empty Dashes group: create the
+                   needed dash properties on demand (removed again on Cancel). */
+                if (state.dashOn && info.dashesPath) {
+                    cfShEnsureDashChild(le, info.dashesPath, "ADBE Vector Stroke Dash 1", Math.max(0.1, state.dash), forApply);
+                    cfShEnsureDashChild(le, info.dashesPath, "ADBE Vector Stroke Gap 1", Math.max(1, state.gap), forApply);
+                    if (state.marching && state.marchSpeed !== 0) cfShEnsureDashChild(le, info.dashesPath, "ADBE Vector Stroke Offset", 0, forApply);
+                }
+                /* resolve fresh AFTER any adds so the stroke reference is valid */
+                var stroke = cfShResolvePath(root, info.path);
+                if (!stroke) continue;
+                var wIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Width");
+                if (wIdx > 0) {
+                    var wPath = info.path.concat([wIdx]);
+                    if (!forApply) cfShTouch(le, wPath);
+                    var wProp = cfShResolvePath(root, wPath);
+                    cfShSetStatic(wProp, Math.max(0.01, info.width * scale));
+                }
+                var capProp = cfShFindChild(stroke, "ADBE Vector Stroke Line Cap");
+                if (capProp) cfShSetStatic(capProp, state.cap === "round" ? 2 : 1);
+                var dashes = cfShDashesGroup(stroke);
+                if (!dashes && info.dashesPath) dashes = cfShResolvePath(root, info.dashesPath);
+                var d1 = dashes ? cfShPropertyByMatchOrName(dashes, "ADBE Vector Stroke Dash 1") : null;
+                var g1 = dashes ? cfShPropertyByMatchOrName(dashes, "ADBE Vector Stroke Gap 1") : null;
+                var d2 = dashes ? cfShPropertyByMatchOrName(dashes, "ADBE Vector Stroke Dash 2") : null;
+                var g2 = dashes ? cfShPropertyByMatchOrName(dashes, "ADBE Vector Stroke Gap 2") : null;
+                var d3 = dashes ? cfShPropertyByMatchOrName(dashes, "ADBE Vector Stroke Dash 3") : null;
+                var g3 = dashes ? cfShPropertyByMatchOrName(dashes, "ADBE Vector Stroke Gap 3") : null;
+                var offProp = dashes ? cfShPropertyByMatchOrName(dashes, "ADBE Vector Stroke Offset") : null;
+                if (state.dashOn) {
+                    if (d1) cfShSetStatic(d1, Math.max(0.1, state.dash));
+                    if (g1) cfShSetStatic(g1, Math.max(1, state.gap));
+                    if (d2) cfShSetStatic(d2, 0);
+                    if (g2) cfShSetStatic(g2, 0);
+                    if (d3) cfShSetStatic(d3, 0);
+                    if (g3) cfShSetStatic(g3, 0);
+                    if (offProp) {
+                        if (state.marching && state.marchSpeed !== 0) {
+                            cfShSetExpr(offProp, "time * " + cfShExprNum(state.marchSpeed));
+                        } else {
+                            cfShSetExpr(offProp, "");
+                            cfShSetStatic(offProp, 0);
+                        }
+                    }
+                } else {
+                    if (d1) cfShSetStatic(d1, 0);
+                    if (g1) cfShSetStatic(g1, 0);
+                    if (d2) cfShSetStatic(d2, 0);
+                    if (g2) cfShSetStatic(g2, 0);
+                    if (d3) cfShSetStatic(d3, 0);
+                    if (g3) cfShSetStatic(g3, 0);
+                    if (offProp) {
+                        cfShSetExpr(offProp, "");
+                        cfShSetStatic(offProp, 0);
+                    }
+                }
+            }
+            /* rebuild CF Arrow groups below any CF Trim Paths operator */
+            var items = [];
+            for (var pi = 0; pi < le.openPaths.length; pi++) {
+                if (state.startStyle !== "none") items.push({ end: "start", style: state.startStyle, sizeFactor: state.size, pathIndex: pi, roundness: state.roundness });
+                if (state.endStyle !== "none") items.push({ end: "end", style: state.endStyle, sizeFactor: state.size, pathIndex: pi, roundness: state.roundness });
+            }
+            var trimName = cfShTrimOpName(root);
+            cfShSyncArrows(le, items, le.primaryOrigWidth * scale, trimName);
+        }
+    }
+    function cfArrow(p) {
+        var op = p && p.op ? String(p.op) : "begin";
+        if (op === "cancel") {
+            if (CF_SHAPE_SESSION && CF_SHAPE_SESSION.kind === "arrow") {
+                cfShRestoreSession(CF_SHAPE_SESSION);
+                CF_SHAPE_SESSION = null;
+            }
+            return { summary: "" };
+        }
+        if (op === "preview") {
+            var sPrev = CF_SHAPE_SESSION;
+            if (!sPrev || sPrev.kind !== "arrow") return cfSuiteFail("End Arrows session is not active. Open the tool again.", "End Arrows");
+            try {
+                cfShArrowApply(sPrev, cfShArrowState(p), false);
+                sPrev.dirty = true;
+                return { arrow: { applied: true } };
+            } catch (errPrev) {
+                return { arrow: { applied: false, message: "End Arrows preview failed: " + String(errPrev) } };
+            }
+        }
+        if (op === "apply") {
+            var sApp = CF_SHAPE_SESSION;
+            if (!sApp || sApp.kind !== "arrow") return cfSuiteFail("End Arrows session is not active. Open the tool again.", "End Arrows");
+            var stateApp = cfShArrowState(p);
+            try {
+                cfShRestoreSession(sApp);
+                CF_SHAPE_SESSION = null;
+                app.beginUndoGroup("CF End Arrows");
+                var undoOpen = true;
+                try {
+                    cfShArrowApply(sApp, stateApp, true);
+                    app.endUndoGroup();
+                    undoOpen = false;
+                } catch (eInner) {
+                    if (undoOpen) { try { app.endUndoGroup(); } catch (eEnd) {} }
+                    throw eInner;
+                }
+                return { summary: "End Arrows applied to " + sApp.layers.length + " layer" + (sApp.layers.length === 1 ? "" : "s") };
+            } catch (errApp) {
+                CF_SHAPE_SESSION = null;
+                return cfSuiteFail("End Arrows could not finish: " + String(errApp), "End Arrows", cfSuiteErrorDetails(errApp));
+            }
+        }
+        if (op !== "begin") return cfSuiteFail("Unknown End Arrows action.", "End Arrows");
+
+        if (CF_SHAPE_SESSION) { cfShRestoreSession(CF_SHAPE_SESSION); CF_SHAPE_SESSION = null; }
+        var found = cfShFindTargetLayers();
+        if (found.error) return cfSuiteFail(found.error, "End Arrows");
+        var comp = found.comp;
+        var session = { kind: "arrow", comp: comp, time: comp.time, layers: [], dirty: false, primaryWidth: 8 };
+        var layerCount = 0, strokeCount = 0, demoJoint = "sharp", jointSet = false, i, si;
+        var primarySet = false;
+        for (i = 0; i < found.layers.length; i++) {
+            var le = cfShBuildLayerEntry(found.layers[i]);
+            if (!jointSet && le.shapes.length) {
+                demoJoint = cfShPathShapesCurved(le.shapes) ? "curved" : "sharp";
+                jointSet = true;
+            }
+            /* End Arrows only makes sense on layers that actually have a stroke */
+            if (!le.strokeInfos.length) continue;
+            var root = cfShRoot(le.layer);
+            for (si = 0; si < le.strokeInfos.length; si++) {
+                var sPath = le.strokeInfos[si].path;
+                var stroke = cfShResolvePath(root, sPath);
+                if (!stroke) continue;
+                var wIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Width");
+                if (wIdx > 0) cfShTouch(le, sPath.concat([wIdx]));
+                var capIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Line Cap");
+                if (capIdx > 0) cfShTouch(le, sPath.concat([capIdx]));
+                var dashesIdx = cfShChildIndexByMatch(stroke, "ADBE Vector Stroke Dashes");
+                if (dashesIdx > 0) {
+                    var dashesPath = sPath.concat([dashesIdx]);
+                    var dashesNode = cfShResolvePath(root, dashesPath);
+                    var dashNames = [
+                        "ADBE Vector Stroke Dash 1", "ADBE Vector Stroke Gap 1", "ADBE Vector Stroke Dash 2",
+                        "ADBE Vector Stroke Gap 2", "ADBE Vector Stroke Dash 3", "ADBE Vector Stroke Gap 3",
+                        "ADBE Vector Stroke Offset"
+                    ];
+                    for (var di = 0; di < dashNames.length; di++) {
+                        var dcIdx = cfShChildIndexByMatch(dashesNode, dashNames[di]);
+                        if (dcIdx > 0) {
+                            var dcPath = dashesPath.concat([dcIdx]);
+                            cfShTouch(le, dcPath);
+                            var dcProp = cfShResolvePath(root, dcPath);
+                            if (cfShDashPropRevealed(dcProp, dashNames[di])) le.dashExisting[dashesPath.join(".") + "|" + dashNames[di]] = true;
+                        }
+                    }
+                }
+            }
+            if (!primarySet) { session.primaryWidth = le.primaryOrigWidth; primarySet = true; }
+            strokeCount += le.strokeInfos.length;
+            session.layers.push(le);
+            layerCount++;
+        }
+        if (!layerCount) return cfSuiteFail("Select one or more stroked shape layers.", "End Arrows");
+        CF_SHAPE_SESSION = session;
+
+        var init = {
+            layerCount: layerCount, strokeCount: strokeCount, skipped: found.skipped, demoJoint: demoJoint,
+            strokeWidth: Math.round(session.primaryWidth * 10) / 10,
+            startStyle: "none", endStyle: "Triangle", size: 4, roundness: 50,
+            dashOn: false, dash: 13, gap: 15, cap: "butt", marching: false, marchSpeed: 40
+        };
+        for (i = 0; i < session.layers.length; i++) {
+            if (session.layers[i].arrows.length) {
+                var hasStart = false, hasEnd = false, roundnessSet = false;
+                for (si = 0; si < session.layers[i].arrows.length; si++) {
+                    var a = session.layers[i].arrows[si];
+                    if (a.end === "start" && !hasStart) { init.startStyle = a.style; hasStart = true; }
+                    if (a.end === "end" && !hasEnd) { init.endStyle = a.style; hasEnd = true; }
+                    if (a.style === "Rounded Triangle" && !roundnessSet && a.roundness !== undefined) {
+                        init.roundness = cfShClamp(a.roundness, 0, 100);
+                        roundnessSet = true;
+                    }
+                    if (si === 0) {
+                        var sz = Math.round(a.sizeFactor * 2) / 2;
+                        init.size = Math.max(1, Math.min(20, sz > 0 ? sz : 4));
+                    }
+                }
+                if (!hasStart) init.startStyle = "none";
+                if (!hasEnd) init.endStyle = "none";
+                break;
+            }
+        }
+        var firstStroke0 = null;
+        for (i = 0; i < session.layers.length && !firstStroke0; i++) {
+            if (session.layers[i].strokeInfos.length) firstStroke0 = cfShResolvePath(cfShRoot(session.layers[i].layer), session.layers[i].strokeInfos[0].path);
+        }
+        if (firstStroke0) {
+            var strokes0 = null, dashes0 = cfShDashesGroup(firstStroke0);
+            var d1v = dashes0 ? cfShGet(cfShFindChild(dashes0, "ADBE Vector Stroke Dash 1")) : undefined;
+            var g1v = dashes0 ? cfShGet(cfShFindChild(dashes0, "ADBE Vector Stroke Gap 1")) : undefined;
+            var dash1 = cfShNumOr(d1v, 0), gap1 = cfShNumOr(g1v, 15);
+            if (dash1 > 0.001) {
+                init.dashOn = true;
+                init.dash = Math.min(1000, Math.max(0.1, Math.round(dash1 * 10) / 10));
+                init.gap = Math.min(1000, Math.max(1, Math.round(gap1)));
+            }
+            var capVal0 = 1;
+            try { capVal0 = Math.round(Number(cfShGet(cfShFindChild(firstStroke0, "ADBE Vector Stroke Line Cap")))); } catch (eCap) {}
+            init.cap = capVal0 === 2 ? "round" : "butt";
+            var offProp0 = dashes0 ? cfShFindChild(dashes0, "ADBE Vector Stroke Offset") : null;
+            var sp0 = cfShReadMarchSpeed(offProp0);
+            if (Math.abs(sp0) > 0.0001) { init.marching = true; init.marchSpeed = Math.max(-500, Math.min(500, sp0)); }
+        }
+        return { arrow: init };
+    }
+
+/* ============================================================================
+   CONTROL FREAKY - Comp Packager host engine
+   Native Comp Packager modal host: inspect, browse, package. The packaging
+   engine (safe save -> temp copy -> reduce -> collect/organise -> save ->
+   reopen original -> report) is carried over from Picky Packer v0.1 B006 and
+   extended with best-effort font scanning/collection and a fonts report section.
+   ========================================================================== */
+var CF_CP_HOST_API = null;
+function cfCompPackagerHostFactory() {
+
+    var SCRIPT_NAME = "Comp Packager";
+    var VERSION = "0.1 B006";
+
+    function fail(message) {
+        cfAlert(SCRIPT_NAME + "\n\n" + message);
+        return false;
+    }
+
+    function safeName(value) {
+        var name = String(value || "Untitled");
+        name = name.replace(/[\\\/:*?\"<>|]/g, "_");
+        name = name.replace(/^\s+|\s+$/g, "");
+        name = name.replace(/[\.\s]+$/g, "");
+        return name.length ? name : "Untitled";
+    }
+
+    function ensureFolder(folder) {
+        if (folder.exists) return true;
+        return folder.create();
+    }
+
+    function joinPath(folder, child) {
+        return new File(folder.fsName + "/" + child);
+    }
+
+    function joinFolder(folder, child) {
+        return new Folder(folder.fsName + "/" + child);
+    }
+
+    function normalizedPath(file) {
+        if (!file) return "";
+        var value = "";
+        try { value = file.fsName; } catch (ignore) { value = String(file); }
+        value = value.replace(/\\/g, "/");
+        if ($.os.toLowerCase().indexOf("windows") >= 0) value = value.toLowerCase();
+        return value;
+    }
+
+    function uniqueFile(folder, fileName, reserved) {
+        var dot = fileName.lastIndexOf(".");
+        var stem = dot > 0 ? fileName.substring(0, dot) : fileName;
+        var ext = dot > 0 ? fileName.substring(dot) : "";
+        var candidate = new File(folder.fsName + "/" + fileName);
+        var key = normalizedPath(candidate);
+        var index = 2;
+        while (candidate.exists || reserved[key]) {
+            var suffix = "_" + (index < 10 ? "00" : index < 100 ? "0" : "") + index;
+            candidate = new File(folder.fsName + "/" + stem + suffix + ext);
+            key = normalizedPath(candidate);
+            index++;
+        }
+        reserved[key] = true;
+        return candidate;
+    }
+
+    function copyFile(source, destination) {
+        if (!source || !source.exists) return false;
+        return source.copy(destination.fsName);
+    }
+
+    function extensionOf(fileName) {
+        var dot = fileName.lastIndexOf(".");
+        return dot >= 0 ? fileName.substring(dot + 1).toLowerCase() : "";
+    }
+
+    function mediaCategory(item, sourceFile, folders) {
+        var ext = extensionOf(sourceFile.name);
+        var audio = { wav:1, aif:1, aiff:1, mp3:1, m4a:1, aac:1, flac:1, ogg:1 };
+        var still = { png:1, jpg:1, jpeg:1, tif:1, tiff:1, tga:1, bmp:1, gif:1, webp:1, exr:1, psd:1, ai:1, eps:1, dpx:1, cin:1 };
+        var sequence = false;
+        try {
+            sequence = !!(still[ext] && item.mainSource && !item.mainSource.isStill && /\d+\.[^\.]+$/.test(sourceFile.name));
+        } catch (ignore) {}
+        if (sequence) return { folder: folders.sequences, type: "sequence" };
+        if (audio[ext]) return { folder: folders.audio, type: "file" };
+        if (still[ext]) return { folder: folders.images, type: "file" };
+        return { folder: folders.video, type: "file" };
+    }
+
+    function sequenceParts(fileName) {
+        var match = fileName.match(/^(.*?)(\d+)(\.[^\.]+)$/);
+        if (!match) return null;
+        return { prefix: match[1], digits: match[2].length, suffix: match[3] };
+    }
+
+    function escapeRegExp(text) {
+        return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    }
+
+    function removeTree(folder) {
+        if (!folder || !folder.exists) return;
+        var entries = folder.getFiles();
+        var i;
+        for (i = 0; i < entries.length; i++) {
+            if (entries[i] instanceof Folder) removeTree(entries[i]);
+            else try { entries[i].remove(); } catch (ignore) {}
+        }
+        try { folder.remove(); } catch (ignore2) {}
+    }
+
+    function copySequence(sourceFile, destinationFolder, reserved) {
+        var parts = sequenceParts(sourceFile.name);
+        if (!parts) return null;
+        var matcher = new RegExp("^" + escapeRegExp(parts.prefix) + "(\\d{" + parts.digits + "})" + escapeRegExp(parts.suffix) + "$", "i");
+        var entries = sourceFile.parent.getFiles();
+        var matches = [];
+        var i;
+        for (i = 0; i < entries.length; i++) {
+            if (entries[i] instanceof File && matcher.test(entries[i].name)) matches.push(entries[i]);
+        }
+        matches.sort(function(a, b) { return a.name < b.name ? -1 : a.name > b.name ? 1 : 0; });
+        if (!matches.length) return null;
+
+        var sequenceFolderName = safeName(parts.prefix.replace(/[._\-\s]+$/g, "")) + "_sequence";
+        var targetSequenceFolder = joinFolder(destinationFolder, sequenceFolderName);
+        var suffix = 2;
+        while (targetSequenceFolder.exists) {
+            targetSequenceFolder = joinFolder(destinationFolder, sequenceFolderName + "_" + (suffix < 10 ? "00" : suffix < 100 ? "0" : "") + suffix);
+            suffix++;
+        }
+        if (!ensureFolder(targetSequenceFolder)) return null;
+
+        var firstCopied = null;
+        for (i = 0; i < matches.length; i++) {
+            var target = uniqueFile(targetSequenceFolder, matches[i].name, reserved);
+            if (!copyFile(matches[i], target)) {
+                removeTree(targetSequenceFolder);
+                return null;
+            }
+            if (!firstCopied) firstCopied = target;
+        }
+        return { first: firstCopied, count: matches.length, folder: targetSequenceFolder };
+    }
+
+    function selectedComps() {
+        var selection = app.project.selection;
+        var found = [];
+        var seen = {};
+        var i;
+        for (i = 0; i < selection.length; i++) {
+            if (selection[i] instanceof CompItem && !seen[selection[i].id]) {
+                seen[selection[i].id] = true;
+                found.push(selection[i]);
+            }
+        }
+        if (!found.length && app.project.activeItem && app.project.activeItem instanceof CompItem) {
+            found.push(app.project.activeItem);
+        }
+        return found;
+    }
+
+    function defaultExportName(comps) {
+        if (comps.length === 1) return safeName(comps[0].name);
+
+        var projectName = "Project";
+        try {
+            if (app.project && app.project.file) {
+                projectName = app.project.file.name.replace(/\.aep$/i, "");
+            }
+        } catch (ignore) {}
+        return safeName(projectName);
+    }
+
+    function createFolders(parent, exportName) {
+        var root = joinFolder(parent, exportName);
+        if (root.exists) return { error: "A folder named '" + exportName + "' already exists at the chosen location." };
+        if (!ensureFolder(root)) return { error: "Could not create the package folder." };
+
+        var result = {
+            root: root,
+            project: joinFolder(root, "01 Project"),
+            assets: joinFolder(root, "02 Assets"),
+            documents: joinFolder(root, "03 Documents"),
+            output: joinFolder(root, "04 Output"),
+            bin: joinFolder(root, "05 Bin")
+        };
+        result.fonts = joinFolder(result.documents, "Fonts");
+        result.video = joinFolder(result.assets, "Video");
+        result.audio = joinFolder(result.assets, "Audio");
+        result.images = joinFolder(result.assets, "Images");
+        result.sequences = joinFolder(result.assets, "Sequences");
+        result.imports = joinFolder(result.assets, "Imports");
+        result.proxies = joinFolder(result.assets, "Proxies");
+        result.proxyVideo = joinFolder(result.proxies, "Video");
+        result.proxySequences = joinFolder(result.proxies, "Sequences");
+
+        var all = [
+            result.project, result.assets, result.video, result.audio,
+            result.images, result.sequences, result.imports,
+            result.proxies, result.proxyVideo, result.proxySequences,
+            result.documents, result.output, result.bin
+        ];
+        var i;
+        for (i = 0; i < all.length; i++) {
+            if (!ensureFolder(all[i])) return { error: "Could not create package folder: " + all[i].fsName, root: root };
+        }
+        return result;
+    }
+
+    function writeList(file, heading, values) {
+        if (!values.length) return;
+        file.writeln(heading);
+        var i;
+        for (i = 0; i < values.length; i++) file.writeln("- " + values[i]);
+        file.writeln("");
+    }
+
+    function writeReport(root, exportName, compNames, report) {
+        var file = new File(root.fsName + "/" + exportName + "_Package_Report.txt");
+        file.encoding = "UTF-8";
+        if (!file.open("w")) return false;
+        try {
+            file.writeln(SCRIPT_NAME + " " + VERSION);
+            file.writeln("Package: " + exportName);
+            file.writeln("Created: " + new Date().toString());
+            file.writeln("");
+            file.writeln("ROOT COMPOSITIONS");
+            var i;
+            for (i = 0; i < compNames.length; i++) file.writeln("- " + compNames[i]);
+            file.writeln("");
+            file.writeln("COLLECTED ASSETS");
+            file.writeln("Unique source files copied: " + report.copied);
+            file.writeln("Duplicate source references reused: " + report.duplicatesReused);
+            file.writeln("Source items relinked: " + report.relinked);
+            file.writeln("Sequence frames copied: " + report.sequenceFrames);
+            file.writeln("");
+            file.writeln("PROXIES");
+            file.writeln("Unique proxy files copied: " + report.proxies);
+            file.writeln("Proxy sequence frames copied: " + report.proxySequenceFrames);
+            file.writeln("Proxy items relinked: " + report.proxyItemsRelinked);
+            file.writeln("Duplicate proxy references reused: " + report.proxyDuplicatesReused);
+            file.writeln("");
+            file.writeln("PACKAGED AEP ORGANISATION");
+            file.writeln("Main compositions organised: " + report.organizedMain);
+            file.writeln("Precompositions organised: " + report.organizedPrecomps);
+            file.writeln("File-backed assets organised: " + report.organizedAssets);
+            file.writeln("Generated solids organised: " + report.organizedSolids);
+            file.writeln("Recognised import folders preserved: " + report.organizedImports);
+            file.writeln("Empty legacy folders removed: " + report.removedLegacyFolders);
+            file.writeln("");
+            file.writeln("INTERNAL AFTER EFFECTS SOURCES");
+            file.writeln("Solids and generated sources retained: " + report.internalSources);
+            file.writeln("");
+            file.writeln("FONTS USED");
+            file.writeln("Font collection: " + (report.fontCollectionEnabled ? "On (best effort)" : "Off"));
+            file.writeln("Unique fonts used: " + report.fontsUsed.length);
+            file.writeln("Font files copied: " + report.fontsCopied.length);
+            file.writeln("Fonts needing manual installation: " + report.fontsMissing.length);
+            if (!report.fontsUsed.length) {
+                file.writeln("- No text-layer fonts found in the packaged compositions.");
+            } else {
+                var fi, fj, fStatus;
+                for (fi = 0; fi < report.fontsUsed.length; fi++) {
+                    fStatus = report.fontCollectionEnabled ? "install manually" : "not collected (font collection off)";
+                    for (fj = 0; fj < report.fontsCopied.length; fj++) {
+                        if (report.fontsCopied[fj].indexOf(report.fontsUsed[fi] + " | ") === 0) {
+                            fStatus = "copied as " + report.fontsCopied[fj].substring((report.fontsUsed[fi] + " | ").length);
+                            break;
+                        }
+                    }
+                    file.writeln("- " + report.fontsUsed[fi] + " | " + fStatus);
+                }
+            }
+            if (report.fontCollectionEnabled) {
+                file.writeln("Font licensing note: Font files were copied only when found locally. Verify font licenses before sharing this package.");
+            }
+            file.writeln("");
+            file.writeln("ATTENTION REQUIRED");
+            file.writeln("Missing file-backed sources: " + report.missing.length);
+            file.writeln("Missing proxies: " + report.missingProxies.length);
+            file.writeln("Placeholder sources: " + report.placeholders.length);
+            file.writeln("Copy failures: " + report.copyFailures.length);
+            file.writeln("Relink failures: " + report.relinkFailures.length);
+            file.writeln("Proxy failures: " + report.proxyFailures.length);
+            file.writeln("Fonts missing (Collect fonts on): " + report.fontsMissing.length);
+            file.writeln("Font copy failures: " + report.fontCopyFailures.length);
+            file.writeln("");
+            writeList(file, "MISSING FILE-BACKED SOURCES", report.missing);
+            writeList(file, "MISSING PROXIES", report.missingProxies);
+            writeList(file, "PLACEHOLDER SOURCES", report.placeholders);
+            writeList(file, "COPY FAILURES", report.copyFailures);
+            writeList(file, "RELINK FAILURES", report.relinkFailures);
+            writeList(file, "PROXY FAILURES", report.proxyFailures);
+            writeList(file, "FONTS NEEDING MANUAL INSTALLATION", report.fontsMissing);
+            writeList(file, "FONT COPY FAILURES", report.fontCopyFailures);
+            file.writeln("NOT PACKAGED AUTOMATICALLY");
+            file.writeln("- Font files that could not be located locally (install manually)");
+            file.writeln("- Third-party plugins and effects");
+            file.writeln("- Effect-specific external assets, LUTs, scripts, or Dynamic Link dependencies");
+            file.writeln("- Historical source AEP files whose origin cannot be proven from the current project");
+            file.close();
+            return true;
+        } catch (error) {
+            try { file.close(); } catch (ignore) {}
+            return false;
+        }
+    }
+
+    function isSolidSource(source) {
+        try { return source instanceof SolidSource; } catch (ignore) { return false; }
+    }
+
+    function isPlaceholderSource(source) {
+        try { return source instanceof PlaceholderSource; } catch (ignore) { return false; }
+    }
+
+    function isFileSource(source) {
+        try { return source instanceof FileSource; } catch (ignore) { return false; }
+    }
+
+    function missingDescription(item) {
+        var missingPath = "";
+        try { missingPath = item.mainSource.missingFootagePath || ""; } catch (ignore) {}
+        return item.name + (missingPath ? " | " + missingPath : "");
+    }
+
+    function isProxyCapable(item) {
+        return (item instanceof FootageItem) || (item instanceof CompItem);
+    }
+
+    function sequenceCandidate(source, sourceFile) {
+        if (!source || !sourceFile) return false;
+        var still = { png:1, jpg:1, jpeg:1, tif:1, tiff:1, tga:1, bmp:1, gif:1, webp:1, exr:1, psd:1, dpx:1, cin:1 };
+        var ext = extensionOf(sourceFile.name);
+        try { return !!(still[ext] && !source.isStill && /\d+\.[^\.]+$/.test(sourceFile.name)); }
+        catch (ignore) { return false; }
+    }
+
+    function sourceSequenceKey(sourceFile) {
+        var parts = sequenceParts(sourceFile.name);
+        if (!parts) return normalizedPath(sourceFile);
+        return normalizedPath(sourceFile.parent) + "|" + parts.prefix.toLowerCase() + "|" + parts.digits + "|" + parts.suffix.toLowerCase();
+    }
+
+    function proxyMissingDescription(item, proxySource) {
+        var missingPath = "";
+        try { missingPath = proxySource.missingFootagePath || ""; } catch (ignore) {}
+        return item.name + (missingPath ? " | " + missingPath : " | assigned proxy file is unavailable");
+    }
+
+    function packageProxy(item, folders, reserved, proxyFileMap, proxySequenceMap, report) {
+        if (!isProxyCapable(item)) return;
+
+        var proxySource = null;
+        try { proxySource = item.proxySource; } catch (ignoreProxy) {}
+        if (!proxySource) return;
+
+        var originalUseProxy = false;
+        try { originalUseProxy = !!item.useProxy; } catch (ignoreUse) {}
+
+        var sourceFile = null;
+        try { sourceFile = proxySource.file; } catch (ignoreFile) {}
+        if (!sourceFile || !sourceFile.exists) {
+            report.missingProxies.push(proxyMissingDescription(item, proxySource));
+            return;
+        }
+
+        if (sequenceCandidate(proxySource, sourceFile)) {
+            var sequenceKey = sourceSequenceKey(sourceFile);
+            var sequenceResult = proxySequenceMap[sequenceKey];
+            if (!sequenceResult) {
+                sequenceResult = copySequence(sourceFile, folders.proxySequences, reserved);
+                if (sequenceResult) {
+                    proxySequenceMap[sequenceKey] = sequenceResult;
+                    report.proxySequenceFrames += sequenceResult.count;
+                }
+            } else {
+                report.proxyDuplicatesReused++;
+            }
+
+            if (!sequenceResult || !sequenceResult.first) {
+                report.proxyFailures.push(item.name + " | proxy sequence could not be copied: " + sourceFile.fsName);
+                return;
+            }
+
+            try {
+                item.setProxyWithSequence(sequenceResult.first, false);
+                item.useProxy = originalUseProxy;
+                report.proxyItemsRelinked++;
+            } catch (sequenceProxyError) {
+                report.proxyFailures.push(item.name + " | proxy sequence copied but relink failed: " + sequenceProxyError.toString());
+            }
+            return;
+        }
+
+        var key = normalizedPath(sourceFile);
+        var target = proxyFileMap[key];
+        if (!target) {
+            target = uniqueFile(folders.proxyVideo, sourceFile.name, reserved);
+            if (!copyFile(sourceFile, target)) {
+                report.proxyFailures.push(item.name + " | proxy could not be copied: " + sourceFile.fsName);
+                return;
+            }
+            proxyFileMap[key] = target;
+            report.proxies++;
+        } else {
+            report.proxyDuplicatesReused++;
+        }
+
+        try {
+            item.setProxy(target);
+            item.useProxy = originalUseProxy;
+            report.proxyItemsRelinked++;
+        } catch (error) {
+            report.proxyFailures.push(item.name + " | proxy copied but relink failed: " + error.toString());
+        }
+    }
+
+    function packageFootage(folders, includeProxies, report) {
+        var reserved = {};
+        var copiedMap = {};
+        var sequenceMap = {};
+        var proxyFileMap = {};
+        var proxySequenceMap = {};
+        var i;
+
+        for (i = 1; i <= app.project.numItems; i++) {
+            var item = app.project.item(i);
+            if (!(item instanceof FootageItem)) continue;
+
+            var source = null;
+            try { source = item.mainSource; } catch (ignoreSource) {}
+
+            if (isSolidSource(source)) {
+                report.internalSources++;
+            } else if (isPlaceholderSource(source)) {
+                report.placeholders.push(item.name);
+            } else if (isFileSource(source)) {
+                var sourceFile = null;
+                try { sourceFile = item.file; } catch (ignoreMainFile) {}
+                if (!sourceFile || !sourceFile.exists) {
+                    report.missing.push(missingDescription(item));
+                } else {
+                    var category = mediaCategory(item, sourceFile, folders);
+                    if (category.type === "sequence") {
+                        var sequenceKey = sourceSequenceKey(sourceFile);
+                        var sequenceResult = sequenceMap[sequenceKey];
+                        if (!sequenceResult) {
+                            sequenceResult = copySequence(sourceFile, category.folder, reserved);
+                            if (sequenceResult) sequenceMap[sequenceKey] = sequenceResult;
+                        } else {
+                            report.duplicatesReused++;
+                        }
+                        if (sequenceResult && sequenceResult.first) {
+                            try {
+                                item.replaceWithSequence(sequenceResult.first, false);
+                                report.relinked++;
+                                if (report.sequenceKeysCounted[sequenceKey] !== true) {
+                                    report.sequenceFrames += sequenceResult.count;
+                                    report.sequenceKeysCounted[sequenceKey] = true;
+                                }
+                            } catch (sequenceRelinkError) {
+                                report.relinkFailures.push(item.name + " | sequence copied but relink failed: " + sequenceRelinkError.toString());
+                            }
+                        } else {
+                            report.copyFailures.push(item.name + " | could not copy sequence from " + sourceFile.fsName);
+                        }
+                    } else {
+                        var sourceKey = normalizedPath(sourceFile);
+                        var copied = copiedMap[sourceKey];
+                        if (!copied) {
+                            copied = uniqueFile(category.folder, sourceFile.name, reserved);
+                            if (copyFile(sourceFile, copied)) {
+                                copiedMap[sourceKey] = copied;
+                                report.copied++;
+                            } else {
+                                report.copyFailures.push(item.name + " | could not copy " + sourceFile.fsName);
+                                copied = null;
+                            }
+                        } else {
+                            report.duplicatesReused++;
+                        }
+                        if (copied) {
+                            try {
+                                item.replace(copied);
+                                report.relinked++;
+                            } catch (relinkError) {
+                                report.relinkFailures.push(item.name + " | copied but relink failed: " + relinkError.toString());
+                            }
+                        }
+                    }
+                }
+            } else {
+                report.internalSources++;
+            }
+        }
+
+        if (includeProxies) {
+            for (i = 1; i <= app.project.numItems; i++) {
+                packageProxy(app.project.item(i), folders, reserved, proxyFileMap, proxySequenceMap, report);
+            }
+        }
+    }
+
+    function folderNameLooksImported(name) {
+        var value = String(name || "");
+        return /\.aep$/i.test(value) || /^imports?$/i.test(value) || /^imported([ _-]|$)/i.test(value);
+    }
+
+    function hasFolderAncestor(item, folders) {
+        var current = null;
+        try { current = item.parentFolder; } catch (ignore) {}
+        while (current && current !== app.project.rootFolder) {
+            var i;
+            for (i = 0; i < folders.length; i++) if (current === folders[i]) return true;
+            try { current = current.parentFolder; } catch (error) { current = null; }
+        }
+        return false;
+    }
+
+    function projectPanelCategory(item) {
+        if (!(item instanceof FootageItem)) return null;
+        var source = null;
+        var file = null;
+        try { source = item.mainSource; } catch (ignoreSource) {}
+        if (isSolidSource(source)) return "solid";
+        if (!isFileSource(source)) return null;
+        try { file = item.file; } catch (ignoreFile) {}
+        if (!file) return null;
+        var ext = extensionOf(file.name);
+        var audio = { wav:1, aif:1, aiff:1, mp3:1, m4a:1, aac:1, flac:1, ogg:1 };
+        var still = { png:1, jpg:1, jpeg:1, tif:1, tiff:1, tga:1, bmp:1, gif:1, webp:1, exr:1, psd:1, ai:1, eps:1, dpx:1, cin:1 };
+        if (sequenceCandidate(source, file)) return "sequence";
+        if (audio[ext]) return "audio";
+        if (still[ext]) return "image";
+        return "video";
+    }
+
+    function organizePackagedProject(mainIds, report) {
+        var originalItems = [];
+        var i;
+        for (i = 1; i <= app.project.numItems; i++) originalItems.push(app.project.item(i));
+
+        var comps = app.project.items.addFolder("01 COMPS");
+        var main = app.project.items.addFolder("MAIN");
+        main.parentFolder = comps;
+        var precomps = app.project.items.addFolder("PRECOMPS");
+        precomps.parentFolder = comps;
+
+        var assets = app.project.items.addFolder("02 ASSETS");
+        var video = app.project.items.addFolder("VIDEO"); video.parentFolder = assets;
+        var audio = app.project.items.addFolder("AUDIO"); audio.parentFolder = assets;
+        var images = app.project.items.addFolder("IMAGES"); images.parentFolder = assets;
+        var sequences = app.project.items.addFolder("SEQUENCES"); sequences.parentFolder = assets;
+        var imports = app.project.items.addFolder("IMPORTS"); imports.parentFolder = assets;
+        var solids = app.project.items.addFolder("03 SOLIDS");
+
+        var recognizedImports = [];
+        for (i = 0; i < originalItems.length; i++) {
+            var candidate = originalItems[i];
+            if (candidate instanceof FolderItem && candidate.parentFolder === app.project.rootFolder && folderNameLooksImported(candidate.name)) {
+                recognizedImports.push(candidate);
+            }
+        }
+        for (i = 0; i < recognizedImports.length; i++) {
+            recognizedImports[i].parentFolder = imports;
+            report.organizedImports++;
+        }
+
+        for (i = 0; i < originalItems.length; i++) {
+            var item = originalItems[i];
+            if (item instanceof FolderItem) continue;
+            if (hasFolderAncestor(item, recognizedImports)) continue;
+
+            if (item instanceof CompItem) {
+                if (mainIds[item.id]) {
+                    item.parentFolder = main;
+                    report.organizedMain++;
+                } else {
+                    item.parentFolder = precomps;
+                    report.organizedPrecomps++;
+                }
+                continue;
+            }
+
+            var category = projectPanelCategory(item);
+            if (category === "solid") {
+                item.parentFolder = solids;
+                report.organizedSolids++;
+            } else if (category === "video") {
+                item.parentFolder = video;
+                report.organizedAssets++;
+            } else if (category === "audio") {
+                item.parentFolder = audio;
+                report.organizedAssets++;
+            } else if (category === "image") {
+                item.parentFolder = images;
+                report.organizedAssets++;
+            } else if (category === "sequence") {
+                item.parentFolder = sequences;
+                report.organizedAssets++;
+            }
+        }
+
+        cleanupEmptyLegacyFolders(
+            [comps, main, precomps, assets, video, audio, images, sequences, imports, solids].concat(recognizedImports),
+            report
+        );
+    }
+
+    function isProtectedProjectFolder(folder, protectedFolders) {
+        var i;
+        for (i = 0; i < protectedFolders.length; i++) {
+            if (folder === protectedFolders[i]) return true;
+        }
+        return false;
+    }
+
+    function cleanupEmptyLegacyFolders(protectedFolders, report) {
+        var removed = 0;
+        var changed = true;
+        while (changed) {
+            changed = false;
+            var folders = [];
+            var i;
+            for (i = 1; i <= app.project.numItems; i++) {
+                var item = app.project.item(i);
+                if (item instanceof FolderItem && item !== app.project.rootFolder) folders.push(item);
+            }
+            for (i = folders.length - 1; i >= 0; i--) {
+                var folder = folders[i];
+                if (isProtectedProjectFolder(folder, protectedFolders)) continue;
+                if (folder.numItems === 0) {
+                    try {
+                        folder.remove();
+                        removed++;
+                        changed = true;
+                    } catch (ignoreRemove) {}
+                }
+            }
+        }
+        report.removedLegacyFolders += removed;
+    }
+
+    function warningCount(report) {
+        return report.missing.length + report.missingProxies.length + report.placeholders.length + report.copyFailures.length + report.relinkFailures.length + report.proxyFailures.length + report.fontsMissing.length + report.fontCopyFailures.length;
+    }
+
+
+
+    /* ---------------- Comp Packager native modal bridge ---------------- */
+    function inspectOp() {
+        if (!app.project) return cfSuiteFail("No After Effects project is open.", SCRIPT_NAME);
+        if (!app.project.file) return cfSuiteFail("Save the current project once before using Comp Packager.", SCRIPT_NAME);
+        var comps = selectedComps();
+        if (!comps.length) return cfSuiteFail("Select one or more compositions in the Project panel, or open a composition and try again.", SCRIPT_NAME);
+        var list = [], ids = [], i;
+        for (i = 0; i < comps.length; i++) {
+            var c = comps[i];
+            list.push({
+                id: c.id,
+                name: String(c.name),
+                width: Number(c.width) || 0,
+                height: Number(c.height) || 0,
+                duration: Number(c.duration) || 0
+            });
+            ids.push(c.id);
+        }
+        var docs = "";
+        try { docs = Folder.myDocuments.fsName; } catch (eDocs) {}
+        return {
+            compPackager: {
+                comps: list,
+                compIds: ids,
+                count: list.length,
+                label: list.length + " composition" + (list.length === 1 ? "" : "s") + " selected",
+                exportName: defaultExportName(comps),
+                defaultFolder: docs
+            }
+        };
+    }
+
+    function browseOp(p) {
+        var startPath = p && p.start != null ? String(p.start) : "";
+        var startFolder = null;
+        try { if (startPath) startFolder = new Folder(startPath); } catch (e1) { startFolder = null; }
+        if (!startFolder || !startFolder.exists) {
+            try { startFolder = Folder.myDocuments; } catch (e2) { startFolder = null; }
+        }
+        var chosen = null;
+        try {
+            chosen = Folder.selectDialog("Choose where Comp Packager should create the package folder", startFolder);
+        } catch (e3) { chosen = null; }
+        if (!chosen) return { compPackager: { cancelled: true, folder: "" } };
+        return { compPackager: { cancelled: false, folder: chosen.fsName } };
+    }
+
+    function resolvePackageComps(p) {
+        var comps = [], i, j;
+        var ids = p && p.compIds;
+        if (ids && ids.length !== undefined && ids.length > 0) {
+            var idsMap = {};
+            for (i = 0; i < ids.length; i++) idsMap[Number(ids[i])] = true;
+            for (j = 1; j <= app.project.numItems; j++) {
+                var item = app.project.item(j);
+                if (item instanceof CompItem && idsMap[item.id]) {
+                    comps.push(item);
+                    delete idsMap[item.id];
+                }
+            }
+            for (var k in idsMap) {
+                if (idsMap.hasOwnProperty(k)) return { error: "The selected compositions changed. Reopen Comp Packager and try again." };
+            }
+            if (!comps.length) return { error: "The selected compositions changed. Reopen Comp Packager and try again." };
+            return { comps: comps };
+        }
+        comps = selectedComps();
+        if (!comps.length) return { error: "Select one or more compositions in the Project panel, or open a composition and try again." };
+        return { comps: comps };
+    }
+
+    function packageOp(p) {
+        if (!app.project) return cfSuiteFail("No After Effects project is open.", SCRIPT_NAME);
+        if (!app.project.file) return cfSuiteFail("Save the current project once before using Comp Packager.", SCRIPT_NAME);
+        var rawName = p && p.exportName != null ? String(p.exportName) : "";
+        if (rawName.replace(/^\s+|\s+$/g, "") === "") return cfSuiteFail("Enter an export name.", SCRIPT_NAME);
+        var exportName = safeName(rawName);
+        var destination = null;
+        try { destination = new Folder(p && p.destination != null ? String(p.destination) : ""); } catch (eDest) { destination = null; }
+        if (!destination || !p.destination || !destination.exists) {
+            return cfSuiteFail("Choose an existing folder in which to create the package.", SCRIPT_NAME);
+        }
+        var resolved = resolvePackageComps(p);
+        if (resolved.error) return cfSuiteFail(resolved.error, SCRIPT_NAME);
+        var comps = resolved.comps;
+        var options = {
+            exportName: exportName,
+            destination: destination,
+            collectFootage: !(p && p.collectFootage === false),
+            includeProxies: false,
+            collectFonts: !!(p && p.collectFonts === true),
+            openFolder: !(p && p.openFolder === false)
+        };
+        options.includeProxies = options.collectFootage && !(p && p.includeProxies === false);
+
+        var folders = createFolders(options.destination, options.exportName);
+        if (folders.error) {
+            if (folders.root) removeTree(folders.root);
+            return cfSuiteFail(folders.error, SCRIPT_NAME);
+        }
+
+        var originalFile = app.project.file;
+        var compIds = [];
+        var compNames = [];
+        var i;
+        for (i = 0; i < comps.length; i++) {
+            compIds.push(comps[i].id);
+            compNames.push(comps[i].name);
+        }
+
+        var tempFile = new File(Folder.temp.fsName + "/CompPackager_" + (new Date().getTime()) + ".aep");
+        var outputProject = joinPath(folders.project, options.exportName + ".aep");
+        var report = {
+            copied: 0,
+            duplicatesReused: 0,
+            relinked: 0,
+            sequenceFrames: 0,
+            sequenceKeysCounted: {},
+            proxies: 0,
+            proxySequenceFrames: 0,
+            proxyItemsRelinked: 0,
+            proxyDuplicatesReused: 0,
+            internalSources: 0,
+            organizedMain: 0,
+            organizedPrecomps: 0,
+            organizedAssets: 0,
+            organizedSolids: 0,
+            organizedImports: 0,
+            removedLegacyFolders: 0,
+            fontCollectionEnabled: options.collectFonts,
+            fontsUsed: [],
+            fontsCopied: [],
+            fontsMissing: [],
+            fontCopyFailures: [],
+            missing: [],
+            missingProxies: [],
+            placeholders: [],
+            copyFailures: [],
+            relinkFailures: [],
+            proxyFailures: []
+        };
+        var succeeded = false;
+        var errorMessage = "";
+
+        try {
+            app.project.save(originalFile);
+            app.project.save(tempFile);
+
+            var workingComps = [];
+            var ids = {};
+            for (i = 0; i < compIds.length; i++) ids[compIds[i]] = true;
+            for (i = 1; i <= app.project.numItems; i++) {
+                var projectItem = app.project.item(i);
+                if (projectItem instanceof CompItem && ids[projectItem.id]) workingComps.push(projectItem);
+            }
+            if (workingComps.length !== compIds.length) throw new Error("One or more selected compositions could not be recovered in the working copy.");
+
+            app.project.reduceProject(workingComps);
+            if (options.collectFootage) packageFootage(folders, options.includeProxies, report);
+            organizePackagedProject(ids, report);
+            collectFonts(folders, report, options.collectFonts);
+            app.project.save(outputProject);
+            if (!writeReport(folders.root, options.exportName, compNames, report)) throw new Error("The package was created, but the package report could not be written.");
+            succeeded = true;
+        } catch (error) {
+            errorMessage = error.toString();
+        }
+
+        try {
+            app.open(originalFile);
+        } catch (restoreError) {
+            errorMessage += (errorMessage ? "\n\n" : "") + "Could not reopen the original project: " + restoreError.toString() + "\nOriginal project: " + originalFile.fsName;
+            succeeded = false;
+        }
+
+        try { if (tempFile.exists) tempFile.remove(); } catch (ignoreTemp) {}
+
+        if (!succeeded) {
+            removeTree(folders.root);
+            return cfSuiteFail("The export did not complete.\n\n" + errorMessage, SCRIPT_NAME);
+        }
+
+        if (options.openFolder) {
+            try { folders.root.execute(); } catch (ignoreOpen) {}
+        }
+
+        var message = "Package created successfully.\n\n" + outputProject.fsName;
+        var warnings = warningCount(report);
+        if (warnings) message += "\n\nCompleted with " + warnings + " warning(s). See the package report.";
+        return {
+            message: message,
+            outputPath: outputProject.fsName,
+            exportName: options.exportName,
+            rootPath: folders.root.fsName,
+            reportPath: folders.root.fsName + "/" + options.exportName + "_Package_Report.txt",
+            warnings: warnings,
+            fontsUsed: report.fontsUsed.length,
+            fontsCopied: report.fontsCopied.length,
+            fontsMissing: report.fontsMissing.length
+        };
+    }
+
+    /* ---------------- Best-effort font collection ---------------- */
+    function fontKey(value) {
+        return String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+
+    function scanUsedFonts() {
+        var out = [], seen = {};
+        function addFont(td) {
+            if (!td) return;
+            var ps = "", fam = "", sty = "";
+            try { ps = String(td.font || ""); } catch (e1) {}
+            try { fam = String(td.fontFamily || ""); } catch (e2) {}
+            try { sty = String(td.fontStyle || ""); } catch (e3) {}
+            if (!ps && !fam) return;
+            var label = fam ? (fam + (sty ? " " + sty : "")) : ps;
+            var key = (ps || fam || label).toLowerCase();
+            if (seen[key]) return;
+            seen[key] = true;
+            var keys = [];
+            if (ps) keys.push(ps);
+            if (fam) keys.push(fam);
+            if (fam && sty) { keys.push(fam + " " + sty); keys.push(fam + sty); }
+            out.push({ label: label, keys: keys });
+        }
+        var i, j;
+        for (i = 1; i <= app.project.numItems; i++) {
+            var item = app.project.item(i);
+            if (!(item instanceof CompItem)) continue;
+            var numLayers = 0;
+            try { numLayers = item.numLayers; } catch (eNum) { numLayers = 0; }
+            for (j = 1; j <= numLayers; j++) {
+                var layer = null;
+                try { layer = item.layer(j); } catch (eLayer) { layer = null; }
+                if (!layer) continue;
+                try { if (typeof TextLayer === "undefined" || !(layer instanceof TextLayer)) continue; } catch (eTL) { continue; }
+                var prop = null;
+                try { prop = layer.property("ADBE Text Properties").property("ADBE Text Document"); } catch (eP) { prop = null; }
+                if (!prop) { try { prop = layer.property("Source Text"); } catch (eP2) { prop = null; } }
+                if (!prop) continue;
+                var td = null;
+                try { td = prop.value; } catch (eV) { td = null; }
+                addFont(td);
+            }
+        }
+        return out;
+    }
+
+    function fontDirs() {
+        var dirs = [];
+        var os = "";
+        try { os = String($.os || "").toLowerCase(); } catch (eOs) { os = ""; }
+        if (os.indexOf("windows") >= 0) {
+            var windir = "";
+            try { windir = $.getenv("WINDIR") || ""; } catch (eW) {}
+            if (!windir) windir = "C:/Windows";
+            dirs.push(windir.replace(/\\/g, "/") + "/Fonts");
+            var local = "";
+            try { local = $.getenv("LOCALAPPDATA") || ""; } catch (eL) {}
+            if (local) dirs.push(local.replace(/\\/g, "/") + "/Microsoft/Windows/Fonts");
+            var appdata = "";
+            try { appdata = $.getenv("APPDATA") || ""; } catch (eA) {}
+            if (appdata) dirs.push(appdata.replace(/\\/g, "/") + "/Adobe/CoreSync/plugins/livetype");
+            dirs.push("C:/Program Files/Common Files/Adobe/Fonts");
+        } else {
+            dirs.push("/Library/Fonts");
+            dirs.push("/System/Library/Fonts");
+            dirs.push("/System/Library/Fonts/Supplemental");
+            dirs.push("/Library/Application Support/Adobe/Fonts");
+            try { dirs.push(Folder.userData.parent.fsName + "/Library/Fonts"); } catch (eH1) {}
+            try { dirs.push(Folder.userData.fsName + "/Library/Fonts"); } catch (eH2) {}
+        }
+        return dirs;
+    }
+
+    function fontFileIndex() {
+        var dirs = fontDirs();
+        var files = [], seen = {};
+        var i, j;
+        for (i = 0; i < dirs.length; i++) {
+            var folder = null;
+            try { folder = new Folder(dirs[i]); } catch (eF) { folder = null; }
+            if (!folder || !folder.exists) continue;
+            var entries = [];
+            try { entries = folder.getFiles(); } catch (eG) { entries = []; }
+            for (j = 0; j < entries.length; j++) {
+                var entry = entries[j];
+                if (!(entry instanceof File)) continue;
+                var ext = extensionOf(entry.name);
+                if (ext !== "ttf" && ext !== "otf" && ext !== "ttc" && ext !== "otc") continue;
+                var normPath = normalizedPath(entry);
+                if (seen[normPath]) continue;
+                seen[normPath] = true;
+                var base = entry.name.replace(/\.[^.]+$/, "");
+                files.push({ file: entry, key: fontKey(base) });
+            }
+        }
+        return files;
+    }
+
+    function findFontFile(font, files) {
+        var i, k;
+        for (i = 0; i < files.length; i++) {
+            for (k = 0; k < font.keys.length; k++) {
+                var fk = fontKey(font.keys[k]);
+                if (fk && fk === files[i].key) return files[i].file;
+            }
+        }
+        return null;
+    }
+
+    function collectFonts(folders, report, collect) {
+        var used = scanUsedFonts();
+        var i;
+        report.fontsUsed = [];
+        for (i = 0; i < used.length; i++) report.fontsUsed.push(used[i].label);
+        if (!collect || !used.length) return;
+        if (!folders.fonts || !ensureFolder(folders.fonts)) {
+            report.fontCopyFailures.push("Could not create folder: " + (folders.fonts ? folders.fonts.fsName : "03 Documents/Fonts"));
+            return;
+        }
+        var index = fontFileIndex();
+        var reserved = {};
+        var copiedByPath = {};
+        for (i = 0; i < used.length; i++) {
+            var font = used[i];
+            var file = findFontFile(font, index);
+            if (!file) {
+                report.fontsMissing.push(font.label);
+                continue;
+            }
+            var key = normalizedPath(file);
+            var copiedName = copiedByPath[key];
+            if (!copiedName) {
+                var target = uniqueFile(folders.fonts, file.name, reserved);
+                if (copyFile(file, target)) {
+                    copiedByPath[key] = target.name;
+                    copiedName = target.name;
+                    report.fontsCopied.push(font.label + " | " + target.name);
+                } else {
+                    report.fontCopyFailures.push(font.label + " | could not copy " + file.fsName);
+                }
+            } else {
+                report.fontsCopied.push(font.label + " | " + copiedName);
+            }
+        }
+    }
+
+    function handleOp(p) {
+        var op = p && p.op ? String(p.op) : "inspect";
+        if (op === "inspect") return inspectOp(p);
+        if (op === "browse") return browseOp(p);
+        if (op === "package") return packageOp(p);
+        return cfSuiteFail("Unknown Comp Packager action.", SCRIPT_NAME);
+    }
+
+    return { handle: handleOp };
+}
+
+function cfCompPackager(p) {
+    if (!CF_CP_HOST_API) CF_CP_HOST_API = cfCompPackagerHostFactory();
+    var op = p && p.op ? String(p.op) : "inspect";
+    try {
+        if (op === "inspect" || op === "browse" || op === "package") return CF_CP_HOST_API.handle(p);
+        return cfSuiteFail("Unknown Comp Packager action.", "Comp Packager");
+    } catch (err) {
+        return cfSuiteFail("Comp Packager failed: " + String(err), "Comp Packager", cfSuiteErrorDetails(err));
+    }
+}
+
+/* ============================================================================
+   CONTROL FREAKY - Dispatch host engine
+   Native Dispatch modal host: inspect selected comps/project defaults, browse
+   folder, and queue comps into After Effects Render Queue with ProRes / H.264 /
+   PNG (or custom) output module templates. Queue only by default; optional
+   renderNow triggers renderQueue.render() after queueing.
+   ========================================================================== */
+
+function cfDpFail(message, details) {
+    return cfSuiteFail(message, "Dispatch", details || "");
+}
+
+function cfDpNorm(value) {
+    return String(value == null ? "" : value).toLowerCase().replace(/\s+/g, " ").replace(/^\s+|\s+$/g, "");
+}
+
+function cfDpTrim(value) {
+    return String(value == null ? "" : value).replace(/^\s+|\s+$/g, "");
+}
+
+function cfDpSafeName(value, fallback) {
+    var name = cfDpTrim(value).replace(/[\\\/:*?"<>|]/g, "_").replace(/[\.\s]+$/g, "");
+    return name.length ? name : (fallback || "Untitled");
+}
+
+function cfDpEnsureFolder(folderPath) {
+    var f = new Folder(folderPath);
+    if (f.exists) return true;
+    var parent = null;
+    try { parent = f.parent; } catch (eP) { parent = null; }
+    if (parent && parent.fsName && parent.fsName !== f.fsName && !parent.exists) {
+        if (!cfDpEnsureFolder(parent.fsName)) return false;
+    }
+    try { return f.create(); } catch (eC) { return false; }
+}
+
+function cfDpJoinPath(folderPath, fileName) {
+    var base = String(folderPath || "");
+    var last = base.charAt(base.length - 1);
+    if (last !== "/" && last !== "\\") base += "/";
+    return base + fileName;
+}
+
+function cfDpSelectedComps() {
+    var found = [];
+    var selection = [];
+    try { selection = app.project.selection || []; } catch (eSel) { selection = []; }
+    var seen = {};
+    var i;
+    for (i = 0; i < selection.length; i++) {
+        if (selection[i] instanceof CompItem && !seen[selection[i].id]) {
+            seen[selection[i].id] = true;
+            found.push(selection[i]);
+        }
+    }
+    if (!found.length) {
+        var active = null;
+        try { active = app.project.activeItem; } catch (eActive) { active = null; }
+        if (active && active instanceof CompItem) found.push(active);
+    }
+    return found;
+}
+
+function cfDpResolveComps(p) {
+    var comps = [], i, j;
+    var ids = p && p.compIds;
+    if (ids && ids.length !== undefined && ids.length > 0) {
+        var idsMap = {};
+        for (i = 0; i < ids.length; i++) idsMap[Number(ids[i])] = true;
+        for (j = 1; j <= app.project.numItems; j++) {
+            var item = app.project.item(j);
+            if (item instanceof CompItem && idsMap[item.id]) {
+                comps.push(item);
+                delete idsMap[item.id];
+            }
+        }
+        for (var k in idsMap) {
+            if (idsMap[k] === true) return { error: "The selected compositions changed. Reopen Dispatch and try again." };
+        }
+        if (!comps.length) return { error: "The selected compositions changed. Reopen Dispatch and try again." };
+        return { comps: comps };
+    }
+    comps = cfDpSelectedComps();
+    if (!comps.length) return { error: "Select one or more compositions in the Project panel, or open a composition and try again." };
+    return { comps: comps };
+}
+
+function cfDpDirName(pathStr) {
+    var p = String(pathStr == null ? "" : pathStr);
+    while (p.length && (p.charAt(p.length - 1) === "/" || p.charAt(p.length - 1) === "\\")) p = p.substring(0, p.length - 1);
+    var idx = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
+    return idx >= 0 ? p.substring(idx + 1) : p;
+}
+
+function cfDpParentPath(pathStr) {
+    var p = String(pathStr == null ? "" : pathStr);
+    while (p.length > 1 && (p.charAt(p.length - 1) === "/" || p.charAt(p.length - 1) === "\\")) p = p.substring(0, p.length - 1);
+    var idx = Math.max(p.lastIndexOf("/"), p.lastIndexOf("\\"));
+    if (idx < 0) return "";
+    if (idx === 0) return p.charAt(0);
+    var parent = p.substring(0, idx);
+    if (parent.length === 2 && parent.charAt(1) === ":") parent += p.charAt(idx);
+    return parent;
+}
+
+function cfDpProjectInfo() {
+    var file = app.project.file;
+    if (!file) return null;
+    var full = String(file.fsName || file.toString());
+    var folder = null;
+    try { folder = file.parent; } catch (eP) { folder = null; }
+    var folderPath = folder && folder.fsName ? String(folder.fsName) : "";
+    if (!folderPath) folderPath = cfDpParentPath(full);
+    /* Derive the folder name from the path itself: File/Folder.name can vary
+       by host/locale, while fsName is the real path users see in Explorer. */
+    var folderName = cfDpDirName(folderPath);
+    var projectName = String(file.name || full.replace(/^.*[\\\/]/, "")).replace(/\.aep$/i, "");
+    var defaultKind = "renders";
+    var sep = folderPath.indexOf("\\") >= 0 ? "\\" : "/";
+    var defaultFolder = folderPath + sep + "Renders";
+    if (cfDpNorm(folderName) === "01 project") {
+        var parent = null;
+        try { parent = folder ? folder.parent : null; } catch (ePar) { parent = null; }
+        var rootPath = parent && parent.fsName ? String(parent.fsName) : cfDpParentPath(folderPath);
+        while (rootPath.length > 1 && (rootPath.charAt(rootPath.length - 1) === "/" || rootPath.charAt(rootPath.length - 1) === "\\")) {
+            rootPath = rootPath.substring(0, rootPath.length - 1);
+        }
+        defaultFolder = rootPath + sep + "04 Output";
+        defaultKind = "package";
+    }
+    return {
+        projectFile: full,
+        projectFolder: folderPath,
+        projectName: projectName,
+        defaultFolder: defaultFolder,
+        defaultFolderKind: defaultKind
+    };
+}
+
+function cfDpInspect() {
+    if (!app.project) return cfDpFail("No After Effects project is open.");
+    if (!app.project.file) return cfDpFail("Save the current project once before using Dispatch.");
+    var comps = cfDpSelectedComps();
+    if (!comps.length) return cfDpFail("Select one or more compositions in the Project panel, or open a composition and try again.");
+    var proj = cfDpProjectInfo();
+    var list = [], ids = [], i;
+    for (i = 0; i < comps.length; i++) {
+        var c = comps[i];
+        var fps = 0;
+        try { fps = Number(c.frameRate) || 0; } catch (eF) { fps = 0; }
+        list.push({
+            id: c.id,
+            name: String(c.name),
+            width: Number(c.width) || 0,
+            height: Number(c.height) || 0,
+            duration: Number(c.duration) || 0,
+            fps: fps
+        });
+        ids.push(c.id);
+    }
+    return {
+        dispatch: {
+            comps: list,
+            compIds: ids,
+            count: list.length,
+            projectName: proj.projectName,
+            projectFolder: proj.projectFolder,
+            defaultFolder: proj.defaultFolder,
+            defaultFolderKind: proj.defaultFolderKind
+        }
+    };
+}
+
+function cfDpBrowse(p) {
+    var startPath = p && p.start != null ? String(p.start) : "";
+    var startFolder = null;
+    try { if (startPath) startFolder = new Folder(startPath); } catch (e1) { startFolder = null; }
+    if (!startFolder || !startFolder.exists) {
+        try { startFolder = Folder.myDocuments; } catch (e2) { startFolder = null; }
+    }
+    var chosen = null;
+    try {
+        chosen = Folder.selectDialog("Choose where Dispatch should write rendered files", startFolder);
+    } catch (e3) { chosen = null; }
+    if (!chosen) return { dispatch: { cancelled: true, folder: "" } };
+    return { dispatch: { cancelled: false, folder: chosen.fsName } };
+}
+
+function cfDpSignificantTokens(value) {
+    var norm = cfDpNorm(value);
+    var raw = norm.split(/[^a-z0-9.]+/);
+    var out = [];
+    var skip = { "the": 1, "a": 1, "match": 1, "render": 1, "settings": 1, "with": 1, "and": 1, "for": 1 };
+    var i;
+    for (i = 0; i < raw.length; i++) {
+        var t = raw[i];
+        if (!t) continue;
+        if (skip[t]) continue;
+        out.push(t);
+    }
+    return out;
+}
+
+function cfDpOutputMatchScore(templateName, wanted) {
+    var t = cfDpNorm(templateName);
+    var w = cfDpNorm(wanted);
+    if (!t || !w) return 0;
+    if (t === w) return 100;
+    var tokens = cfDpSignificantTokens(wanted);
+    if (!tokens.length) return t.indexOf(w) >= 0 ? 60 : 0;
+    var matched = 0, i;
+    for (i = 0; i < tokens.length; i++) {
+        if (t.indexOf(tokens[i]) >= 0) matched++;
+        /* Numbers matter: 15 Mbps must not silently fall back to 10 Mbps. */
+        else if (/^[0-9]+$/.test(tokens[i])) return 0;
+    }
+    var ratio = matched / tokens.length;
+    if (ratio < 0.6) return 0;
+    var score = Math.round(ratio * 80) + (matched === tokens.length ? 10 : 0);
+    if (w.indexOf("alpha") < 0 && t.indexOf("alpha") >= 0) score -= 15;
+    if (w.indexOf("sequence") < 0 && t.indexOf("sequence") >= 0) score -= 8;
+    return Math.max(1, score);
+}
+
+function cfDpPickOutputTemplate(templates, wanted) {
+    if (!templates || !templates.length) return null;
+    var best = null, bestScore = 0, i;
+    for (i = 0; i < templates.length; i++) {
+        var score = cfDpOutputMatchScore(templates[i], wanted);
+        if (score > bestScore) {
+            bestScore = score;
+            best = templates[i];
+        }
+    }
+    return best;
+}
+
+function cfDpPickRenderTemplate(templates, wanted) {
+    if (!templates || !templates.length) return null;
+    var want = cfDpNorm(wanted) || "best settings";
+    var i;
+    for (i = 0; i < templates.length; i++) {
+        if (cfDpNorm(templates[i]) === want) return templates[i];
+    }
+    for (i = 0; i < templates.length; i++) {
+        var t = cfDpNorm(templates[i]);
+        if (t.indexOf(want) >= 0 || want.indexOf(t) >= 0) return templates[i];
+    }
+    if (want === "best settings" || want === "current settings") return templates[0];
+    return null;
+}
+
+function cfDpExtFromTemplate(templateName) {
+    var n = cfDpNorm(templateName);
+    if (n.indexOf("h.264") >= 0 || n.indexOf("h264") >= 0 || n.indexOf("mp4") >= 0) return ".mp4";
+    if (n.indexOf("png") >= 0) return ".png";
+    if (n.indexOf("jpeg") >= 0 || n.indexOf("jpg") >= 0) return ".jpg";
+    if (n.indexOf("tiff") >= 0 || n.indexOf("tif") >= 0) return ".tif";
+    if (n.indexOf("prores") >= 0 || n.indexOf("quicktime") >= 0 || n.indexOf("mov") >= 0) return ".mov";
+    if (n.indexOf("avi") >= 0) return ".avi";
+    if (n.indexOf("mxf") >= 0) return ".mxf";
+    if (n.indexOf("wmv") >= 0) return ".wmv";
+    return ".mov";
+}
+
+function cfDpDispatch(p) {
+    if (!app.project) return cfDpFail("No After Effects project is open.");
+    if (!app.project.file) return cfDpFail("Save the current project once before using Dispatch.");
+    var preset = (p && p.preset) || {};
+    var folderPath = cfDpTrim(p && p.folder != null ? p.folder : "");
+    if (!folderPath) return cfDpFail("Choose an output folder.");
+    if (!cfDpEnsureFolder(folderPath)) return cfDpFail("Could not create output folder: " + folderPath);
+    var resolved = cfDpResolveComps(p);
+    if (resolved.error) return cfDpFail(resolved.error);
+    var comps = resolved.comps;
+    var wantedOut = cfDpTrim(preset.outputTemplate);
+    if (!wantedOut) return cfDpFail("Choose an output module template in the preset.");
+    var wantedRender = cfDpTrim(preset.renderTemplate) || "Best Settings";
+    var range = cfDpNorm(preset.range) === "workarea" ? "workarea" : "fullcomp";
+    var ext = cfDpTrim(preset.ext);
+    if (!ext || ext.charAt(0) !== ".") ext = cfDpExtFromTemplate(wantedOut);
+    ext = ext.replace(/[^A-Za-z0-9.]/g, "");
+
+    var items = p && p.items;
+    var byId = {};
+    var i, j;
+    if (items && items.length !== undefined) {
+        for (i = 0; i < items.length; i++) {
+            if (items[i] && items[i].id !== undefined) byId[Number(items[i].id)] = items[i];
+        }
+    }
+    var fileBases = {};
+    var seenNames = {};
+    for (i = 0; i < comps.length; i++) {
+        var comp = comps[i];
+        var rec = byId[comp.id];
+        var rawBase = rec && rec.fileBase != null ? String(rec.fileBase) : String(comp.name);
+        rawBase = cfDpTrim(rawBase);
+        if (!rawBase) return cfDpFail("Enter a file name for every composition.");
+        var base = cfDpSafeName(rawBase, comp.name);
+        if (base.length > ext.length && cfDpNorm(base).lastIndexOf(cfDpNorm(ext)) === cfDpNorm(base).length - cfDpNorm(ext).length) {
+            base = cfDpTrim(base.substring(0, base.length - ext.length));
+            if (!base) base = cfDpSafeName(comp.name, "Comp");
+        }
+        var candidate = (base + ext).toLowerCase();
+        if (seenNames[candidate]) return cfDpFail("Two compositions use the same output file name: " + base + ext);
+        seenNames[candidate] = true;
+        fileBases[comp.id] = { base: base, fullName: base + ext };
+    }
+
+    var added = [];
+    var outputs = [];
+    var matchedOutNames = [];
+    var matchedRenderNames = [];
+    try {
+        for (i = 0; i < comps.length; i++) {
+            var c = comps[i];
+            var rq = app.project.renderQueue.items.add(c);
+            added.push(rq);
+            var rTemplates = [];
+            try { rTemplates = rq.templates || []; } catch (eRT) { rTemplates = []; }
+            var matchedRender = cfDpPickRenderTemplate(rTemplates, wantedRender);
+            if (!matchedRender && cfDpNorm(wantedRender) !== "best settings" && cfDpNorm(wantedRender) !== "current settings") {
+                throw new Error("Render settings template not found: " + wantedRender);
+            }
+            if (matchedRender) {
+                try { rq.applyTemplate(matchedRender); }
+                catch (eApplyRender) { throw new Error("Could not apply render settings template '" + matchedRender + "': " + eApplyRender); }
+            }
+            if (range === "workarea") {
+                try {
+                    rq.timeSpanStart = c.workAreaStart;
+                    rq.timeSpanDuration = c.workAreaDuration;
+                } catch (eRange) {
+                    throw new Error("Could not set Work area range: " + eRange);
+                }
+            }
+            var om = rq.outputModule(1);
+            var oTemplates = [];
+            try { oTemplates = om.templates || []; } catch (eOT) { oTemplates = []; }
+            var matchedOut = cfDpPickOutputTemplate(oTemplates, wantedOut);
+            if (!matchedOut) throw new Error("No matching output module template found for: " + wantedOut + " (add or rename it in After Effects, or edit the preset)");
+            try { om.applyTemplate(matchedOut); }
+            catch (eApplyOut) { throw new Error("Could not apply output module template '" + matchedOut + "': " + eApplyOut); }
+            var fileName = fileBases[c.id].fullName;
+            if (cfDpNorm(matchedOut).indexOf("sequence") >= 0 && fileName.indexOf("[####]") < 0) {
+                var dot = fileName.lastIndexOf(".");
+                if (dot > 0) fileName = fileName.substring(0, dot) + "_[####]" + fileName.substring(dot);
+                else fileName += "_[####]";
+            }
+            var outFile = new File(cfDpJoinPath(folderPath, fileName));
+            try { om.file = outFile; } catch (eFile) { throw new Error("Could not set output file: " + eFile); }
+            rq.render = true;
+            matchedOutNames.push(matchedOut);
+            matchedRenderNames.push(matchedRender || wantedRender);
+            outputs.push({
+                comp: String(c.name),
+                path: outFile.fsName,
+                outputTemplate: matchedOut,
+                renderTemplate: matchedRender || wantedRender
+            });
+        }
+    } catch (err) {
+        for (j = 0; j < added.length; j++) {
+            try { added[j].remove(); } catch (eRemove) {}
+        }
+        return cfDpFail("Dispatch could not queue: " + String(err), cfSuiteErrorDetails(err));
+    }
+
+    var rendered = 0;
+    var statusKnown = false;
+    if (p && p.renderNow === true) {
+        try {
+            app.project.renderQueue.render();
+        } catch (eRender) {
+            return cfDpFail("Queued " + added.length + " item(s), but rendering failed: " + String(eRender), cfSuiteErrorDetails(eRender));
+        }
+        try {
+            if (typeof RQItemStatus !== "undefined" && RQItemStatus.DONE !== undefined) {
+                statusKnown = true;
+                for (i = 0; i < added.length; i++) {
+                    if (added[i].status === RQItemStatus.DONE) rendered++;
+                }
+            }
+        } catch (eStatus) { statusKnown = false; }
+        if (!statusKnown) rendered = added.length;
+    }
+
+    var summary;
+    if (p && p.renderNow === true) {
+        summary = rendered === added.length
+            ? "Rendered " + added.length + " composition" + (added.length === 1 ? "" : "s")
+            : "Rendered " + rendered + " of " + added.length + " composition" + (added.length === 1 ? "" : "s");
+    } else {
+        summary = "Queued " + added.length + " composition" + (added.length === 1 ? "" : "s") + " in Render Queue";
+    }
+    return {
+        summary: summary,
+        queued: added.length,
+        rendered: (p && p.renderNow === true) ? rendered : 0,
+        renderNow: !!(p && p.renderNow === true),
+        folder: folderPath,
+        outputs: outputs,
+        outputTemplates: matchedOutNames,
+        renderTemplates: matchedRenderNames
+    };
+}
+
+function cfDispatch(p) {
+    var op = p && p.op ? String(p.op) : "inspect";
+    try {
+        if (op === "inspect") return cfDpInspect(p);
+        if (op === "browse") return cfDpBrowse(p);
+        if (op === "dispatch") return cfDpDispatch(p);
+        return cfDpFail("Unknown Dispatch action.");
+    } catch (err) {
+        return cfDpFail("Dispatch failed: " + String(err), cfSuiteErrorDetails(err));
+    }
+}
+
+/* ============================================================================
+   CONTROL FREAKY - True Comp Duplicator host engine (slim v3)
+   Native True Comp Duplicator modal host: inspect the selected comp
+   hierarchy and duplicate it with copies, optional prefix/suffix rename,
+   automatic trailing-number numbering, expression updates, optional group
+   folder, and always selecting the new top-level duplicates.
+
+   Core logic adapted from True Comp Duplicator v3.9.14 (Brennan Chapman),
+   trimmed to the slim modal options. Unused legacy options (search/replace,
+   label colour, exclude, depth limit, footage/solid duplication, collect
+   dependencies) are intentionally not exposed here.
+   ========================================================================== */
+
+function cfTcFail(message, details) {
+    return cfSuiteFail(message, "True Comp Duplicator", details || "");
+}
+
+function cfTcTrim(value) {
+    return String(value == null ? "" : value).replace(/^\s+|\s+$/g, "");
+}
+
+function cfTcPad(num, size) {
+    var s = String(num);
+    while (s.length < size) s = "0" + s;
+    return s;
+}
+
+function cfTcSelectedItems() {
+    var sel = [];
+    try { sel = app.project.selection || []; } catch (eSel) { sel = []; }
+    return sel.slice(0);
+}
+
+function cfTcResolveComps(p) {
+    var ids = p && p.compIds;
+    var comps = [], i, j, k;
+    if (ids && ids.length !== undefined && ids.length > 0) {
+        var wanted = {};
+        for (i = 0; i < ids.length; i++) wanted[String(ids[i])] = true;
+        for (j = 1; j <= app.project.numItems; j++) {
+            var item = null;
+            try { item = app.project.item(j); } catch (eItem) { item = null; }
+            if (item && item instanceof CompItem && wanted[String(item.id)]) {
+                comps.push(item);
+                delete wanted[String(item.id)];
+            }
+        }
+        for (k in wanted) {
+            if (wanted[k] === true) return { error: "The selected compositions changed. Reopen True Comp Duplicator and try again." };
+        }
+        if (!comps.length) return { error: "The selected compositions changed. Reopen True Comp Duplicator and try again." };
+        return { comps: comps };
+    }
+    var selected = cfTcSelectedItems();
+    for (i = 0; i < selected.length; i++) {
+        if (!(selected[i] instanceof CompItem)) {
+            return { error: "Select one or more compositions in the Project panel. (Footage and folders can't be duplicated here.)" };
+        }
+        comps.push(selected[i]);
+    }
+    if (!comps.length) return { error: "Select one or more compositions in the Project panel." };
+    return { comps: comps };
+}
+
+/* Unique hierarchy counts for the modal target line: comps (selected +
+   nested), file footage referenced, and folders containing those comps. */
+function cfTcHierarchyInfo(comps) {
+    var seenComp = {}, seenFootage = {}, seenFolder = {};
+    var compsCount = 0, footageCount = 0, foldersCount = 0;
+    var rootId = -1;
+    try { rootId = app.project.rootFolder.id; } catch (eRoot) {}
+    function visitComp(comp) {
+        if (seenComp[String(comp.id)]) return;
+        seenComp[String(comp.id)] = true;
+        compsCount++;
+        try {
+            var pf = comp.parentFolder;
+            if (pf && String(pf.id) !== String(rootId) && !seenFolder[String(pf.id)]) {
+                seenFolder[String(pf.id)] = true;
+                foldersCount++;
+            }
+        } catch (eFolder) {}
+        var n = 0;
+        try { n = comp.numLayers; } catch (eNum) { n = 0; }
+        for (var i = 1; i <= n; i++) {
+            var src = null;
+            try { src = comp.layer(i).source; } catch (eSrc) { src = null; }
+            if (!src) continue;
+            if (src instanceof CompItem) {
+                visitComp(src);
+            } else {
+                try {
+                    if (src.mainSource instanceof FileSource && !seenFootage[String(src.id)]) {
+                        seenFootage[String(src.id)] = true;
+                        footageCount++;
+                    }
+                } catch (eMs) {}
+            }
+        }
+    }
+    for (var c = 0; c < comps.length; c++) visitComp(comps[c]);
+    return { comps: compsCount, folders: foldersCount, footage: footageCount };
+}
+
+/* Shared naming helper. Applies prefix/suffix first. When copies > 1 a number
+   at the very end of the name is bumped by the copy index; otherwise the copy
+   index is appended. Digits elsewhere (e.g. a prefix "v2_") are left alone.
+   With copies = 1 the name is unchanged apart from prefix/suffix. */
+function cfTcNumberTrailing(name, copyIndex, copies) {
+    var out = String(name == null ? "" : name);
+    if (!(copies > 1)) return out;
+    var m = /(\d+)$/.exec(out);
+    if (m) {
+        var oldStr = m[1];
+        var bumped = parseInt(oldStr, 10) + copyIndex;
+        return out.substring(0, m.index) + cfTcPad(bumped, oldStr.length);
+    }
+    return out + copyIndex;
+}
+
+function cfTcRename(baseName, copyIndex, opts) {
+    var name = String(baseName == null ? "" : baseName);
+    if (opts.renameMode === "prefix") name = opts.renameText + name;
+    else if (opts.renameMode === "suffix") name = name + opts.renameText;
+    return cfTcNumberTrailing(name, copyIndex, opts.copies);
+}
+
+function cfTcFolderName(baseName, copyIndex, opts) {
+    /* Group folder keeps the typed name (with trailing copy numbering when
+       there are multiple copies); prefix/suffix do not apply to it. */
+    return cfTcNumberTrailing(baseName, copyIndex, opts.copies);
+}
+
+function cfTcMappedLayerName(sourceComp, destComp, layerName) {
+    var idx = -1, i;
+    try {
+        for (i = 1; i <= sourceComp.numLayers; i++) {
+            if (sourceComp.layer(i).name === layerName) { idx = i; break; }
+        }
+        if (idx < 1) return null;
+        return destComp.layer(idx).name;
+    } catch (e) {
+        return null;
+    }
+}
+
+function cfTcTransformExpression(expression, myDestComp, records) {
+    var expr = String(expression);
+    var i;
+
+    /* 1) comp("OldName") -> comp("NewName") for duplicated comps. */
+    for (i = 0; i < records.length; i++) {
+        var oldName = records[i].source.name;
+        var newName = records[i].dest.name;
+        if (oldName !== newName) {
+            expr = expr.split('comp("' + oldName + '")').join('comp("' + newName + '")');
+        }
+    }
+
+    /* 2) comp("DestName").layer("LayerName") -> mapped layer name. */
+    var compLayerRe = /comp\("([^"]+)"\)\.layer\("([^"]+)"\)/g;
+    expr = expr.replace(compLayerRe, function (match, compName, layerName) {
+        for (var r = 0; r < records.length; r++) {
+            if (records[r].dest.name === compName) {
+                var mapped = cfTcMappedLayerName(records[r].source, records[r].dest, layerName);
+                if (mapped != null) return 'comp("' + compName + '").layer("' + mapped + '")';
+                return match;
+            }
+        }
+        return match;
+    });
+
+    /* 3) thisComp.layer("LayerName") -> mapped layer name in the duplicate. */
+    var myRecord = null;
+    for (i = 0; i < records.length; i++) {
+        if (records[i].dest === myDestComp || records[i].dest.id === myDestComp.id) { myRecord = records[i]; break; }
+    }
+    if (myRecord) {
+        var thisLayerRe = /thisComp\.layer\("([^"]+)"\)/g;
+        expr = expr.replace(thisLayerRe, function (match, layerName) {
+            var mapped2 = cfTcMappedLayerName(myRecord.source, myRecord.dest, layerName);
+            if (mapped2 != null) return 'thisComp.layer("' + mapped2 + '")';
+            return match;
+        });
+    }
+    return expr;
+}
+
+function cfTcProcessProperties(group, myDestComp, records, out) {
+    var count = 0, i;
+    try { count = group.numProperties; } catch (eNum) { count = 0; }
+    for (i = 1; i <= count; i++) {
+        var prop = null;
+        try { prop = group.property(i); } catch (eProp) { prop = null; }
+        if (!prop) continue;
+        var isGroup = false;
+        try { isGroup = (prop.numProperties !== undefined && prop.numProperties > 0); } catch (eGrp) { isGroup = false; }
+        if (isGroup) {
+            cfTcProcessProperties(prop, myDestComp, records, out);
+        }
+        var canSet = false;
+        try { canSet = !!prop.canSetExpression; } catch (eCan) { canSet = false; }
+        if (!canSet) continue;
+        var orig = "";
+        try { orig = prop.expression; } catch (eExp) { orig = ""; }
+        if (!orig || orig === "") continue;
+        var enabled = true, errText = "";
+        try { enabled = prop.expressionEnabled !== false; } catch (eEn) {}
+        try { errText = prop.expressionError || ""; } catch (eErr) { errText = ""; }
+        if (!enabled || errText) continue;
+        var changed = cfTcTransformExpression(orig, myDestComp, records);
+        if (changed === orig) continue;
+        try {
+            prop.expression = changed;
+            out.updated++;
+        } catch (eSet) {
+            out.errors.push((myDestComp.name || "Comp") + " - " + (prop.name || "property") + ": " + String(eSet));
+        }
+    }
+    return out;
+}
+
+function cfTcUpdateExpressions(duplicateRecords) {
+    var out = { updated: 0, errors: [] };
+    for (var i = 0; i < duplicateRecords.length; i++) {
+        var destComp = duplicateRecords[i].dest;
+        for (var j = 1; j <= destComp.numLayers; j++) {
+            var layer = null;
+            try { layer = destComp.layer(j); } catch (eLayer) { layer = null; }
+            if (!layer) continue;
+            cfTcProcessProperties(layer, destComp, duplicateRecords, out);
+        }
+    }
+    return out;
+}
+
+function cfTcDupComp(sourceComp, groupFolder, mapComp, records, opts, copyIndex, created) {
+    var dest = sourceComp.duplicate();
+    created.push(dest);
+    dest.name = cfTcRename(sourceComp.name, copyIndex, opts);
+    mapComp[String(sourceComp.id)] = dest;
+    records.push({ source: sourceComp, dest: dest });
+    if (groupFolder) {
+        try { dest.parentFolder = groupFolder; } catch (eParent) {}
+    }
+    /* Relink nested comp layers; shared sub-comps are duplicated once per copy
+       and every reference points to the same duplicate. Footage/solids remain
+       shared with the original (legacy default). */
+    for (var i = 1; i <= dest.numLayers; i++) {
+        var layer = null;
+        try { layer = dest.layer(i); } catch (eLayer) { layer = null; }
+        if (!layer) continue;
+        var src = null;
+        try { src = layer.source; } catch (eSrc) { src = null; }
+        if (!src || !(src instanceof CompItem)) continue;
+        var mapped = mapComp[String(src.id)];
+        if (!mapped) mapped = cfTcDupComp(src, groupFolder, mapComp, records, opts, copyIndex, created);
+        try {
+            layer.replaceSource(mapped, false);
+        } catch (eRep) {
+            throw new Error("Could not relink layer \"" + layer.name + "\": " + String(eRep));
+        }
+    }
+    return dest;
+}
+
+function cfTcNormalizeOptions(p) {
+    var copies = parseInt(p && p.copies, 10);
+    if (!isFinite(copies) || copies < 1) copies = NaN;
+    var renameMode = String((p && p.renameMode) || "none").toLowerCase();
+    if (renameMode !== "prefix" && renameMode !== "suffix") renameMode = "none";
+    return {
+        copies: copies,
+        renameMode: renameMode,
+        renameText: cfTcTrim(p && p.renameText),
+        updateExpressions: !(p && p.updateExpressions === false),
+        groupFolder: !!(p && p.groupFolder),
+        folderName: cfTcTrim(p && p.folderName)
+    };
+}
+
+function cfTcInspect(p) {
+    var resolved = cfTcResolveComps({});
+    if (resolved.error) return cfTcFail(resolved.error);
+    var comps = resolved.comps;
+    var info = cfTcHierarchyInfo(comps);
+    var ids = [], i, names = [];
+    for (i = 0; i < comps.length; i++) {
+        ids.push(comps[i].id);
+        names.push(comps[i].name);
+    }
+    return {
+        trueComp: {
+            compIds: ids,
+            compNames: names,
+            selectedCount: comps.length,
+            compCount: info.comps,
+            folderCount: info.folders,
+            footageCount: info.footage,
+            defaultFolder: "Duplicated Comps"
+        }
+    };
+}
+
+function cfTcDuplicate(p) {
+    var resolved = cfTcResolveComps(p || {});
+    if (resolved.error) return cfTcFail(resolved.error);
+    var comps = resolved.comps;
+    var opts = cfTcNormalizeOptions(p || {});
+    if (isNaN(opts.copies)) return cfTcFail("Invalid Copy Value — must be a positive integer greater than zero.");
+    if (opts.renameMode !== "none" && opts.renameText === "") {
+        return cfTcFail("No value supplied for " + (opts.renameMode === "prefix" ? "Prefix" : "Suffix") + ".");
+    }
+    if (opts.groupFolder && opts.folderName === "") return cfTcFail("No value supplied for Group Into Folder.");
+
+    var originalSelection = cfTcSelectedItems();
+    var createdComps = [];
+    var createdFolders = [];
+    var allTopDuplicates = [];
+    var totalExpressions = 0;
+    var expressionErrors = [];
+    var copyIndex, i;
+
+    app.beginUndoGroup("True Comp Duplicator");
+    try {
+        for (copyIndex = 1; copyIndex <= opts.copies; copyIndex++) {
+            var groupFolder = null;
+            if (opts.groupFolder) {
+                var fName = cfTcFolderName(opts.folderName, copyIndex, opts);
+                groupFolder = app.project.items.addFolder(fName);
+                createdFolders.push(groupFolder);
+                var sample = comps[0];
+                var placeParent = null;
+                try {
+                    var pf = sample.parentFolder;
+                    if (pf && pf.parentFolder) placeParent = pf.parentFolder;
+                    else placeParent = pf || app.project.rootFolder;
+                } catch (ePf) { placeParent = null; }
+                if (placeParent) {
+                    try { groupFolder.parentFolder = placeParent; } catch (eParent) {}
+                }
+            }
+            var mapComp = {};
+            var records = [];
+            var topDuplicates = [];
+            for (i = 0; i < comps.length; i++) {
+                var dest = mapComp[String(comps[i].id)];
+                if (!dest) dest = cfTcDupComp(comps[i], groupFolder, mapComp, records, opts, copyIndex, createdComps);
+                topDuplicates.push(dest);
+            }
+            if (opts.updateExpressions) {
+                var expRes = cfTcUpdateExpressions(records);
+                totalExpressions += expRes.updated;
+                for (i = 0; i < expRes.errors.length; i++) expressionErrors.push(expRes.errors[i]);
+            }
+            for (i = 0; i < topDuplicates.length; i++) allTopDuplicates.push(topDuplicates[i]);
+        }
+    } catch (err) {
+        for (i = createdComps.length - 1; i >= 0; i--) {
+            try { createdComps[i].remove(); } catch (eRemoveComp) {}
+        }
+        for (i = createdFolders.length - 1; i >= 0; i--) {
+            try { createdFolders[i].remove(); } catch (eRemoveFolder) {}
+        }
+        try { app.endUndoGroup(); } catch (eEndFail) {}
+        for (i = 0; i < originalSelection.length; i++) {
+            try { originalSelection[i].selected = true; } catch (eReselect) {}
+        }
+        return cfTcFail("True Comp Duplicator could not finish.", err && err.message ? String(err.message) : String(err));
+    }
+    try { app.endUndoGroup(); } catch (eEnd) {}
+
+    /* Always select the new top-level duplicates (replaces the original
+       Project panel selection). */
+    for (i = 1; i <= app.project.numItems; i++) {
+        try { app.project.item(i).selected = false; } catch (eClear) {}
+    }
+    for (i = 0; i < allTopDuplicates.length; i++) {
+        try { allTopDuplicates[i].selected = true; } catch (eSelect) {}
+    }
+
+    var totalComps = createdComps.length;
+    var summary = "Duplicated " + totalComps + " comp" + (totalComps === 1 ? "" : "s");
+    if (opts.copies > 1) summary += " (" + opts.copies + " copies)";
+    if (totalExpressions > 0) summary += " · " + totalExpressions + " expression" + (totalExpressions === 1 ? "" : "s") + " updated";
+    if (createdFolders.length === 1) summary += " · in " + createdFolders[0].name;
+    else if (createdFolders.length > 1) summary += " · in " + createdFolders.length + " new folders";
+    return {
+        summary: summary,
+        copies: opts.copies,
+        comps: totalComps,
+        folders: createdFolders.length,
+        topDuplicates: allTopDuplicates.length,
+        expressions: totalExpressions,
+        expressionErrors: expressionErrors,
+        selectedIds: (function () {
+            var out = [];
+            for (var s = 0; s < allTopDuplicates.length; s++) out.push(allTopDuplicates[s].id);
+            return out;
+        })()
+    };
+}
+
+function cfTrueComp(p) {
+    var op = (p && p.op) ? String(p.op) : "inspect";
+    if (op === "duplicate") return cfTcDuplicate(p);
+    if (op === "inspect") return cfTcInspect(p);
+    return cfTcFail("Unknown True Comp Duplicator operation: " + op);
+}
+
 
     function cfPuppetSetupFromOverride(input, override) {
         var roles = puppetPinRoles(input.pins);
@@ -7643,6 +12437,7 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
             theme: loadSetting("theme", "Graphite"),
             uiScale: loadSetting("uiScale", "100"),
             uiScaleAuto: loadSetting("uiScaleAuto", "1"),
+            uiManualScale: loadSetting("uiManualScale", ""),
             uiColumns: loadSetting("uiColumns", "2"),
             uiCompact: loadSetting("uiCompact", "0"),
             uiFooterHidden: loadSetting("uiFooterHidden", "0"),
@@ -7655,11 +12450,11 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
         CF_STATE.preset = state.preset;
         CF_STATE.color = state.color;
         CF_STATE.mode = state.mode;
-        return { state: state, version: "1.3.0", selection: cfSelectionSummary() };
+        return { state: state, version: "1.4.0", selection: cfSelectionSummary() };
     }
 
     function cfSaveSettings(p) {
-        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiScaleAuto", "uiColumns", "uiCompact", "uiFooterHidden", "uiColumnMode", "uiColumnLayout", "mode", "fill", "color"];
+        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiScaleAuto", "uiManualScale", "uiColumns", "uiCompact", "uiFooterHidden", "uiColumnMode", "uiColumnLayout", "mode", "fill", "color"];
         var i, key, value;
         for (i = 0; i < keys.length; i++) {
             key = keys[i];
@@ -7931,6 +12726,14 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
                 case "applyAppearance": data = cfApplyAppearance(p); break;
                 case "commitAppearance": data = cfCommitAppearance(p); break;
                 case "suiteRun": data = cfSuiteRun(p); break;
+                case "keymaster": data = cfKeymaster(p); break;
+                case "quickRenamer": data = cfQuickRenamer(p); break;
+                case "compPackager": data = cfCompPackager(p); break;
+                case "dispatch": data = cfDispatch(p); break;
+                case "trueComp": data = cfTrueComp(p); break;
+                case "sequenceLayers": data = cfSequenceLayers(p); break;
+                case "trimPaths": data = cfTrimPaths(p); break;
+                case "arrow": data = cfArrow(p); break;
                 case "anchorPoint": data = cfAnchorPoint(p); break;
                 case "butthead": data = cfButthead(p); break;
                 case "newNull": data = cfNewNull(p); break;
@@ -7940,6 +12743,7 @@ var CF_SUITE_DATA = {"alignLeft":{"title":"Align Left","tooltip":"Align Left","k
                 case "curvyApply": data = cfCurvyApply(p); break;
                 case "curvyApplyMulti": data = cfCurvyApplyMulti(p); break;
                 case "curvyImport": data = cfCurvyImport(p); break;
+                case "curvyImportClipboard": data = cfCurvyImportClipboard(p); break;
                 default: throw new Error("Unknown CONTROL FREAKY action: " + action);
             }
             if (data.ok === false) {

@@ -19,8 +19,8 @@ It keeps the original Control Freaky rigging engine in a clean HTML panel, so yo
 - **RIG button labels, Panel 1 T toggle & balanced spacing** - all eight RIG buttons carry title-case labels under their icons (to the right of the icon in wide panels), swap labels while Shift/Alt/Ctrl is held, and use mode-aware IK/FK wording (`Work in IK` → `IK Mode` / `Switch to IK`; `Work in FK` → `FK Mode` / `Switch to FK`) with descriptive helpers on hover; destructive Alt labels stay white with a red border/badge. The footer `T` labels toggle is visible on Panel 1 and shares its hidden state across every tab (RIG labels on page 1, tile labels on pages 2/3) with contextual tooltips. RIG buttons use the themed accent focus ring, FILL/STROKE and MATCH/RESET are taller (38 px), section headings stay centred with equalisation height shared between heading bands, panel/section bottoms and gaps, and toggling the Curvy library re-solves the auto-fit height immediately.
 - **Inline SVG RIG icons, static RIG context menus, native Chain Layers & unified Unparent** - all eight Page 1 RIG buttons render 24x24 inline SVGs (29 px, stroke 2, round caps/joins, `currentColor`) with springy one-shot hover animations, hover-only IK/FK loops, a Replace Shapes card-swap loop and a Duplicate Limb split replay; right-click RIG menus show the same icons statically. Parenting and Panel 2's Visual Parenting tile share the native parent action; Alt on both panels shows an animated knife icon labelled **Unparent**. Panel 2's Daisy Chain tile is renamed **Chain Layers** and shares a native chain engine with Panel 1 Shift+Parenting. Path-point and puppet-pin runs open a Chain Layers modal with a remembered **Use nulls** checkbox (checked by default): unchecked creates real controllers using the current Panel 1 controller style, while layer mode stays direct. Puppet-pin mode also shows a numbered SVG pin map (matching comp positions, live with order/reverse) inside the modal. Path points and puppet pins create null or Panel 1 controller helpers with expressions and tangent controls, with no JavaScript-expression-engine or file-write preference needed.
 - **Unparent knife stab + goo drip** - when Alt shows **Unparent** (Page 1 Parenting button or Panel 2 Visual Parenting tile), hover/focus plays a straight top-right → bottom-left stab with no chop rotation. A connected goo splatter is clipped smoothly inside the knife blade while a chunky goo drip stretches out/falls, then fades back to the plain knife (~1.24 s total). The goo is solid white on Page 1 and follows the tile colour (pink) on Panel 2. Static context menus stay plain knife; reduced-motion disables it.
-- **Two themes** - choose from the **Theme** dropdown in the **Appearance** dialog (with a live palette strip): **Graphite** (the original soft dark panel) and **Dark Fantasy** (neutral deep-grey overhaul with warm-grey text, MedievalSharp display headings, double frames, ornate modal corners, retro-vibrant category colours and a two-tone sentence-case wordmark). The pink logo stays the same in every theme; older saved theme names fall back to Graphite.
-- **In-panel updates** - a compact banner lets you know when a newer version is available; **Check for Updates…** in the Settings menu shows progress and up-to-date toasts, or opens the banner / error message.
+- **Two themes** - choose from the **Theme** dropdown in the **Appearance** dialog (with a live palette strip): **Graphite** (the original soft dark panel) and **Durge** (formerly Dark Urge / Dark Fantasy: subtle deep leather texture, double gradient-gold frames, four filigree content corners, ornamental spear-diamond heading dividers, brighter distinct category colours and BG3-inspired sharp-pointed buttons). The pink logo stays the same in every theme; older saved theme names (including Dark Urge and Dark Fantasy) migrate automatically.
+- **In-panel updates** - a compact banner lets you know when a newer version is available; **Check for Updates…** in the Settings menu shows progress and up-to-date toasts, or opens the banner / error message. **Download update** downloads the signed ZXP and its `.sha256` file, verifies SHA-256 before saving to Downloads (temp fallback), and opens an **Update Ready** modal with **Show in Folder**, **Release Page** and **Open Installer**; **Install update** reopens the modal without downloading again. The header shows the visible version badge (for example `v1.4.0`, with the full version on hover). Deleted or moved downloads are caught before any launch and show **Update Failed** with a **Try Again** action.
 
 ## Install
 
@@ -51,7 +51,13 @@ If the extension doesn't appear straight away, restart After Effects.
 
 ## Updates
 
-Control Freaky checks for updates when the panel opens. If a newer version is available, a compact banner shows **Download** and **Later**. **Download** opens the GitHub release page; install the new ZXP with ZXP Installer, then restart After Effects.
+Control Freaky checks for updates when the panel opens. If a newer version is available, a compact banner shows **Download update** and **Dismiss**. **Download update** lists the release, downloads the signed ZXP for your platform plus its SHA-256 checksum, verifies the download before saving, and opens an **Update Ready** modal:
+
+- **Open Installer** launches the saved ZXP, then fully quit and reopen After Effects to finish updating.
+- **Show in Folder** reveals the saved file in Downloads.
+- **Release Page** opens the GitHub release in your browser.
+
+The panel never installs or restarts After Effects silently. If the download fails verification or the saved file is deleted or moved, the panel shows **Update Failed** with **Try Again**, **Close** and **Release Page**. Updating from 1.3.0 to 1.4.0 is a one-time manual install; later releases can use the in-panel updater.
 
 Older releases remain available on the [Releases page](https://github.com/naowx09/controlfreaky-cep/releases) for rollback.
 
@@ -61,7 +67,7 @@ Older releases remain available on the [Releases page](https://github.com/naowx0
 
 ## Development
 
-The panel is a CEP extension built with plain HTML, CSS and JavaScript. The rigging engine lives in `source/ControlFreaky.jsx`; the panel UI is in `index.html`, `css/` and `js/`.
+The panel is a CEP extension built with plain HTML, CSS and JavaScript. The rigging engine lives in `source/ControlFreaky.jsx`; the panel UI is in `index.html`, `css/` and `js/` (including `js/update-bridge.js` for the Node HTTPS download, SHA-256 verification, save and launch helpers).
 
 - `npm run build` — stamp version, regenerate Springy presets, rebuild host/config/previews and stage the production extension in `dist/`
 - `npm run test` — build and install **Control Freaky Dev** for local testing

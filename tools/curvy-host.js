@@ -217,7 +217,9 @@
         var props = [];
         try { props = comp.selectedProperties || []; } catch (eProps) { props = []; }
         if (!props.length) {
-            return cfCurvyFail("Select keyframes first.", "Select one or more keyframes in the timeline, then press Apply.");
+            var noSelSimple = cfCurvyFail("Select keyframes first.", "Select one or more keyframes in the timeline, then press Apply.");
+            noSelSimple.quiet = true;
+            return noSelSimple;
         }
 
         var plans = [];
@@ -314,11 +316,13 @@
                 validTasks++;
             }
             if (!validTasks) continue;
-            plans.push({ prop: prop, byKey: byKey, taskCount: validTasks });
+            plans.push({ prop: prop, byKey: byKey, taskCount: validTasks, selectedKeys: keys.slice(0) });
         }
 
         if (!selectedKeyCount) {
-            return cfCurvyFail("Select keyframes first.", "Select one or more keyframes in the timeline, then press Apply.");
+            var noSelSimple2 = cfCurvyFail("Select keyframes first.", "Select one or more keyframes in the timeline, then press Apply.");
+            noSelSimple2.quiet = true;
+            return noSelSimple2;
         }
         if (!plans.length) {
             if (rovingCount > 0 && rovingCount >= selectedKeyCount) {
@@ -419,6 +423,9 @@
             return cfCurvyFail("Curvy could not apply to all selected keyframes.", msg);
         }
         try { app.endUndoGroup(); } catch (endErr2) {}
+        for (pi = 0; pi < plans.length; pi++) {
+            cfCurvySetKeySelection(plans[pi].prop, plans[pi].selectedKeys || []);
+        }
 
         var summary = "Curvy applied to " + easedKeys + " keyframe" + (easedKeys === 1 ? "" : "s");
         if (rovingCount > 0) summary += " · skipped " + rovingCount + " roving";
@@ -903,11 +910,52 @@
     function cfCurvyMultiApplyPlan(plan, nodes) {
         var prop = plan.prop, kA = plan.kA, kB = plan.kB;
         var n = nodes.length, i;
-        for (i = kB - 1; i > kA; i--) {
-            prop.removeKey(i);
-        }
         var tA = prop.keyTime(kA);
-        var tB = prop.keyTime(kA + 1);
+        var tB = prop.keyTime(kB);
+        var needInterior = n - 2;
+        var existingInterior = kB - kA - 1;
+        var lastAnchor = kA + n - 1;
+        var targetTimes = [];
+        for (i = 1; i < n - 1; i++) {
+            targetTimes.push(tA + nodes[i].t * (tB - tA));
+        }
+        /* Reuse existing interior keys when the span already has one key per
+           node at the same times (repeated auto-apply / copied-ease loads).
+           Removing and re-adding keys on every apply clears AE's timeline key
+           selection, which stopped continuous auto-apply on the first drag. */
+        var reuseInterior = (existingInterior === needInterior);
+        if (reuseInterior) {
+            var timeTol = 0.0005;
+            for (i = 0; i < needInterior; i++) {
+                if (Math.abs(prop.keyTime(kA + 1 + i) - targetTimes[i]) > timeTol) {
+                    reuseInterior = false;
+                    break;
+                }
+            }
+        }
+        var nodeKeys = [kA];
+        if (reuseInterior) {
+            for (i = 0; i < needInterior; i++) {
+                var existingKey = kA + 1 + i;
+                if (typeof prop.setValueAtKey === "function") {
+                    prop.setValueAtKey(existingKey, plan.values[i + 1]);
+                }
+                nodeKeys.push(existingKey);
+            }
+            plan.inserted = 0;
+            plan.replaced = needInterior;
+        } else {
+            for (i = kB - 1; i > kA; i--) {
+                prop.removeKey(i);
+            }
+            for (i = 1; i < n - 1; i++) {
+                var added = prop.addKey(targetTimes[i - 1]);
+                if (typeof prop.setValueAtKey === "function") {
+                    prop.setValueAtKey(added, plan.values[i]);
+                }
+                nodeKeys.push(added);
+            }
+        }
         var stretch = 100;
         try {
             var layer = prop.propertyGroup(prop.propertyDepth);
@@ -922,14 +970,14 @@
            correct non-zero speeds even between keys with equal values. */
         var factors;
         if (plan.kind === "spatial") {
-            var pathLen = cfCurvyPathLength(prop, kA, kA + 1);
+            var pathLen = cfCurvyPathLength(prop, kA, lastAnchor);
             if (pathLen === null || !isFinite(pathLen)) pathLen = 0;
             factors = [pathLen];
         } else if (plan.kind === "shape") {
             factors = [1];
         } else if (plan.kind === "array") {
             factors = [];
-            var av = prop.keyValue(kA), bv = prop.keyValue(kA + 1);
+            var av = prop.keyValue(kA), bv = prop.keyValue(lastAnchor);
             if (cfCurvyNumericArray(av) && cfCurvyNumericArray(bv)) {
                 var adims = Math.max(av.length, bv.length);
                 for (var ad = 0; ad < adims; ad++) {
@@ -942,22 +990,16 @@
             }
             if (!factors.length) factors = [0];
         } else {
-            var sv0 = Number(prop.keyValue(kA)), sv1 = Number(prop.keyValue(kA + 1));
+            var sv0 = Number(prop.keyValue(kA)), sv1 = Number(prop.keyValue(lastAnchor));
             if (!isFinite(sv0)) sv0 = 0;
             if (!isFinite(sv1)) sv1 = 0;
             factors = [sv1 - sv0];
         }
 
-        var nodeKeys = [kA];
-        for (i = 1; i < n - 1; i++) {
-            var tt = tA + nodes[i].t * (tB - tA);
-            var added = prop.addKey(tt);
-            if (typeof prop.setValueAtKey === "function") {
-                prop.setValueAtKey(added, plan.values[i]);
-            }
-            nodeKeys.push(added);
-        }
-        nodeKeys.push(kA + n - 1);
+        /* (Interior keys were written above; the last anchor now sits at lastAnchor.) */
+        nodeKeys.push(lastAnchor);
+        plan.selFrom = kA;
+        plan.selTo = lastAnchor;
 
         var byKey = {};
         function entry(k) {
@@ -1066,6 +1108,35 @@
         }
     }
 
+    /* Kease-style key selection restore: AE clears keyframe selection when a
+       script removes/adds keys; setSelectedAtKey puts the selection back so
+       Auto-apply can keep adjusting the same span, while deselecting keys in
+       the timeline still turns Auto-apply off. Guarded: setSelectedAtKey can
+       throw on hidden properties or hold keys. */
+    function cfCurvySetKeySelection(prop, indices) {
+        if (!prop) return 0;
+        var hasSetter = false;
+        try { hasSetter = typeof prop.setSelectedAtKey === "function"; } catch (eChk) { hasSetter = false; }
+        if (!hasSetter) return 0;
+        var want = {}, i, cur = [], count = 0;
+        for (i = 0; i < indices.length; i++) want["k" + indices[i]] = true;
+        try { cur = prop.selectedKeys || []; } catch (eCur) { cur = []; }
+        for (i = 0; i < cur.length; i++) {
+            if (!want["k" + cur[i]]) {
+                try { prop.setSelectedAtKey(cur[i], false); } catch (eOff) {}
+            }
+        }
+        for (i = 0; i < indices.length; i++) {
+            try { prop.setSelectedAtKey(indices[i], true); count++; } catch (eOn) {}
+        }
+        return count;
+    }
+    function cfCurvySelectRange(prop, fromIdx, toIdx) {
+        var list = [];
+        for (var k = fromIdx; k <= toIdx; k++) list.push(k);
+        return cfCurvySetKeySelection(prop, list);
+    }
+
     function cfCurvyApplyMulti(p) {
         var comp = app.project.activeItem;
         if (!(comp && comp instanceof CompItem)) {
@@ -1077,9 +1148,6 @@
         }
         var props = [];
         try { props = comp.selectedProperties || []; } catch (eProps) { props = []; }
-        if (!props.length) {
-            return cfCurvyFail("Select keyframes first.", "Select at least two keyframes in the timeline, then press Apply.");
-        }
 
         var totalSelected = 0;
         var totalNonRoving = 0;
@@ -1136,8 +1204,10 @@
             else if (planned.skip) warnings.push(planned.skip);
         }
 
-        if (!totalSelected) {
-            return cfCurvyFail("Select keyframes first.", "Select at least two keyframes in the timeline, then press Apply.");
+        if (!totalSelected && !plans.length) {
+            var noSelMulti = cfCurvyFail("Select keyframes first.", "Select at least two keyframes in the timeline, then press Apply.");
+            noSelMulti.quiet = true;
+            return noSelMulti;
         }
         if (!plans.length) {
             if (totalNonRoving < 2) {
@@ -1162,6 +1232,10 @@
         app.beginUndoGroup("Apply Multi Curvy");
         try {
             for (pi = 0; pi < plans.length; pi++) {
+                try {
+                    plans[pi].anchorTA = plans[pi].prop.keyTime(plans[pi].kA);
+                    plans[pi].anchorTB = plans[pi].prop.keyTime(plans[pi].kB);
+                } catch (eAnchor) {}
                 cfCurvyMultiApplyPlan(plans[pi], nodes);
                 inserted += plans[pi].inserted;
                 replaced += plans[pi].replaced;
@@ -1173,6 +1247,15 @@
             return cfCurvyFail("Multi curve could not apply to all selected keyframes.", msg);
         }
         try { app.endUndoGroup(); } catch (endErr2) {}
+
+        /* Put the selection back (anchor → last anchor span) after structural
+           key edits so Auto-apply keeps working and deselecting keys in the
+           timeline turns it off. */
+        for (pi = 0; pi < plans.length; pi++) {
+            if (plans[pi].selFrom !== undefined && plans[pi].selTo !== undefined && plans[pi].selTo >= plans[pi].selFrom) {
+                cfCurvySelectRange(plans[pi].prop, plans[pi].selFrom, plans[pi].selTo);
+            }
+        }
 
         var summary;
         if (inserted > 0) {
@@ -1594,4 +1677,406 @@
             keyCount: ks.length,
             warnings: warnings
         };
+    }
+
+    /* ---------------- Copy Ease clipboard bridge ----------------
+       Reads the EaseCopy clipboard JSON written by Copy Ease and converts the
+       first supported copied property into Curvy nodes. Failures return a
+       lightweight error (no AE alert) so the panel can show a fallback toast. */
+    function cfCurvyClipFail(reason) {
+        return {
+            ok: false,
+            skipped: true,
+            error: String(reason || "copied ease can't be shown as a curve")
+        };
+    }
+
+    function cfCurvyClipboardFile() {
+        var paths = [];
+        var i, f;
+        try {
+            var ud = String(Folder.userData.fsName || Folder.userData.toString());
+            ud = ud.replace(/[\\\/]+$/, "");
+            paths.push(ud + "/Aescripts/EaseCopy/EaseCopyKBAR_Clipboard.json");
+        } catch (e1) {}
+        try {
+            var td = String(Folder.temp.fsName || Folder.temp.toString());
+            td = td.replace(/[\\\/]+$/, "");
+            paths.push(td + "/EaseCopyKBAR_Clipboard.json");
+        } catch (e2) {}
+        for (i = 0; i < paths.length; i++) {
+            try {
+                f = new File(paths[i]);
+                if (f && f.exists) return f;
+            } catch (eFile) {}
+        }
+        return null;
+    }
+
+    function cfCurvyClipReadClipboard() {
+        var file = cfCurvyClipboardFile();
+        if (!file) return { fail: "no EaseCopy clipboard found" };
+        var text = "";
+        try {
+            file.encoding = "UTF-8";
+            if (!file.open("r")) return { fail: "copied ease could not be read" };
+            text = file.read();
+            file.close();
+        } catch (eRead) {
+            try { file.close(); } catch (eClose) {}
+            return { fail: "copied ease could not be read" };
+        }
+        if (!text) return { fail: "copied ease is empty" };
+        var data = null;
+        try { data = JSON.parse(text); } catch (eParse) { return { fail: "copied ease data is not valid" }; }
+        if (!data || !cfCurvyIsArray(data.keyData) || !data.keyData.length) {
+            return { fail: "no copied ease found" };
+        }
+        return { records: data.keyData };
+    }
+
+    function cfCurvyClipGroups(records) {
+        var groups = [], cur = [], prev = null, i;
+        for (i = 0; i < records.length; i++) {
+            var r = records[i];
+            if (!r || typeof r !== "object") continue;
+            var newGroup = false;
+            if (prev) {
+                if (r.prop !== prev.prop) newGroup = true;
+                else {
+                    var tNow = Number(r.curKeyTime), tPrev = Number(prev.curKeyTime);
+                    if (isFinite(tNow) && isFinite(tPrev) && tNow < tPrev - 1e-7) newGroup = true;
+                    var kNow = Number(r.curKeyIndex), kPrev = Number(prev.curKeyIndex);
+                    if (isFinite(kNow) && isFinite(kPrev) && kNow <= kPrev) newGroup = true;
+                }
+            }
+            if (newGroup && cur.length) { groups.push(cur); cur = []; }
+            cur.push(r);
+            prev = r;
+        }
+        if (cur.length) groups.push(cur);
+        return groups;
+    }
+
+    function cfCurvyClipNum(v) {
+        var n = Number(v);
+        return isFinite(n) ? n : 0;
+    }
+
+    function cfCurvyClipNumArray(v) {
+        if (!cfCurvyIsArray(v) || !v.length) return false;
+        for (var i = 0; i < v.length; i++) {
+            if (typeof v[i] !== "number" || !isFinite(v[i])) return false;
+        }
+        return true;
+    }
+
+    function cfCurvyClipSpatialInfo(group) {
+        var n = group.length, i, d;
+        for (i = 0; i < n; i++) {
+            if (!cfCurvyClipNumArray(group[i].curKeyValue)) return null;
+        }
+        var dims = group[0].curKeyValue.length;
+        for (i = 1; i < n; i++) dims = Math.max(dims, group[i].curKeyValue.length);
+        var segSamples = [], segLengths = [];
+        for (i = 0; i < n - 1; i++) {
+            var vA = group[i].curKeyValue;
+            var vB = group[i + 1].curKeyValue;
+            var ot = cfCurvyClipNumArray(group[i].ost) ? group[i].ost : [];
+            var it = cfCurvyClipNumArray(group[i + 1].ist) ? group[i + 1].ist : [];
+            var C0 = [], C1 = [], C2 = [], C3 = [];
+            for (d = 0; d < dims; d++) {
+                var a0 = cfCurvyClipNum(d < vA.length ? vA[d] : 0);
+                var a3 = cfCurvyClipNum(d < vB.length ? vB[d] : 0);
+                var otd = cfCurvyClipNum(d < ot.length ? ot[d] : 0);
+                var itd = cfCurvyClipNum(d < it.length ? it[d] : 0);
+                C0.push(a0);
+                C1.push(a0 + otd);
+                C2.push(a3 + itd);
+                C3.push(a3);
+            }
+            var STEPS = 96;
+            var samples = [];
+            var prev = null;
+            var len = 0;
+            for (var s = 0; s <= STEPS; s++) {
+                var u = s / STEPS;
+                var uu = 1 - u;
+                var b0 = uu * uu * uu;
+                var b1 = 3 * uu * uu * u;
+                var b2 = 3 * uu * u * u;
+                var b3 = u * u * u;
+                var pt = [];
+                for (d = 0; d < dims; d++) {
+                    pt.push(b0 * C0[d] + b1 * C1[d] + b2 * C2[d] + b3 * C3[d]);
+                }
+                if (prev) {
+                    var sq = 0;
+                    for (d = 0; d < dims; d++) {
+                        var df = pt[d] - prev[d];
+                        sq += df * df;
+                    }
+                    len += Math.sqrt(sq);
+                }
+                samples.push({ pt: pt, cum: len });
+                prev = pt;
+            }
+            segSamples.push(samples);
+            segLengths.push(len);
+        }
+        var total = 0;
+        for (i = 0; i < segLengths.length; i++) total += segLengths[i];
+        if (!(total > 1e-9)) return null;
+        var offsets = [], base = 0;
+        for (i = 0; i < segLengths.length; i++) { offsets.push(base); base += segLengths[i]; }
+        var vals = [];
+        for (i = 0; i < n; i++) {
+            if (i === 0) { vals.push(0); continue; }
+            if (i === n - 1) { vals.push(1); continue; }
+            var kv = group[i].curKeyValue;
+            var bestD = Infinity, bestCum = 0;
+            for (var si = 0; si < segSamples.length; si++) {
+                var ss = segSamples[si];
+                for (var q = 0; q < ss.length; q++) {
+                    var dsq = 0;
+                    for (d = 0; d < dims; d++) {
+                        var av = cfCurvyClipNum(d < ss[q].pt.length ? ss[q].pt[d] : 0);
+                        var bv = cfCurvyClipNum(d < kv.length ? kv[d] : 0);
+                        var dd = av - bv;
+                        dsq += dd * dd;
+                    }
+                    if (dsq < bestD) {
+                        bestD = dsq;
+                        bestCum = offsets[si] + ss[q].cum;
+                    }
+                }
+            }
+            vals.push(bestCum / total);
+        }
+        return { vals: vals, segLengths: segLengths, spatial: true };
+    }
+
+    function cfCurvyClipProgress(group, tNorms, warnings) {
+        var n = group.length, i, d;
+        var type = Number(group[0].prop);
+        var SP2 = 6412, SP3 = 6413;
+        try {
+            if (typeof PropertyValueType !== "undefined") {
+                if (PropertyValueType.TwoD_SPATIAL !== undefined) SP2 = PropertyValueType.TwoD_SPATIAL;
+                if (PropertyValueType.ThreeD_SPATIAL !== undefined) SP3 = PropertyValueType.ThreeD_SPATIAL;
+            }
+        } catch (eType) {}
+        if (type === SP2 || type === SP3) {
+            var sp = cfCurvyClipSpatialInfo(group);
+            if (sp) return sp;
+            warnings.push("spatial path has zero length; loaded time-based nodes.");
+            return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+        }
+        var first = group[0].curKeyValue;
+        var last = group[n - 1].curKeyValue;
+        if (typeof first === "number" && typeof last === "number" && isFinite(first) && isFinite(last)) {
+            var delta = last - first;
+            if (Math.abs(delta) > 1e-9) {
+                var sVals = [];
+                for (i = 0; i < n; i++) sVals.push((cfCurvyClipNum(group[i].curKeyValue) - first) / delta);
+                return { vals: sVals, segLengths: null, spatial: false };
+            }
+            warnings.push("anchor values are equal; loaded time-based nodes.");
+            return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+        }
+        if (cfCurvyClipNumArray(first) && cfCurvyClipNumArray(last)) {
+            var dims = Math.min(first.length, last.length);
+            var denom = 0;
+            for (d = 0; d < dims; d++) {
+                var dd = last[d] - first[d];
+                denom += dd * dd;
+            }
+            if (denom > 1e-12) {
+                var aVals = [];
+                for (i = 0; i < n; i++) {
+                    var vi = group[i].curKeyValue;
+                    if (!cfCurvyClipNumArray(vi)) return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+                    var dot = 0;
+                    for (d = 0; d < dims; d++) {
+                        dot += (cfCurvyClipNum(vi[d]) - first[d]) * (last[d] - first[d]);
+                    }
+                    aVals.push(dot / denom);
+                }
+                return { vals: aVals, segLengths: null, spatial: false };
+            }
+            warnings.push("anchor values are equal; loaded time-based nodes.");
+            return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+        }
+        warnings.push("values could not be projected; loaded time-based nodes.");
+        return { vals: tNorms.slice(0), segLengths: null, spatial: false };
+    }
+
+    function cfCurvyClipEaseSide(rec, outSide, dim) {
+        var LINEAR = 6612, BEZIER = 6613, HOLD = 6614;
+        try {
+            if (typeof KeyframeInterpolationType !== "undefined") {
+                if (KeyframeInterpolationType.LINEAR !== undefined) LINEAR = KeyframeInterpolationType.LINEAR;
+                if (KeyframeInterpolationType.BEZIER !== undefined) BEZIER = KeyframeInterpolationType.BEZIER;
+                if (KeyframeInterpolationType.HOLD !== undefined) HOLD = KeyframeInterpolationType.HOLD;
+            }
+        } catch (eInterp) {}
+        var rawType = outSide ? rec.outin : rec.inin;
+        var type = Number(rawType);
+        if (!isFinite(type)) type = BEZIER;
+        var side = {
+            linear: type === LINEAR,
+            hold: type === HOLD,
+            influence: 16.667,
+            speed: 0,
+            multiDim: false
+        };
+        if (side.linear || side.hold) return side;
+        var arr = outSide ? rec.oe : rec.ie;
+        if (!cfCurvyIsArray(arr) || !arr.length) return side;
+        var idx = dim;
+        if (!(idx >= 0 && idx < arr.length)) idx = arr.length - 1;
+        if (idx < 0) idx = 0;
+        var e = arr[idx];
+        if (e) {
+            var inf = Number(e.influence), sp = Number(e.speed);
+            if (isFinite(inf)) side.influence = cfCurvyClamp(inf, 0.1, 100);
+            if (isFinite(sp)) side.speed = sp;
+        }
+        if (arr.length > 1 && dim === 0) {
+            for (var q = 1; q < arr.length; q++) {
+                var infq = Number(arr[q].influence), spq = Number(arr[q].speed);
+                if ((isFinite(infq) && Math.abs(infq - side.influence) > 0.05) ||
+                    (isFinite(spq) && Math.abs(spq - side.speed) > 1e-6)) {
+                    side.multiDim = true;
+                    break;
+                }
+            }
+        }
+        return side;
+    }
+
+    function cfCurvyClipBuild(group, tNorms, vVals, progress, warnings) {
+        var n = group.length, nodes = [], i, d;
+        for (i = 0; i < n; i++) {
+            nodes.push({ t: tNorms[i], v: vVals[i], hi: [0, 0], ho: [0, 0] });
+        }
+        var multiDimWarned = false;
+        for (i = 0; i < n - 1; i++) {
+            var a = group[i], b = group[i + 1];
+            var dt = tNorms[i + 1] - tNorms[i];
+            if (!(dt > 1e-7)) return { fail: "two keyframes share the same time" };
+            var dv = vVals[i + 1] - vVals[i];
+            var durSec = Number(b.curKeyTime) - Number(a.curKeyTime);
+            if (!(durSec > 1e-7)) return { fail: "two keyframes share the same time" };
+            var di = 0, avg = 0;
+            if (progress && progress.spatial) {
+                var segLen = progress.segLengths && progress.segLengths.length ? progress.segLengths[i] : 0;
+                avg = segLen / durSec;
+                di = 0;
+            } else if (typeof a.curKeyValue === "number" && typeof b.curKeyValue === "number") {
+                avg = (Number(b.curKeyValue) - Number(a.curKeyValue)) / durSec;
+                di = 0;
+            } else if (cfCurvyClipNumArray(a.curKeyValue) && cfCurvyClipNumArray(b.curKeyValue)) {
+                var va = a.curKeyValue, vb = b.curKeyValue;
+                var dmax = Math.max(va.length, vb.length), bestAbs = -1;
+                for (d = 0; d < dmax; d++) {
+                    var sl = (cfCurvyClipNum(d < vb.length ? vb[d] : 0) - cfCurvyClipNum(d < va.length ? va[d] : 0)) / durSec;
+                    if (Math.abs(sl) > bestAbs) {
+                        bestAbs = Math.abs(sl);
+                        di = d;
+                        avg = sl;
+                    }
+                }
+                if (bestAbs < 0) { di = 0; avg = 0; }
+            }
+            var eo = cfCurvyClipEaseSide(a, true, di);
+            var ei = cfCurvyClipEaseSide(b, false, di);
+            if (eo.hold || ei.hold) return { fail: "Hold keyframes can't be shown as a curve" };
+            if ((eo.multiDim || ei.multiDim) && !multiDimWarned) {
+                multiDimWarned = true;
+                warnings.push("per-dimension eases differ; used the strongest dimension.");
+            }
+            var ho, hi;
+            if (eo.linear) {
+                ho = [dt / 3, dv / 3];
+            } else {
+                var x1 = cfCurvyClamp(eo.influence / 100, 0.001, 999 / 1000);
+                var relO = Math.abs(avg) > 1e-9 ? eo.speed / avg : 0;
+                var y1 = relO * x1;
+                if (!isFinite(y1)) y1 = 0;
+                ho = [x1 * dt, y1 * dv];
+            }
+            if (ei.linear) {
+                hi = [dt / 3, dv / 3];
+            } else {
+                var part = cfCurvyClamp(ei.influence / 100, 0.001, 999 / 1000);
+                var relI = Math.abs(avg) > 1e-9 ? ei.speed / avg : 0;
+                var yIn = relI * part;
+                if (!isFinite(yIn)) yIn = 0;
+                hi = [part * dt, yIn * dv];
+            }
+            nodes[i].ho = ho;
+            nodes[i + 1].hi = hi;
+        }
+        return { nodes: nodes };
+    }
+
+    function cfCurvyClipConvertGroup(group) {
+        var warnings = [], i;
+        if (!group || group.length < 2) return { fail: "at least two keyframes are needed" };
+        if (group.length > 12) return { fail: "more than 12 keyframes (Curvy graph limit)" };
+        var times = [];
+        for (i = 0; i < group.length; i++) {
+            var t = Number(group[i].curKeyTime);
+            if (!isFinite(t)) return { fail: "key time is invalid" };
+            times.push(t);
+        }
+        for (i = 1; i < times.length; i++) {
+            if (!(times[i] > times[i - 1] + 1e-7)) return { fail: "two keyframes share the same time" };
+        }
+        var t0 = times[0], t1 = times[times.length - 1];
+        var span = t1 - t0;
+        if (!(span > 1e-6)) return { fail: "keyframes have no duration" };
+        var tNorms = [];
+        for (i = 0; i < times.length; i++) tNorms.push((times[i] - t0) / span);
+        tNorms[0] = 0;
+        tNorms[tNorms.length - 1] = 1;
+        var progress = cfCurvyClipProgress(group, tNorms, warnings);
+        var vVals = progress.vals;
+        var clamped = false;
+        for (i = 0; i < vVals.length; i++) {
+            if (!isFinite(vVals[i])) vVals[i] = tNorms[i];
+            if (vVals[i] < -2 || vVals[i] > 3) clamped = true;
+        }
+        vVals[0] = 0;
+        vVals[vVals.length - 1] = 1;
+        var built = cfCurvyClipBuild(group, tNorms, vVals, progress, warnings);
+        if (built.fail) return { fail: built.fail };
+        if (clamped) warnings.push("progress values were outside the graph range and were clamped.");
+        var clean = cfCurvyMultiSanitize(built.nodes);
+        if (!clean) return { fail: "the copied curve could not be built" };
+        return { nodes: clean, warnings: warnings };
+    }
+
+    function cfCurvyImportClipboard(p) {
+        var read = cfCurvyClipReadClipboard();
+        if (read.fail) return cfCurvyClipFail(read.fail);
+        var groups = cfCurvyClipGroups(read.records);
+        if (!groups.length) return cfCurvyClipFail("no copied ease found");
+        var lastReason = "";
+        for (var g = 0; g < groups.length; g++) {
+            var conv = cfCurvyClipConvertGroup(groups[g]);
+            if (conv.nodes) {
+                return {
+                    nodes: conv.nodes,
+                    kind: conv.nodes.length === 2 ? "simple" : "multi",
+                    keyCount: conv.nodes.length,
+                    propertyCount: groups.length,
+                    propertyIndex: g,
+                    warnings: conv.warnings || []
+                };
+            }
+            if (!lastReason) lastReason = conv.fail || "copied ease can't be shown as a curve";
+        }
+        return cfCurvyClipFail(lastReason);
     }

@@ -147,6 +147,7 @@
             theme: loadSetting("theme", "Graphite"),
             uiScale: loadSetting("uiScale", "100"),
             uiScaleAuto: loadSetting("uiScaleAuto", "1"),
+            uiManualScale: loadSetting("uiManualScale", ""),
             uiColumns: loadSetting("uiColumns", "2"),
             uiCompact: loadSetting("uiCompact", "0"),
             uiFooterHidden: loadSetting("uiFooterHidden", "0"),
@@ -159,11 +160,11 @@
         CF_STATE.preset = state.preset;
         CF_STATE.color = state.color;
         CF_STATE.mode = state.mode;
-        return { state: state, version: "1.3.0", selection: cfSelectionSummary() };
+        return { state: state, version: "1.4.0", selection: cfSelectionSummary() };
     }
 
     function cfSaveSettings(p) {
-        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiScaleAuto", "uiColumns", "uiCompact", "uiFooterHidden", "uiColumnMode", "uiColumnLayout", "mode", "fill", "color"];
+        var keys = ["preset", "size", "width", "height", "dimensionsLinked", "presetDims", "stroke", "opacity", "namingName", "sideMode", "limbMode", "recentColors", "theme", "uiScale", "uiScaleAuto", "uiManualScale", "uiColumns", "uiCompact", "uiFooterHidden", "uiColumnMode", "uiColumnLayout", "mode", "fill", "color"];
         var i, key, value;
         for (i = 0; i < keys.length; i++) {
             key = keys[i];
@@ -435,6 +436,14 @@
                 case "applyAppearance": data = cfApplyAppearance(p); break;
                 case "commitAppearance": data = cfCommitAppearance(p); break;
                 case "suiteRun": data = cfSuiteRun(p); break;
+                case "keymaster": data = cfKeymaster(p); break;
+                case "quickRenamer": data = cfQuickRenamer(p); break;
+                case "compPackager": data = cfCompPackager(p); break;
+                case "dispatch": data = cfDispatch(p); break;
+                case "trueComp": data = cfTrueComp(p); break;
+                case "sequenceLayers": data = cfSequenceLayers(p); break;
+                case "trimPaths": data = cfTrimPaths(p); break;
+                case "arrow": data = cfArrow(p); break;
                 case "anchorPoint": data = cfAnchorPoint(p); break;
                 case "butthead": data = cfButthead(p); break;
                 case "newNull": data = cfNewNull(p); break;
@@ -444,6 +453,7 @@
                 case "curvyApply": data = cfCurvyApply(p); break;
                 case "curvyApplyMulti": data = cfCurvyApplyMulti(p); break;
                 case "curvyImport": data = cfCurvyImport(p); break;
+                case "curvyImportClipboard": data = cfCurvyImportClipboard(p); break;
                 default: throw new Error("Unknown CONTROL FREAKY action: " + action);
             }
             if (data.ok === false) {

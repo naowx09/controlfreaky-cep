@@ -4,16 +4,17 @@ const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '..');
 const BUILD_NAME = 'ControlFreaky_CEP_DEV';
-const BUILD_VERSION = '1.3.0';
+const BUILD_VERSION = '1.4.0';
 
 const FIXED = [
   'CSXS/manifest.xml',
   'index.html',
   'css/styles.css',
   'js/CSInterface.js',
+  'js/update-bridge.js',
   'js/config.js',
   'js/rig-icons.js',
-  'js/main.js','js/suite.js','js/springy.js',
+  'js/main.js','js/suite.js','js/springy.js','js/shape-tools.js',
   'js/shapes.js',
   'js/paint-icons.js',
   'jsx/host.jsx',
