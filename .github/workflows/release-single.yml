@@ -31,14 +31,12 @@ jobs:
           node-version: 20
 
       - name: Stamp version from tag
-        env:
-          GITHUB_REF_NAME: v${{ inputs.version }}
-        run: node tools/stamp-version.js
+        shell: bash
+        run: GITHUB_REF_NAME="v${{ inputs.version }}" node tools/stamp-version.js
 
       - name: Generate update config
-        env:
-          GITHUB_REF_NAME: v${{ inputs.version }}
-        run: node tools/build-config.js
+        shell: bash
+        run: GITHUB_REF_NAME="v${{ inputs.version }}" node tools/build-config.js
 
       - name: Build host engine
         run: node tools/build-host.js
