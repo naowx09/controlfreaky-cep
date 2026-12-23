@@ -26,9 +26,8 @@ It keeps the original Control Freaky rigging engine in a clean HTML panel, so yo
 
 1. Quit After Effects.
 2. Install [ZXP Installer](https://aescripts.com/learn/zxp-installer/) from aescripts.
-3. Download the signed package for your platform from the [latest release](https://github.com/naowx09/controlfreaky-cep/releases/latest):
-   - **Windows:** `ControlFreaky_CEP-Windows.zxp`
-   - **macOS:** `ControlFreaky_CEP-macOS.zxp`
+3. Download the signed package from the [latest release](https://github.com/naowx09/controlfreaky-cep/releases/latest):
+   - **`ControlFreaky_CEP.zxp`** — one platform-neutral package for both Windows and macOS.
 4. Drag the downloaded `.zxp` file into ZXP Installer to install it.
 5. Open After Effects, then choose **Window → Extensions → Control Freaky**.
 

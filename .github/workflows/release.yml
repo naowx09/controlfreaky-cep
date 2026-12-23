@@ -1,9 +1,10 @@
-name: Release
+# Deprecated fallback: historical per-platform release workflow.
+# Tag triggers are disabled so v* tags never publish two platform assets.
+# Use release-single.yml for releases; dispatch this manually only as a fallback.
+name: Release (legacy per-platform fallback)
 
 on:
-  push:
-    tags:
-      - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: write

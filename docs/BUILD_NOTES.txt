@@ -28,6 +28,12 @@ CHANGES IN 1.4.0
   drag fixes; icon refresh.
 - Release preparation: bumped package/manifest/config/host/builder to 1.4.0,
   rewrote RELEASE_NOTES.md, updated README, pages/index.html and docs.
+- Release published as single platform-neutral ControlFreaky_CEP.zxp (Windows
+  + macOS, SHA-256 72aed2aeb05afca768487d1e384a3d59456c1f5c2c564a1b02a33fc102149dd4)
+  via .github/workflows/release-single.yml run 51264137834 after the old
+  per-platform tag workflow stalled in GitHub's macOS runner queue; old
+  release.yml tag trigger disabled (manual fallback), updates.json keeps both
+  downloads.windows and downloads.macos pointing at the same URL/hash.
 - Tests: update-bridge-test.mjs 43/43 (HTTPS-only, redirects, timeout, size
   caps, verify-before-save, temp fallback, Windows/macOS commands, preview
   bridge); update-ui-test.mjs 42/42 (banner/busy/ready/failed, retry, release

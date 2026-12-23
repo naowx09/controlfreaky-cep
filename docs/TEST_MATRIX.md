@@ -1065,3 +1065,13 @@ The previous comp-viewer marker tests are superseded. Root cause of the reported
 | Missing-file guard | Deleted saved file: Install update shows exact missing message, clears ready bar, zero downloads/fetches/launches/toasts on that click; Try Again re-downloads; Open Installer and Show in Folder show Update Failed with zero launches; update check and window focus/render prune silently to available/Download update. | PASS 42/42. |
 | Theme + badge | Header badge `v1.4.0` with full version tooltip/aria-label; Durge overrides path box (#514030 / #100c0a) and badge (#100c0a / 2px radius). | PASS 42/42. |
 | Regression | Existing suites green; Dev installed with manifest flags + bridge; production staging includes `js/update-bridge.js`. | PASS updater 42/42, prod-ui 61/61, dark-urge 31/31, shape-tools 71/71, keymaster 14/14, true-comp-ui 17/18 (known busy-state timing artifact), true-comp-host 35/35, curvy-multi-host 30/30; `npm run test` Dev 1.4.0 integrity PASS; `npm run build` 78 files 1.4.0 PASS. Live AE runtime validation pending. |
+
+## Release 1.4.0 published (23 Dec 2026) — single platform-neutral ZXP
+
+| Test | Expected | Result |
+|---|---|---|
+| Workflow | Single Windows-signed platform-neutral ZXP avoids stalled macOS runner queue; old release.yml tag trigger disabled. | PASS `release-single.yml` run 51264137834 attempt 1: build+sign 28 s, release+Pages 18 s. Old tag run 51260545192 cancelled after macOS queued 14+ min twice; no macOS runner assigned. |
+| Release assets | One `ControlFreaky_CEP.zxp` + `.sha256` + `updates.json` on v1.4.0; no stale per-platform assets. | PASS: `ControlFreaky_CEP.zxp` 902,794 B, `ControlFreaky_CEP.zxp.sha256` 89 B, `updates.json` 8,993 B; release list shows v1.4.0 Latest. |
+| Checksum | Local download hash matches `.sha256`, GitHub asset digest and updates.json. | PASS local `shasum -a 256`: `72aed2aeb05afca768487d1e384a3d59456c1f5c2c564a1b02a33fc102149dd4`; GitHub digest `sha256:72aed2...`; sidecar and feed match. |
+| Pages feed | Production `updates.json` reports 1.4.0 and both platform keys point to same single asset URL/hash. | PASS `https://naowx09.github.io/controlfreaky-cep/updates.json`: version 1.4.0, `downloads.windows` and `downloads.macos` both `ControlFreaky_CEP.zxp` with matching SHA-256 and release URL. |
+| Live AE check | Install published single ZXP on Windows and macOS After Effects, restart, smoke test. | HUMAN GATE PENDING — Windows-signed ZXP has not yet been installed on macOS AE; validate before relying on single-ZXP install path. |

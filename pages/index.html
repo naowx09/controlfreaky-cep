@@ -71,7 +71,7 @@
     <section class="card">
       <h2>Install</h2>
       <ol>
-        <li>Download the ZXP for your platform.</li>
+        <li>Download the ZXP (Windows &amp; macOS).</li>
         <li>Install it with <a href="https://aescripts.com/learn/zxp-installer/" target="_blank" rel="noopener">ZXP Installer</a> or ExManCmd.</li>
         <li>Restart After Effects.</li>
         <li>Open <strong>Window &gt; Extensions &gt; Control Freaky</strong>.</li>
@@ -82,8 +82,7 @@
     <section class="card">
       <h2>Download</h2>
       <div class="btns">
-        <a id="winBtn" class="btn primary" href="#" hidden>Windows ZXP</a>
-        <a id="macBtn" class="btn primary" href="#" hidden>macOS ZXP</a>
+        <a id="zxpBtn" class="btn primary" href="#" hidden>Download ZXP (Windows &amp; macOS)</a>
         <a id="allBtn" class="btn" href="#" hidden>All releases</a>
         <a id="latestBtn" class="btn" href="https://github.com" hidden>Latest release</a>
       </div>
@@ -127,20 +126,18 @@
         try { document.getElementById('version').textContent += ' · ' + new Date(data.published).toLocaleDateString(); } catch (e) {}
       }
       document.getElementById('notes').textContent = data.notes || 'See the release page for details.';
-      var win = data.downloads && data.downloads.windows;
-      var mac = data.downloads && data.downloads.macos;
-      if (win && win.url) {
-        var w = document.getElementById('winBtn'); w.href = win.url; w.hidden = false;
-        if (win.sha256) w.title = 'SHA256 ' + win.sha256;
-      }
-      if (mac && mac.url) {
-        var m = document.getElementById('macBtn'); m.href = mac.url; m.hidden = false;
-        if (mac.sha256) m.title = 'SHA256 ' + mac.sha256;
+      var win = data.downloads && (data.downloads.windows || data.downloads.macos);
+      var mac = data.downloads && (data.downloads.macos || data.downloads.windows);
+      var zxp = win || mac;
+      if (zxp && zxp.url) {
+        var z = document.getElementById('zxpBtn'); z.href = zxp.url; z.hidden = false;
+        if (zxp.file) z.textContent = 'Download ' + zxp.file;
+        if (zxp.sha256) z.title = 'SHA256 ' + zxp.sha256;
       }
       if (data.releaseUrl) {
         var a = document.getElementById('allBtn'); a.href = data.releaseUrl; a.hidden = false;
       }
-      document.getElementById('downloadHint').textContent = win || mac ? '' : 'Open the latest release to download.';
+      document.getElementById('downloadHint').textContent = zxp ? '' : 'Open the latest release to download.';
       if (latestUrl) document.getElementById('latestBtn').hidden = true;
     })
     .catch(function () {
