@@ -1,8 +1,8 @@
 # CONTROL FREAKY — Roadmap & Handover Notes
 
-Status date: 23 December 2026
-Current version: 1.4.0 (release prepared 23 Dec 2026)
-Last published release: v1.3.0 (21 Dec 2026; v1.4.0 tag pushed from this workspace)
+Status date: 24 December 2026
+Current version: 1.4.1 (release prepared 24 Dec 2026)
+Last published release: v1.4.1 (tag v1.4.1; previous v1.4.0 on 23 Dec 2026, v1.3.0 on 21 Dec 2026)
 
 ## Where we are
 
@@ -38,6 +38,22 @@ Last published release: v1.3.0 (21 Dec 2026; v1.4.0 tag pushed from this workspa
 1. Release commit `727a53a` ("Release v1.3.0") was tagged `v1.3.0` and pushed to `origin/main`; GitHub Actions run 50776817233 completed successfully (Windows + macOS signing, GitHub Release created, Pages/updates.json deployed).
 2. Release assets: `ControlFreaky_CEP-Windows.zxp`, `ControlFreaky_CEP-macOS.zxp` (+ `.sha256`), `updates.json`; `https://naowx09.github.io/controlfreaky-cep/updates.json` reports 1.3.0.
 3. User directed publishing without waiting for After Effects runtime checks; live Windows/macOS AE validation of the 1.3.0 batch remains a follow-up check.
+
+## 1.4.1 release — Comp Packager layered PSD/AI fix + Legacy AEP copy (24 Dec 2026)
+- Patch release after user-confirmed live After Effects testing on macOS: Comp Packager layered PSD/AI relink (AEPX XML fullpath patch preserving layer bindings/names) and Legacy AEP copy dropdown (AE native Save a Copy As dialog, temp-folder pickup, report/message). Version bumped to 1.4.1; `RELEASE_NOTES.md` rewritten; README/docs updated; Dev 1.4.1 installed with integrity PASS; `npm run build` 78 files at 1.4.1.
+- **Release:** published via the single-platform-ZXP workflow `.github/workflows/release-single.yml` (tag `v1.4.1`; legacy `release.yml` remains manual fallback only). The signed `ControlFreaky_CEP.zxp` still requires a user smoke test on Windows/macOS AE; the Dev build was user-confirmed working on macOS AE for both Comp Packager changes before the release was prepared.
+
+### Comp Packager Legacy AEP copy (24 Dec 2026, user-confirmed live on macOS AE)
+- **UI:** `#compPackagerOverlay` Options card gains a `Legacy AEP copy` row: compact dropdown (Off + targets returned by host inspect), helper hint shown only when a target is selected (`When AE's Save dialog opens, save into 01 Project as <Export>_AE<year>.aep.`) with live filename. Styled Graphite + Durge (`.cp-legacy-row`, `.cp-legacy-select`, `.cp-legacy-caret`, `.cp-legacy-hint`). Approved mockup: `comp-packager-legacy-mockup.html`.
+- **Host:** `inspect` returns `compPackager.legacy = { currentMajor, currentYear, targets: [{ major, year, label, commandId }] }`, built from `app.version` (candidates current-1, current-2) and `app.findMenuCommandId("Save a Copy As <major>.x...")` (variants with `...`, `…`, no suffix). `package` accepts optional `legacyTarget` (major string); validates it before creating folders (unsupported target fails cleanly); temporary working copies (`CompPackager_tmp_<stamp>.aep/.aepx`) are saved inside `01 Project` and removed before the native dialog so AE's remembered save folder points at the package; after `app.project.save(outputProject)` invokes `app.executeCommand(commandId)` (AE's native Save a Copy As dialog), scans `01 Project` then `Folder.temp` for a new `.aep`, moves/normalises it to `<ExportName>_AE<year>.aep` via copy+remove, records report section `LEGACY VERSION COPY` and message `Legacy copy saved: 01 Project/<file>`; cancel/outside-package save leaves main package successful with a report note. Works inside the layered-PSD AEPX round trip (invoked after final output `.aep` save).
+- **Limitations:** one interactive native Save dialog per export; public scripting has no version parameter or dialog-folder setter; `findMenuCommandId` is English-label dependent (unsupported targets yield an `Unavailable` disabled dropdown); 2027-only features are ignored by AE in the legacy copy (native behaviour).
+- **Tests:** `comp-packager-host-test.mjs` **38/38** (10 legacy checks: inspect targets, create AE 2026 copy + report/message, temp working files removed before dialog, custom filename normalisation, cancel, saved-outside, temp-folder pickup + move, original restored, unsupported target rejected) and `comp-packager-ui-test.mjs` **33/33** (dropdown options/default/Off, hint + live filename, payload `legacyTarget`, reopen reset, Durge legacy styles). Dev rebuilt; `npm run build` 78 files.
+
+## Post-1.4.0 fix — Comp Packager layered PSD/AI relink (23 Dec 2026, pending live AE test)
+- **Problem:** Comp Packager's `packageFootage()` relinked every file-backed FootageItem with `FootageItem.replace(copied)`. For layered PSD/AI layer items (`<layer>/<file>.psd`, e.g. `forAE_bg/05_membubuh.psd`), AE's `replace()` loads the whole flattened document, so packaged projects got `IMAGES/05_membubuh.psd` instead of the layer item.
+- **Fix:** layered stills (`psd`, `psb`, `ai`, `pdf`) are copied to `02 Assets/Images` once as before, but are left untouched in memory and queued for **AEPX XML path patching**: the working project is saved as a temporary `.aepx`, only matching `<fileReference fullpath="...">` attributes are rewritten (XML-escaped, normalized path comparison, zero-match throws), then the patched XML is opened, saved as the final binary `.aep`, and the original project is reopened. This preserves AE's stored layer index, layer dimensions, layer styles and custom item names — including manually renamed layer items, where name-based re-import heuristics fail. Other media keep the existing `replace()` / `replaceWithSequence()` path.
+- **Failure safety:** missing XML path, patch write failure or AEPX reopen failure abort the export, remove the partial package root, reopen the original and never flatten a layered item. Report gains `Layered still items relinked via project XML` and `Project XML source paths patched` lines.
+- **Tests:** `mac-test/harnesses/comp-packager-host-test.mjs` **28/28** (named + renamed PSD items, duplicate basenames from different folders, XML special chars in paths, flat PNG regression, missing XML path failure, AEPX reopen failure, temp cleanup); `mac-test/harnesses/comp-packager-ui-test.mjs` **25/25**. `npm run test` rebuilt/installed Dev 1.4.0 with integrity PASS; `npm run build` staged 78 files. **Live AE check pending:** open a packaged project with layered PSD layers, confirm `forAE_bg/05_membubuh.psd` keeps its layer and renders correctly, and confirm `app.open` of the patched `.aepx` works on the user's AE version (Windows + macOS). If AEPX reopen is rejected, fall back to the earlier layered re-import approach; do not release until tested.
 
 ## Priority queue (agreed 22 Dec 2026)
 

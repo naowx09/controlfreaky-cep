@@ -10460,13 +10460,115 @@ function cfCompPackagerHostFactory() {
         return new Folder(folder.fsName + "/" + child);
     }
 
-    function normalizedPath(file) {
-        if (!file) return "";
-        var value = "";
-        try { value = file.fsName; } catch (ignore) { value = String(file); }
-        value = value.replace(/\\/g, "/");
+    function filePathString(file) {
+        if (file && file.fsName) return String(file.fsName);
+        return String(file || "");
+    }
+
+    function pathKey(file) {
+        var value = filePathString(file).replace(/\\/g, "/");
         if ($.os.toLowerCase().indexOf("windows") >= 0) value = value.toLowerCase();
         return value;
+    }
+
+    function normalizedPath(file) {
+        return pathKey(file);
+    }
+
+    function xmlEscapeAttribute(value) {
+        return String(value)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&apos;");
+    }
+
+    function xmlUnescapeAttribute(value) {
+        return String(value)
+            .replace(/&quot;/g, "\"")
+            .replace(/&apos;/g, "'")
+            .replace(/&lt;/g, "<")
+            .replace(/&gt;/g, ">")
+            .replace(/&#x([0-9a-fA-F]+);/g, function (m, hex) { return String.fromCharCode(parseInt(hex, 16)); })
+            .replace(/&#([0-9]+);/g, function (m, dec) { return String.fromCharCode(parseInt(dec, 10)); })
+            .replace(/&amp;/g, "&");
+    }
+
+    function isLayeredStillExtension(ext) {
+        return ext === "psd" || ext === "psb" || ext === "ai" || ext === "pdf";
+    }
+
+    /* AE's FootageItem.replace() loads the whole file for layered stills and
+       drops the PSD/AI layer binding (the item flattens to the merged image).
+       Relink those items by patching only the stored XML fileReference fullpath
+       values instead: layer index, layer dimensions, layer styles and any
+       custom item name survive untouched, even after a manual rename. */
+    function patchAepxFileReferences(aepxFile, replacements, report) {
+        if (!aepxFile || !aepxFile.exists) throw new Error("Temporary project XML was not created.");
+        var byKey = {};
+        var i;
+        for (i = 0; i < replacements.length; i++) {
+            var fromKey = pathKey(replacements[i].from);
+            if (!fromKey || byKey[fromKey]) continue;
+            byKey[fromKey] = {
+                fromPath: filePathString(replacements[i].from),
+                toPath: filePathString(replacements[i].to),
+                count: 0
+            };
+        }
+
+        var raw = "";
+        aepxFile.encoding = "UTF-8";
+        if (!aepxFile.open("r")) throw new Error("Could not read the temporary project XML.");
+        try { raw = aepxFile.read(); } finally { try { aepxFile.close(); } catch (eClose) {} }
+
+        var re = /<(?:[A-Za-z0-9_]+:)?fileReference\b[^>]*\bfullpath="([^"]*)"/g;
+        var output = "";
+        var lastIndex = 0;
+        var match = null;
+        var total = 0;
+        while ((match = re.exec(raw)) !== null) {
+            output += raw.substring(lastIndex, match.index);
+            var attrValue = match[1];
+            var attrKey = pathKey(xmlUnescapeAttribute(attrValue));
+            if (byKey[attrKey]) {
+                var entry = byKey[attrKey];
+                var prefix = match[0].substring(0, match[0].length - attrValue.length - 1);
+                output += prefix + xmlEscapeAttribute(entry.toPath) + "\"";
+                entry.count++;
+                total++;
+            } else {
+                output += match[0];
+            }
+            lastIndex = match.index + match[0].length;
+        }
+        output += raw.substring(lastIndex);
+
+        var patchedFiles = 0;
+        for (i = 0; i < replacements.length; i++) {
+            var checkKey = pathKey(replacements[i].from);
+            if (byKey[checkKey] && byKey[checkKey].count <= 0) {
+                throw new Error("Could not find the layered source path in the project XML: " + byKey[checkKey].fromPath);
+            }
+        }
+        for (i = 0; i < replacements.length; i++) {
+            var seenKey = pathKey(replacements[i].from);
+            if (byKey[seenKey] && byKey[seenKey].count > 0) {
+                patchedFiles++;
+                delete byKey[seenKey];
+            }
+        }
+
+        aepxFile.encoding = "UTF-8";
+        if (!aepxFile.open("w")) throw new Error("Could not write the patched project XML.");
+        try { aepxFile.write(output); } finally { try { aepxFile.close(); } catch (eClose2) {} }
+
+        if (report) {
+            report.layeredXmlRefs += total;
+            report.layeredXmlFiles += patchedFiles;
+        }
+        return total;
     }
 
     function uniqueFile(folder, fileName, reserved) {
@@ -10655,6 +10757,8 @@ function cfCompPackagerHostFactory() {
             file.writeln("Unique source files copied: " + report.copied);
             file.writeln("Duplicate source references reused: " + report.duplicatesReused);
             file.writeln("Source items relinked: " + report.relinked);
+            file.writeln("Layered still items relinked via project XML: " + report.layeredXmlStills);
+            file.writeln("Project XML source paths patched: " + report.layeredXmlRefs);
             file.writeln("Sequence frames copied: " + report.sequenceFrames);
             file.writeln("");
             file.writeln("PROXIES");
@@ -10670,6 +10774,13 @@ function cfCompPackagerHostFactory() {
             file.writeln("Generated solids organised: " + report.organizedSolids);
             file.writeln("Recognised import folders preserved: " + report.organizedImports);
             file.writeln("Empty legacy folders removed: " + report.removedLegacyFolders);
+            file.writeln("");
+            file.writeln("LEGACY VERSION COPY");
+            file.writeln("Legacy copy requested: " + (report.legacyRequested ? ("AE " + report.legacyYear + " (" + report.legacyMajor + ".x)") : "No"));
+            if (report.legacyRequested) {
+                file.writeln("Legacy copy created: " + (report.legacyCreated ? report.legacySavedName : "No"));
+                if (report.legacyMessage) file.writeln(report.legacyMessage);
+            }
             file.writeln("");
             file.writeln("INTERNAL AFTER EFFECTS SOURCES");
             file.writeln("Solids and generated sources retained: " + report.internalSources);
@@ -10842,6 +10953,8 @@ function cfCompPackagerHostFactory() {
     function packageFootage(folders, includeProxies, report) {
         var reserved = {};
         var copiedMap = {};
+        var layeredSourceKeys = {};
+        var layeredStillMap = [];
         var sequenceMap = {};
         var proxyFileMap = {};
         var proxySequenceMap = {};
@@ -10904,11 +11017,22 @@ function cfCompPackagerHostFactory() {
                             report.duplicatesReused++;
                         }
                         if (copied) {
-                            try {
-                                item.replace(copied);
+                            if (isLayeredStillExtension(extensionOf(sourceFile.name))) {
+                                /* Queue layered stills for XML path patching instead of
+                                   item.replace(), which would flatten the PSD/AI layer. */
+                                if (!layeredSourceKeys[sourceKey]) {
+                                    layeredSourceKeys[sourceKey] = true;
+                                    layeredStillMap.push({ from: sourceFile, to: copied });
+                                }
                                 report.relinked++;
-                            } catch (relinkError) {
-                                report.relinkFailures.push(item.name + " | copied but relink failed: " + relinkError.toString());
+                                report.layeredXmlStills++;
+                            } else {
+                                try {
+                                    item.replace(copied);
+                                    report.relinked++;
+                                } catch (relinkError) {
+                                    report.relinkFailures.push(item.name + " | copied but relink failed: " + relinkError.toString());
+                                }
                             }
                         }
                     }
@@ -10923,6 +11047,7 @@ function cfCompPackagerHostFactory() {
                 packageProxy(app.project.item(i), folders, reserved, proxyFileMap, proxySequenceMap, report);
             }
         }
+        return layeredStillMap;
     }
 
     function folderNameLooksImported(name) {
@@ -11071,6 +11196,138 @@ function cfCompPackagerHostFactory() {
 
 
 
+    function parseAppMajor() {
+        var value = "";
+        try { value = String(app.version || ""); } catch (eVer) {}
+        var match = /^(\d+)/.exec(value);
+        return match ? parseInt(match[1], 10) : 0;
+    }
+
+    function yearForMajor(major) {
+        return (major >= 20 && major < 100) ? (2000 + major) : major;
+    }
+
+    /* AE exposes previous-major Save a Copy As only through menu commands;
+       resolve the native command id for the target major version. Returns
+       null when the target is not offered by this AE version/language. */
+    function legacyTargetForMajor(major) {
+        if (!major || major < 1) return null;
+        var labels = [
+            "Save a Copy As " + major + ".x...",
+            "Save a Copy As " + major + ".x\u2026",
+            "Save a Copy As " + major + ".x"
+        ];
+        var i, id = 0;
+        for (i = 0; i < labels.length; i++) {
+            try { id = app.findMenuCommandId(labels[i]); } catch (eFind) { id = 0; }
+            if (id && id > 0) {
+                return {
+                    major: major,
+                    year: yearForMajor(major),
+                    label: "AE " + yearForMajor(major) + " (" + major + ".x)",
+                    commandId: id
+                };
+            }
+        }
+        return null;
+    }
+
+    function availableLegacyTargets() {
+        var current = parseAppMajor();
+        var targets = [];
+        if (!current) return { currentMajor: 0, currentYear: 0, targets: targets };
+        var candidates = [current - 1, current - 2];
+        var i;
+        for (i = 0; i < candidates.length; i++) {
+            var target = legacyTargetForMajor(candidates[i]);
+            if (target) targets.push(target);
+        }
+        return { currentMajor: current, currentYear: yearForMajor(current), targets: targets };
+    }
+
+    /* Run AE's own Save a Copy As <major>.x dialog on the packaged working
+       project, then pick up the copy the user saved into 01 Project. Public
+       scripting has no silent version parameter, so this is intentionally a
+       one-time native Save dialog; cancelling simply skips the legacy copy. */
+    function aepFileMap(folder) {
+        var map = {};
+        var entries = [];
+        try { entries = folder.getFiles(); } catch (eGet) { entries = []; }
+        var i;
+        for (i = 0; i < entries.length; i++) {
+            var entry = entries[i];
+            if (!(entry instanceof File)) continue;
+            if (!/\.aep$/i.test(entry.name)) continue;
+            map[normalizedPath(entry)] = true;
+        }
+        return map;
+    }
+
+    function newestNewAep(folder, beforeMap, excludePath) {
+        var entries = [];
+        try { entries = folder.getFiles(); } catch (eGet) { entries = []; }
+        var excludeKey = excludePath ? normalizedPath(excludePath) : "";
+        var candidates = [], i;
+        for (i = 0; i < entries.length; i++) {
+            var entry = entries[i];
+            if (!(entry instanceof File)) continue;
+            if (!/\.aep$/i.test(entry.name)) continue;
+            var key = normalizedPath(entry);
+            if (beforeMap[key]) continue;
+            if (excludeKey && key === excludeKey) continue;
+            candidates.push(entry);
+        }
+        if (!candidates.length) return null;
+        candidates.sort(function (a, b) {
+            var at = 0, bt = 0;
+            try { at = new Date(a.modified).getTime(); } catch (eA) { at = 0; }
+            try { bt = new Date(b.modified).getTime(); } catch (eB) { bt = 0; }
+            return bt - at;
+        });
+        return candidates[0];
+    }
+
+    function createLegacyCopy(folders, exportName, target, outputProject, report) {
+        report.legacyRequested = true;
+        report.legacyMajor = target.major;
+        report.legacyYear = target.year;
+        report.legacyFileName = exportName + "_AE" + target.year + ".aep";
+        var projectBefore = aepFileMap(folders.project);
+        var tempBefore = aepFileMap(Folder.temp);
+        try {
+            app.executeCommand(target.commandId);
+        } catch (eExec) {
+            report.legacyMessage = "Save a Copy As command failed: " + eExec.toString();
+            return;
+        }
+        /* The native dialog may open in 01 Project (preferred) or in AE's
+           remembered temp folder; pick up whichever new .aep it wrote. */
+        var found = newestNewAep(folders.project, projectBefore, outputProject);
+        if (!found) found = newestNewAep(Folder.temp, tempBefore, null);
+        if (!found) {
+            report.legacyMessage = "Legacy copy was not found in 01 Project (Save dialog cancelled or copy saved outside the package folder).";
+            return;
+        }
+        var finalFile = found;
+        var desired = joinPath(folders.project, report.legacyFileName);
+        if (normalizedPath(found) !== normalizedPath(desired)) {
+            try {
+                if (desired.exists) desired.remove();
+                if (found.copy(desired.fsName)) {
+                    found.remove();
+                    finalFile = new File(desired.fsName);
+                }
+            } catch (eMove) {}
+        }
+        if (normalizedPath(finalFile) !== normalizedPath(desired)) {
+            report.legacyMessage = "Legacy copy was saved outside 01 Project and could not be moved into the package: " + found.fsName;
+            return;
+        }
+        report.legacyCreated = true;
+        report.legacySavedName = finalFile.name;
+        report.legacyMessage = "Saved to 01 Project/" + finalFile.name + " (native Save a Copy As " + target.major + ".x).";
+    }
+
     /* ---------------- Comp Packager native modal bridge ---------------- */
     function inspectOp() {
         if (!app.project) return cfSuiteFail("No After Effects project is open.", SCRIPT_NAME);
@@ -11098,7 +11355,8 @@ function cfCompPackagerHostFactory() {
                 count: list.length,
                 label: list.length + " composition" + (list.length === 1 ? "" : "s") + " selected",
                 exportName: defaultExportName(comps),
-                defaultFolder: docs
+                defaultFolder: docs,
+                legacy: availableLegacyTargets()
             }
         };
     }
@@ -11156,6 +11414,13 @@ function cfCompPackagerHostFactory() {
         var resolved = resolvePackageComps(p);
         if (resolved.error) return cfSuiteFail(resolved.error, SCRIPT_NAME);
         var comps = resolved.comps;
+        var legacyMajor = 0;
+        if (p && p.legacyTarget !== undefined && p.legacyTarget !== null && String(p.legacyTarget).replace(/^\s+|\s+$/g, "") !== "") {
+            legacyMajor = parseInt(String(p.legacyTarget), 10) || 0;
+            if (!legacyMajor) return cfSuiteFail("Choose a valid legacy AEP version or turn Legacy AEP copy off.", SCRIPT_NAME);
+        }
+        var legacyTarget = legacyMajor ? legacyTargetForMajor(legacyMajor) : null;
+        if (legacyMajor && !legacyTarget) return cfSuiteFail("The selected legacy AEP version is not available in this After Effects version.", SCRIPT_NAME);
         var options = {
             exportName: exportName,
             destination: destination,
@@ -11181,12 +11446,20 @@ function cfCompPackagerHostFactory() {
             compNames.push(comps[i].name);
         }
 
-        var tempFile = new File(Folder.temp.fsName + "/CompPackager_" + (new Date().getTime()) + ".aep");
+        var stamp = new Date().getTime();
+        /* Keep temporary working copies inside 01 Project (removed before the
+           native legacy Save dialog) so AE's remembered save folder points at
+           the package instead of the system temp directory. */
+        var tempFile = new File(folders.project.fsName + "/CompPackager_tmp_" + stamp + ".aep");
+        var tempAepxFile = new File(folders.project.fsName + "/CompPackager_tmp_" + stamp + ".aepx");
         var outputProject = joinPath(folders.project, options.exportName + ".aep");
         var report = {
             copied: 0,
             duplicatesReused: 0,
             relinked: 0,
+            layeredXmlStills: 0,
+            layeredXmlFiles: 0,
+            layeredXmlRefs: 0,
             sequenceFrames: 0,
             sequenceKeysCounted: {},
             proxies: 0,
@@ -11200,6 +11473,13 @@ function cfCompPackagerHostFactory() {
             organizedSolids: 0,
             organizedImports: 0,
             removedLegacyFolders: 0,
+            legacyRequested: !!legacyTarget,
+            legacyMajor: legacyMajor,
+            legacyYear: legacyTarget ? legacyTarget.year : 0,
+            legacyFileName: legacyTarget ? (exportName + "_AE" + legacyTarget.year + ".aep") : "",
+            legacyCreated: false,
+            legacySavedName: "",
+            legacyMessage: "",
             fontCollectionEnabled: options.collectFonts,
             fontsUsed: [],
             fontsCopied: [],
@@ -11229,10 +11509,24 @@ function cfCompPackagerHostFactory() {
             if (workingComps.length !== compIds.length) throw new Error("One or more selected compositions could not be recovered in the working copy.");
 
             app.project.reduceProject(workingComps);
-            if (options.collectFootage) packageFootage(folders, options.includeProxies, report);
+            var layeredStillMap = [];
+            if (options.collectFootage) layeredStillMap = packageFootage(folders, options.includeProxies, report);
             organizePackagedProject(ids, report);
             collectFonts(folders, report, options.collectFonts);
+            if (layeredStillMap.length) {
+                /* Save the working project as XML so layered stills (PSD/PSB/AI/PDF)
+                   can be relinked by path only, preserving their stored layer index,
+                   layer dimensions, styles and custom item names. */
+                app.project.save(tempAepxFile);
+                patchAepxFileReferences(tempAepxFile, layeredStillMap, report);
+                app.project.close(CloseOptions.DO_NOT_SAVE_CHANGES);
+                var patchedProject = app.open(tempAepxFile);
+                if (!patchedProject) throw new Error("After Effects could not reopen the patched project XML.");
+            }
             app.project.save(outputProject);
+            try { if (tempFile.exists) tempFile.remove(); } catch (ignoreTmpA) {}
+            try { if (tempAepxFile.exists) tempAepxFile.remove(); } catch (ignoreTmpB) {}
+            if (legacyTarget) createLegacyCopy(folders, options.exportName, legacyTarget, outputProject, report);
             if (!writeReport(folders.root, options.exportName, compNames, report)) throw new Error("The package was created, but the package report could not be written.");
             succeeded = true;
         } catch (error) {
@@ -11247,6 +11541,7 @@ function cfCompPackagerHostFactory() {
         }
 
         try { if (tempFile.exists) tempFile.remove(); } catch (ignoreTemp) {}
+        try { if (tempAepxFile.exists) tempAepxFile.remove(); } catch (ignoreTempXml) {}
 
         if (!succeeded) {
             removeTree(folders.root);
@@ -11258,6 +11553,10 @@ function cfCompPackagerHostFactory() {
         }
 
         var message = "Package created successfully.\n\n" + outputProject.fsName;
+        if (report.legacyRequested) {
+            if (report.legacyCreated) message += "\n\nLegacy copy saved: 01 Project/" + report.legacySavedName;
+            else message += "\n\nLegacy AEP copy was not added (Save dialog cancelled or saved outside 01 Project).";
+        }
         var warnings = warningCount(report);
         if (warnings) message += "\n\nCompleted with " + warnings + " warning(s). See the package report.";
         return {
@@ -11269,7 +11568,9 @@ function cfCompPackagerHostFactory() {
             warnings: warnings,
             fontsUsed: report.fontsUsed.length,
             fontsCopied: report.fontsCopied.length,
-            fontsMissing: report.fontsMissing.length
+            fontsMissing: report.fontsMissing.length,
+            legacyCreated: report.legacyCreated,
+            legacyPath: report.legacyCreated ? (folders.project.fsName + "/" + report.legacySavedName) : ""
         };
     }
 
@@ -12450,7 +12751,7 @@ function cfTrueComp(p) {
         CF_STATE.preset = state.preset;
         CF_STATE.color = state.color;
         CF_STATE.mode = state.mode;
-        return { state: state, version: "1.4.0", selection: cfSelectionSummary() };
+        return { state: state, version: "1.4.1", selection: cfSelectionSummary() };
     }
 
     function cfSaveSettings(p) {

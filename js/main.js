@@ -538,7 +538,15 @@
             count: 3,
             label: "3 compositions selected",
             exportName: "Project",
-            defaultFolder: "C:\\Users\\Preview\\Documents"
+            defaultFolder: "C:\\Users\\Preview\\Documents",
+            legacy: {
+              currentMajor: 27,
+              currentYear: 2027,
+              targets: [
+                { major: 26, year: 2026, label: "AE 2026 (26.x)" },
+                { major: 25, year: 2025, label: "AE 2025 (25.x)" }
+              ]
+            }
           }
         });
       }
@@ -550,8 +558,11 @@
         var cpDest = String(payload.destination || "C:\\Users\\Preview\\Documents").replace(/[\\\/]+$/, "");
         var cpRoot = cpDest + "\\" + cpName;
         var cpOutput = cpRoot + "\\01 Project\\" + cpName + ".aep";
+        var cpLegacyValue = String(payload.legacyTarget == null ? "" : payload.legacyTarget);
+        var cpLegacyYear = cpLegacyValue === "26" ? "2026" : cpLegacyValue === "25" ? "2025" : "";
+        var cpLegacyFile = cpLegacyYear ? cpName + "_AE" + cpLegacyYear + ".aep" : "";
         return mockOk({
-          message: "Package created successfully.\n\n" + cpOutput,
+          message: "Package created successfully.\n\n" + cpOutput + (cpLegacyFile ? "\n\nLegacy copy saved: 01 Project\\" + cpLegacyFile : ""),
           outputPath: cpOutput,
           exportName: cpName,
           rootPath: cpRoot,
@@ -559,7 +570,9 @@
           warnings: 0,
           fontsUsed: 1,
           fontsCopied: payload.collectFonts ? 1 : 0,
-          fontsMissing: 0
+          fontsMissing: 0,
+          legacyCreated: !!cpLegacyFile,
+          legacyPath: cpLegacyFile ? cpRoot + "\\01 Project\\" + cpLegacyFile : ""
         });
       }
       return mockOk({ summary: "Preview mode - Comp Packager (mock)" });
@@ -3706,7 +3719,7 @@
   }
 
   /* Comp Packager modal: native themed shell around the Picky Packer engine. */
-  var compPackager = { open: false, opening: false, busy: false, compIds: [], comps: [] };
+  var compPackager = { open: false, opening: false, busy: false, compIds: [], comps: [], legacyYears: {} };
   function cpCallHost(action, payload) {
     if (window.CF_BRIDGE && typeof window.CF_BRIDGE.callHost === "function") {
       return window.CF_BRIDGE.callHost(action, payload, {});
@@ -3727,6 +3740,48 @@
     var folder = String(folderEl.value || "").replace(/^\s+|\s+$/g, "").replace(/[\\\/]+$/, "");
     parentEl.textContent = (folder || "\u2026") + "\\";
     nameOut.textContent = name;
+    cpSyncLegacy();
+  }
+  function cpLegacyYear() {
+    var select = $("cpLegacy");
+    if (!select || !select.value) return "";
+    var year = compPackager.legacyYears[String(select.value)];
+    return year ? String(year) : "";
+  }
+  function cpSyncLegacy() {
+    var select = $("cpLegacy"), hint = $("cpLegacyHint"), nameEl = $("cpLegacyName");
+    if (!select || !hint) return;
+    var year = cpLegacyYear();
+    select.classList.toggle("is-off", !year);
+    hint.hidden = !year;
+    if (year && nameEl) {
+      var name = String(($("cpName") && $("cpName").value) || "").replace(/^\s+|\s+$/g, "") || "Untitled";
+      nameEl.textContent = name + "_AE" + year + ".aep";
+    }
+  }
+  function cpPopulateLegacy(info) {
+    var select = $("cpLegacy");
+    if (!select) return;
+    var legacy = (info && info.legacy) || {};
+    var targets = legacy.targets || [];
+    compPackager.legacyYears = {};
+    select.innerHTML = "";
+    var off = document.createElement("option");
+    off.value = "";
+    off.textContent = targets.length ? "Off" : "Unavailable";
+    select.appendChild(off);
+    targets.forEach(function (target) {
+      var major = String(target.major);
+      var year = target.year || (2000 + Number(target.major));
+      compPackager.legacyYears[major] = year;
+      var opt = document.createElement("option");
+      opt.value = major;
+      opt.textContent = target.label || ("AE " + year + " (" + major + ".x)");
+      select.appendChild(opt);
+    });
+    select.disabled = !targets.length;
+    select.value = "";
+    cpSyncLegacy();
   }
   function cpSyncOptions() {
     var collect = $("cpCollect").checked;
@@ -3817,6 +3872,7 @@
       $("cpProxies").checked = true;
       $("cpFonts").checked = false;
       $("cpOpen").checked = true;
+      cpPopulateLegacy(info);
       cpSyncOptions();
       cpShowError("");
       openOverlay("compPackagerOverlay");
@@ -3884,7 +3940,8 @@
       collectFootage: $("cpCollect").checked,
       includeProxies: $("cpCollect").checked && $("cpProxies").checked,
       collectFonts: $("cpFonts").checked,
-      openFolder: $("cpOpen").checked
+      openFolder: $("cpOpen").checked,
+      legacyTarget: $("cpLegacy") ? String($("cpLegacy").value || "") : ""
     };
     compPackager.busy = true;
     compPackager.open = false;
@@ -3913,6 +3970,7 @@
       if (!$("cpCollect").checked) $("cpProxies").checked = false;
     });
     $("cpBrowseBtn").addEventListener("click", browseCompPackagerFolder);
+    $("cpLegacy").addEventListener("change", function () { cpSyncLegacy(); cpShowError(""); });
     $("cpCancelBtn").addEventListener("click", cancelCompPackagerModal);
     $("cpCloseBtn").addEventListener("click", cancelCompPackagerModal);
     $("cpExportBtn").addEventListener("click", exportCompPackagerModal);

@@ -160,7 +160,7 @@
         CF_STATE.preset = state.preset;
         CF_STATE.color = state.color;
         CF_STATE.mode = state.mode;
-        return { state: state, version: "1.4.0", selection: cfSelectionSummary() };
+        return { state: state, version: "1.4.1", selection: cfSelectionSummary() };
     }
 
     function cfSaveSettings(p) {

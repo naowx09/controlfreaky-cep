@@ -1,6 +1,6 @@
 CONTROL FREAKY - CEP WINDOWS BUILDER
 Build: ControlFreaky_CEP_DEV
-Version: 1.4.0
+Version: 1.4.1
 Original baseline: B258_ReleaseHardening
 Original release fix: Joint Pad red fallback and floating UI repaint recovery
 
@@ -39,6 +39,45 @@ CHANGES IN 1.4.0
   bridge); update-ui-test.mjs 42/42 (banner/busy/ready/failed, retry, release
   page, no-hijack toast, missing-file guard, Durge overrides); existing
   harnesses stay green. Live AE runtime validation pending.
+
+CHANGES IN 1.4.1
+----------------
+- Release preparation: bumped package/manifest/config/host/builder to 1.4.1;
+  rewrote RELEASE_NOTES.md for 1.4.1 (Comp Packager layered PSD/AI relink fix
+  + Legacy AEP copy); updated README/docs; Dev 1.4.1 installed (integrity PASS);
+  production staged (78 files, 1.4.1). User confirmed both Comp Packager fixes
+  work in live After Effects on macOS before release prep.
+- Comp Packager: layered stills (PSD/PSB/AI/PDF) are now relinked by patching
+  fileReference fullpath values in the working project's XML (.aepx) copy
+  instead of calling FootageItem.replace(), which flattened each PSD/AI layer
+  item into the whole merged document. This preserves the stored layer index,
+  layer dimensions, styles and custom item names, including manually renamed
+  layer items. Flat videos, audio, stills and image sequences keep the
+  existing replace()/replaceWithSequence() path. A missing XML path or AEPX
+  reopen failure aborts cleanly, removes the partial package and reopens the
+  original project; nothing is flattened. The package report now records
+  layered still items relinked via project XML and patched source paths.
+- Comp Packager Legacy AEP copy: the Options card now has a Legacy AEP copy
+  dropdown (Off + previous major versions discovered from app.version and
+  app.findMenuCommandId, e.g. AE 2026 (26.x) / AE 2025 (25.x) on AE 2027).
+  When selected, after saving the main packaged AEP the host invokes AE's
+  native Save a Copy As <major>.x... command (one-time Save dialog) and picks
+  up the copy saved into 01 Project, normalising it to <Export>_AE<year>.aep.
+  Temporary working copies (.aep/.aepx) now live inside 01 Project and are
+  removed before the native dialog so AE's remembered save folder points at
+  the package; if AE still opens the dialog in its temp folder, a new .aep
+  written there is moved into 01 Project and normalised automatically.
+  Cancelling/saving outside 01 Project still completes the main package with
+  a report note; unsupported targets invalidate the export before creating
+  folders. Report adds a LEGACY VERSION COPY section and the success message
+  names the saved legacy copy. UI: cp-legacy-row/select/hint styled Graphite
+  + Durge; mockHost inspect returns sample legacy targets.
+- Tests: comp-packager-host-test 38/38 (macOS-adapted; layered PSD/AEPX fix +
+  10 legacy-copy checks incl. temp-folder pickup and temp cleanup) and
+  comp-packager-ui-test 33/33 (adds dropdown defaults/options/hint live
+  filename/Off reset/export payload/Durge legacy styles). Live After Effects
+  validation of the AEPX round trip and native Save a Copy As dialog remains
+  pending.
 
 CHANGES IN 1.1.3
 ----------------

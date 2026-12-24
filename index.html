@@ -631,6 +631,22 @@
           </span>
           <span class="quick-renamer-switch cp-switch"><input id="cpOpen" type="checkbox" checked><span class="quick-renamer-switch-track" aria-hidden="true"></span></span>
         </label>
+        <div class="cp-option-row cp-legacy-row">
+          <span class="cp-option-copy">
+            <span class="cp-option-title">Legacy AEP copy</span>
+            <span class="cp-option-sub">Create a copy for an older After Effects.</span>
+          </span>
+          <span class="cp-legacy-select-wrap">
+            <select id="cpLegacy" class="cp-legacy-select" aria-label="Legacy AEP copy target" disabled>
+              <option value="">Off</option>
+            </select>
+            <span class="cp-legacy-caret" aria-hidden="true"></span>
+          </span>
+        </div>
+        <div id="cpLegacyHint" class="cp-legacy-hint" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg>
+          <span>When AE's Save dialog opens, save into <code>01 Project</code> as <code id="cpLegacyName">Project_AE2026.aep</code>.</span>
+        </div>
       </div>
       <div class="cp-save-note">Please save your current project before exporting.</div>
       <div id="cpError" class="cp-error" role="alert" hidden></div>

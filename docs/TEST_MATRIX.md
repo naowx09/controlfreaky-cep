@@ -1075,3 +1075,35 @@ The previous comp-viewer marker tests are superseded. Root cause of the reported
 | Checksum | Local download hash matches `.sha256`, GitHub asset digest and updates.json. | PASS local `shasum -a 256`: `72aed2aeb05afca768487d1e384a3d59456c1f5c2c564a1b02a33fc102149dd4`; GitHub digest `sha256:72aed2...`; sidecar and feed match. |
 | Pages feed | Production `updates.json` reports 1.4.0 and both platform keys point to same single asset URL/hash. | PASS `https://naowx09.github.io/controlfreaky-cep/updates.json`: version 1.4.0, `downloads.windows` and `downloads.macos` both `ControlFreaky_CEP.zxp` with matching SHA-256 and release URL. |
 | Live AE check | Install published single ZXP on Windows and macOS After Effects, restart, smoke test. | HUMAN GATE PENDING — Windows-signed ZXP has not yet been installed on macOS AE; validate before relying on single-ZXP install path. |
+
+## Comp Packager layered PSD/AI relink fix (23 Dec 2026, pending live AE test)
+
+| Test | Expected | Result |
+|---|---|---|
+| Layered PSD packaging | Layered stills (PSD/PSB/AI/PDF) are copied once and relinked via AEPX fullpath patch; stored layer binding + custom/renamed item names survive; flat PNG keeps normal replace() relink. | PASS mac comp-packager-host-test 28/28 (forAE_bg/05_membubuh.psd + renamed Custom BG Name + duplicate basename from another folder + flat PNG). |
+| XML safety | XML-escaped paths (folder with `&`), duplicate basenames get unique copies, only fileReference fullpath changes, temp `.aepx` cleaned, working copy closed/reopened, original restored. | PASS 28/28. |
+| Failure paths | Missing fileReference or AEPX reopen failure aborts export, removes partial package root, reopens original, never flattens PSD, cleans temp files. | PASS 28/28. |
+| Report | Report records layered stills relinked via project XML and patched source paths; existing sections/font reporting unchanged. | PASS 28/28. |
+| UI regression | Comp Packager modal flows unchanged. | PASS mac comp-packager-ui-test 25/25. |
+| Live AE check | Package a real project with layered PSD (e.g. forAE_bg/05_membubuh.psd), open resulting AEP, confirm layer item remains layer-bound and renders correctly; repeat Windows/macOS and ideally AI layer test. | HUMAN GATE PENDING. If app.open(.aepx) fails in target AE, fall back to layered re-import (ImportAsType.COMP / COMP_CROPPED_LAYERS). |
+
+## Comp Packager Legacy AEP copy (24 Dec 2026, pending live AE test)
+
+| Test | Expected | Result |
+|---|---|---|
+| Inspect targets | Host returns previous major versions from `app.version` + `app.findMenuCommandId` (`Save a Copy As <major>.x...`) with labels/years; unavailable targets omitted. | PASS mac comp-packager-host-test 36/36. |
+| Export with target | Main `<Export>.aep` plus `<Export>_AE<year>.aep` in `01 Project`; native command 4170 invoked; report LEGACY VERSION COPY section; success message names copy; original reopened. | PASS 36/36. |
+| Custom filename normalisation | Copy saved under another name in `01 Project` is normalised to `<Export>_AE<year>.aep` (old file removed, content intact). | PASS 36/36. |
+| Cancel / outside save | Main package still succeeds with report note `Legacy copy created: No` and message fallback; original restored. | PASS 36/36. |
+| Unsupported target | Export rejected before creating folder. | PASS 36/36. |
+| UI dropdown | Options card row Off / AE 2026 (26.x) / AE 2025 (25.x), Off default, one-line hint with live filename, Off hides hint, payload `legacyTarget`, reopen resets to Off, Durge recessed select/gold caret. | PASS mac comp-packager-ui-test 33/33. |
+| Live AE check | On AE 2027: open Comp Packager, pick AE 2026 (26.x), Export; native Save dialog appears; save into 01 Project; package contains 2027 AEP + `_AE2026.aep`; open 2026 copy in AE 2026 and verify assets/render; also test cancel. | HUMAN GATE PENDING. If `findMenuCommandId` label differs on target AE, adjust probe labels/command ID. |
+
+## Comp Packager Legacy AEP copy — dialog folder / temp pickup (24 Dec 2026, pending live AE test)
+
+| Test | Expected | Result |
+|---|---|---|
+| Temp working files | Working `.aep`/`.aepx` saved inside `01 Project` and removed before native Save dialog; only main `<Export>.aep` visible at dialog time; no temp files left after export. | PASS mac comp-packager-host-test 38/38. |
+| Temp-folder pickup | If AE's Save dialog writes the legacy `.aep` into `Folder.temp` (remembered temp folder), host moves it into `01 Project` and normalises to `<Export>_AE<year>.aep`; temp source removed; report records created copy. | PASS 38/38. |
+| Regression | Existing legacy inside-project, custom filename, cancel, outside-save, unsupported target, layered PSD/AEPX, fonts and UI checks stay green. | PASS host 38/38, UI 33/33. |
+| Live AE check | Dialog opens in `01 Project` (preferred) or temp; clicking Save lands copy in `01 Project` automatically. | HUMAN GATE PENDING. |
