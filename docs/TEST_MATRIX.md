@@ -1107,3 +1107,13 @@ The previous comp-viewer marker tests are superseded. Root cause of the reported
 | Temp-folder pickup | If AE's Save dialog writes the legacy `.aep` into `Folder.temp` (remembered temp folder), host moves it into `01 Project` and normalises to `<Export>_AE<year>.aep`; temp source removed; report records created copy. | PASS 38/38. |
 | Regression | Existing legacy inside-project, custom filename, cancel, outside-save, unsupported target, layered PSD/AEPX, fonts and UI checks stay green. | PASS host 38/38, UI 33/33. |
 | Live AE check | Dialog opens in `01 Project` (preferred) or temp; clicking Save lands copy in `01 Project` automatically. | HUMAN GATE PENDING. |
+
+## Release 1.4.1 published (24 Dec 2026) — Comp Packager fixes
+
+| Test | Expected | Result |
+|---|---|---|
+| Release workflow | Single platform-neutral ZXP via release-single.yml on tag v1.4.1. | PASS run 51494582398 success: build/sign 28 s, release/Pages 21 s; tag `v1.4.1` → commit `3292fa4`. |
+| Assets | `ControlFreaky_CEP.zxp` + `.sha256` + `updates.json` attached to one GitHub Release. | PASS: `ControlFreaky_CEP.zxp` 916,333 B, `ControlFreaky_CEP.zxp.sha256` 89 B, `updates.json` 3,318 B; v1.4.1 is Latest. |
+| Checksum & feed | Local hash matches sidecar, GitHub digest and feed; live Pages feed reports 1.4.1 with both platform keys pointing at the same asset. | PASS local `shasum -a 256`: `a5e1b44726fbcb8cf60a74fa3b098024d176463fa1edca095f59050566e9bcc5`; GitHub digest matches; sidecar/local updates.json/live Pages feed all match and report 1.4.1. |
+| Regression | Comp Packager fixes + existing suites stay green at 1.4.1. | PASS comp-packager-host 38/38, comp-packager-ui 33/33, update-bridge 43/43, update-ui 42/42, prod-ui 61/61, dark-urge 31/31, shape-tools-ui 71/71, keymaster-ui 14/14, true-comp-host 35/35, curvy-multi-host 30/30; `npm run test` Dev 1.4.1 integrity PASS; `npm run build` 78 files 1.4.1. |
+| Live AE check | Install signed v1.4.1 ZXP on Windows/macOS AE, restart, verify Comp Packager layered PSD + Legacy AEP copy and in-panel updater from 1.4.0. | HUMAN GATE PENDING — both Comp Packager changes user-confirmed live on macOS Dev before release. |

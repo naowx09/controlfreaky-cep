@@ -47,6 +47,10 @@ CHANGES IN 1.4.1
   + Legacy AEP copy); updated README/docs; Dev 1.4.1 installed (integrity PASS);
   production staged (78 files, 1.4.1). User confirmed both Comp Packager fixes
   work in live After Effects on macOS before release prep.
+- Release published 24 Dec 2026: GitHub Actions release-single.yml run
+  51494582398 (success) on tag v1.4.1 / commit 3292fa4; ControlFreaky_CEP.zxp
+  (916,333 bytes, SHA-256 a5e1b44726fbcb8cf60a74fa3b098024d176463fa1edca095f59050566e9bcc5),
+  .sha256, updates.json; Pages feed reports 1.4.1.
 - Comp Packager: layered stills (PSD/PSB/AI/PDF) are now relinked by patching
   fileReference fullpath values in the working project's XML (.aepx) copy
   instead of calling FootageItem.replace(), which flattened each PSD/AI layer

@@ -3,8 +3,8 @@
 ## What this is
 
 Control Freaky is an Adobe After Effects CEP panel for IK/FK and puppet rigging.
-Current version: 1.4.1 (`package.json`, `CSXS/manifest.xml`) — release prepared 24 Dec 2026 on top of published v1.4.0 (`fd63886`, tag `v1.4.0`).
-Git baseline: `origin/main` was at `7a875f5` (single-ZXP workflow + docs follow-ups after `fd63886`); the 1.4.1 release adds one `Release v1.4.1` commit and tag `v1.4.1` published via `.github/workflows/release-single.yml`. Releases ship one signed platform-neutral `ControlFreaky_CEP.zxp` for both Windows and macOS.
+Current version: 1.4.1 (`package.json`, `CSXS/manifest.xml`) — published 24 Dec 2026 on tag `v1.4.1` / commit `3292fa4` (one `Release v1.4.1` commit on top of `7a875f5`; previous v1.4.0 `fd63886`).
+Git baseline: `origin/main` includes release commit `3292fa4` plus docs follow-up; `v1.4.1` tag points at `3292fa4`. Published single platform-neutral `ControlFreaky_CEP.zxp` (916,333 bytes, SHA-256 `a5e1b44726fbcb8cf60a74fa3b098024d176463fa1edca095f59050566e9bcc5`) via `.github/workflows/release-single.yml` run 51494582398; Pages feed reports 1.4.1. Signed-ZXP runtime smoke test pending.
 Remote: https://github.com/naowx09/controlfreaky-cep.git
 
 The repository root is this folder.
